@@ -142,7 +142,7 @@ The output directory must not already exist. A successful build produces:
 
 The manifest records source hashes, tool and package versions, and the Rust release identity. These records support repeatable builds; they do not promise byte-for-byte identical binaries on different hosts. Developer tools and tests are build inputs, not installed runtime payloads.
 
-The Python plugin support code and frontend are based on upstream `v4.0.0-pre1` (see `sdk` in [build-config.json](../backend-rust/build-config.json)). Bundle assembly verifies the pinned upstream baseline, records the worker startup changes, and checks packaged helper code against its source. The Rust release identity is separate; `dev` builds do not offer updates. CI fetches the upstream SDK tag and verifies its pinned commit and source hashes, so a fork does not need its own copy of that tag. On the device, the installer checks only what protects the device: file checksums, safe paths and permissions, the release identity, and that the new runtime starts. It does not check build facts such as the upstream base, the Python version or the worker packaging; CI checks those before release.
+The Python plugin support code and frontend are based on upstream `v4.0.0-pre2` (see `sdk` in [build-config.json](../backend-rust/build-config.json)). Bundle assembly verifies the pinned upstream baseline, records the worker startup changes, and checks packaged helper code against its source. The Rust release identity is separate; `dev` builds do not offer updates. CI fetches the upstream SDK tag and verifies its pinned commit and source hashes, so a fork does not need its own copy of that tag. On the device, the installer checks only what protects the device: file checksums, safe paths and permissions, the release identity, and that the new runtime starts. It does not check build facts such as the upstream base, the Python version or the worker packaging; CI checks those before release.
 
 An update in Decky starts the installed `install.py` with `queue-install-bundle`. That installer checks the new bundle's `install.py` against the bundle checksum and hands the command over to it, so each release checks and sets up itself, including the service command line. Releases up to `v3.3.0-rust.1-rc.14` do not hand over; they install with their own code. Keep the `queue-install-bundle` and `release-queued` options and their JSON replies compatible, because older loaders still call them. The `Runtime Release` workflow checks each new bundle with the newest published release's installer before it publishes.
 
@@ -283,8 +283,8 @@ The frontend has three `@decky/ui` entries:
 
 | Package | Version | Role |
 | --- | --- | --- |
-| `@decky/ui` | 5.0.0 | Types for loader code. The `dfl-global` rule replaces this import at build time. |
-| `@decky/ui-v5` | 5.0.0 | Runtime library that the ES module client boots. |
+| `@decky/ui` | 5.0.4 | Types for loader code. The `dfl-global` rule replaces this import at build time. |
+| `@decky/ui-v5` | 5.0.4 | Runtime library that the ES module client boots. |
 | `@decky/ui-legacy` | 4.16.4 | Runtime library that the Webpack client boots. |
 
 Keep the versions that the pinned SDK tag locks in `frontend/pnpm-lock.yaml`; `frontend/package.json` and the lockfile are upstream files, so a different version needs `SDK_OVERLAYS` entries. The `Upstream UI Library` workflow runs every day and can be started by hand. It runs `scripts/runtime/upstream_ui_check.py`, which strictly compares every active track in `frontend/pnpm-lock.yaml` against upstream: in dual-client mode, `@decky/ui` and `@decky/ui-v5` must equal upstream `main`, and `@decky/ui-legacy` must equal the newest upstream stable release (falling back to comparing `@decky/ui` against both once the Stable branch is removed). When any track differs, it opens one issue with the `upstream-ui` label and updates it on later runs. When all tracks strictly match again, it closes the issue.
@@ -302,7 +302,7 @@ A new library version that removes exports breaks plugins built against the old 
 
 ### Steam clients: ES modules and Webpack
 
-Steam Beta loads the Steam UI as native ES modules (Vite/Rolldown, Oxc minifier). Steam Stable still loads it as Webpack chunks. Upstream `v4.0.0-pre1` supports only the ES module client. This fork supports both clients in one release.
+Steam Beta loads the Steam UI as native ES modules (Vite/Rolldown, Oxc minifier). Steam Stable still loads it as Webpack chunks. Upstream `v4.0.0-pre2` supports only the ES module client. This fork supports both clients in one release.
 
 At start-up, [index.ts](../frontend/src/index.ts) first claims the boot. A duplicate boot in the same context stops there. It then fetches the auth token and imports the WebSocket router concurrently. It imports `IS_ESM_CLIENT` from [stable/client.ts](../frontend/src/stable/client.ts), which looks for `script[type=module][src*="library.js"]`. After the router connects, [index.ts](../frontend/src/index.ts) boots one of two paths:
 

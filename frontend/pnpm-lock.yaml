@@ -9,14 +9,14 @@ importers:
   .:
     dependencies:
       '@decky/ui':
-        specifier: ^5.0.0
-        version: 5.0.0
+        specifier: ^5.0.4
+        version: 5.0.4
       '@decky/ui-legacy':
         specifier: npm:@decky/ui@4.16.4
         version: '@decky/ui@4.16.4'
       '@decky/ui-v5':
-        specifier: npm:@decky/ui@5.0.0
-        version: '@decky/ui@5.0.0'
+        specifier: npm:@decky/ui@5.0.4
+        version: '@decky/ui@5.0.4'
       compare-versions:
         specifier: ^6.1.1
         version: 6.1.1
@@ -46,8 +46,8 @@ importers:
         version: 4.0.0
     devDependencies:
       '@decky/api':
-        specifier: ^1.1.3
-        version: 1.1.3
+        specifier: ^1.2.0
+        version: 1.2.0
       '@rollup/plugin-commonjs':
         specifier: ^26.0.1
         version: 26.0.1(rollup@4.22.4)
@@ -225,14 +225,14 @@ packages:
     resolution: {integrity: sha512-XEFXSlxiG5td2EJRe8vOmRbaXVgfcBlszKujvVmWIK/UpywWljQCfzAv3RQCGujWQ1RD4YYWEAqDXfuJiy8f5Q==}
     engines: {node: '>=6.9.0'}
 
-  '@decky/api@1.1.3':
-    resolution: {integrity: sha512-XsPCZxfxk5I1UtylIUN3qaWQI31siQbKfbLIskkI5innEatY1m4NQqBv/6hwPaO9mKMbdqYpnh5PSJDeMEOOBA==}
+  '@decky/api@1.2.0':
+    resolution: {integrity: sha512-QT+kayqA32YQQNgGwqqoRZ2iAfmdyYa9BgCtpGojyPn/QdhGxG9Lu4+EVek9ZI2CC7ppWgvsoh+sOe1Hodzg4w==}
 
   '@decky/ui@4.16.4':
     resolution: {integrity: sha512-XvnLXa0RcffsIMkl82s2puWQjgSYMnZj9C6N/xoL+9SmJ53V/65HPXU6Yw840hky6784Llc1sVRb5z/jByhB+A==}
 
-  '@decky/ui@5.0.0':
-    resolution: {integrity: sha512-gOgB49uv4qSaMhIspfpqS5qJVbo7XXOgDFbIkaQ+bbOeqykC4CA39pUs8SiwaJL1gsRNtMh7Ed3DkRbTcLhgRA==}
+  '@decky/ui@5.0.4':
+    resolution: {integrity: sha512-DAqNvxRCJRVymSIjSXoods3JO/H0d2o8+Xe9FP8GWvlXaoOUrkHs7mI2tpa5/tmrwTMIEnw5hFTNpzUMc2trgQ==}
 
   '@esbuild/aix-ppc64@0.20.2':
     resolution: {integrity: sha512-D+EBOJHXdNZcLJRBkhENNG8Wji2kgc9AZ9KiPr1JuZjsNtyHzrsfLRrY0tk2H2aoFu6RANO1y1iPPUCDYWkb5g==}
@@ -2330,11 +2330,13 @@ snapshots:
       '@babel/helper-validator-identifier': 7.24.7
       to-fast-properties: 2.0.0
 
-  '@decky/api@1.1.3': {}
+  '@decky/api@1.2.0':
+    dependencies:
+      '@decky/ui': 5.0.4
 
   '@decky/ui@4.16.4': {}
 
-  '@decky/ui@5.0.0': {}
+  '@decky/ui@5.0.4': {}
 
   '@esbuild/aix-ppc64@0.20.2':
     optional: true

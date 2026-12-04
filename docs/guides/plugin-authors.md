@@ -53,10 +53,11 @@ Plugins get the same `@decky/ui` API that Official Decky gives them on each clie
 
 | Steam client | `@decky/ui` version | Same as |
 |---|---|---|
-| Steam Beta (ES modules) | `@decky/ui` 5 | Official Decky `v4.0.0-pre1` |
+| Steam Beta (ES modules) | `@decky/ui` 5 | Official Decky `v4.0.0-pre2` |
 | Steam Stable (Webpack) | `@decky/ui` 4.16.4 plus the 5.x finder names | Official Decky `v3.3.1` plus shims |
 
 - **Use the finder names from `@decky/ui` 5.** On Steam Beta, `findVar` finds module-scope bindings. On Steam Stable, `findVar` finds exported values only, because Webpack has no module scopes. Guard the result against `undefined`.
+- **Patch Steam's Quick Access tabs with `tabsHook`.** `@decky/api` 1.2.0 adds `tabsHook.addPatch(tab, patch)` and `removePatch`, as in Official Decky `v4.0.0-pre2`. It works on both Steam clients.
 - **Match Steam source text in both quote forms.** Webpack prints `"text"`. The Oxc minifier on Steam Beta prints `` `text` ``. A finder that matches one form can fail on the other client:
   ```ts
   /controller:[`"]notification[`"],method:/
