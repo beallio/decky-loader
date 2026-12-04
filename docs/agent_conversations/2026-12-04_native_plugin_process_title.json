@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-04",
+  "task_objective": "Name native/Rust plugin processes as '<Plugin Name> (<backend path>)' in /proc/<pid>/cmdline for both the Rust loader and the upstream Python compatibility shim so they display cleanly in htop/ps and are attributed per plugin by install.py status.",
+  "branch": "feat/native-plugin-process-title",
+  "files_modified": [
+    "docs/plans/native_plugin_process_title.md",
+    "backend-rust/src/workers.rs",
+    "backend-rust/decky-plugin/shim/main.py",
+    "tests/runtime/test_native_shim.py",
+    "tests/runtime/test_plugin_resources.py",
+    "docs/agent_conversations/2026-12-04_native_plugin_process_title.json"
+  ],
+  "tests_added": [
+    "backend-rust/src/workers.rs::native_backend_tests::native_backend_process_title_matches_python_worker_format",
+    "tests/runtime/test_native_shim.py::NativeShimTests::test_sets_process_title_while_running_the_staged_executable",
+    "tests/runtime/test_plugin_resources.py::AttributionTests::test_native_plugins_under_backend_are_attributed_by_title"
+  ],
+  "design_decisions": [
+    "Set argv[0] at execve time via CommandExt::arg0 in workers.rs and subprocess.Popen([title], executable=staged) in shim/main.py rather than mutating argv/environ inside the Rust plugin process, avoiding unsafe memory relocation and buffer-length limits while working for all native binaries.",
+    "Built the Rust process title as an OsString to preserve arbitrary Unix path bytes without lossy UTF-8 conversion and fall back to the executable path if the plugin name is empty.",
+    "Kept shim/main.py's _stage(source=None) signature and str return value backward-compatible for existing tests while reading plugin.json once via _backend_spec() and preferring decky.DECKY_PLUGIN_NAME with plugin.json['name'] fallback.",
+    "Left install.py unchanged because _PLUGIN_TITLE already matches '<Plugin Name> (<path>)' on direct children of the backend, automatically attributing native plugins and their descendants."
+  ],
+  "results": {
+    "rust_fmt_clippy_tests": "cargo fmt --check, cargo clippy --all-targets -- -D warnings, and 112/112 workspace tests (101 runtime + 10 decky-plugin + 1 doctest) passed",
+    "python_tests": "30/30 passed (test_plugin_resources.py and test_native_shim.py)",
+    "ruff_check": "All checks passed",
+    "live_elf_verification": "Verified with compiled native_example ELF under both decky-loader-runtime and shim/main.py: /proc/<pid>/cmdline == b'PlayTime (<path>)\\0', /proc/<pid>/comm == 'PlayTime', /proc/<pid>/exe points to expected binary"
+  }
+}
