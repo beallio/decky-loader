@@ -4,7 +4,7 @@
 name = "decky-loader"
 # The SDK tag from backend-rust/build-config.json, without the "v".
 # PEP 440 normalizes the prerelease spelling; helpers.get_loader_version maps it back.
-version = "4.0.0-pre1"
+version = "4.0.0-pre2"
 description = "A plugin loader for the Steam Deck"
 license = "GPL-2.0-only"
 requires-python = ">=3.10,<3.15"

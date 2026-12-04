@@ -13,7 +13,7 @@
     "localize": "i18next"
   },
   "devDependencies": {
-    "@decky/api": "^1.1.3",
+    "@decky/api": "^1.2.0",
     "@rollup/plugin-commonjs": "^26.0.1",
     "@rollup/plugin-image": "^3.0.3",
     "@rollup/plugin-json": "^6.1.0",
@@ -47,9 +47,9 @@
     }
   },
   "dependencies": {
-    "@decky/ui": "^5.0.0",
+    "@decky/ui": "^5.0.4",
     "@decky/ui-legacy": "npm:@decky/ui@4.16.4",
-    "@decky/ui-v5": "npm:@decky/ui@5.0.0",
+    "@decky/ui-v5": "npm:@decky/ui@5.0.4",
     "compare-versions": "^6.1.1",
     "filesize": "^10.1.2",
     "i18next": "^25.6.0",
