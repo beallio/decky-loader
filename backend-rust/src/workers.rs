@@ -3196,6 +3196,21 @@ fn native_log_level(debug: bool) -> &'static str {
     if debug { "DEBUG" } else { "INFO" }
 }
 
+/// Matches Python `SandboxedPlugin`'s `setproctitle(f"{name} ({file})")` so
+/// `htop`/`ps` and `install.py status` display and attribute native plugins the
+/// same way as Python plugins.
+fn native_backend_process_title(name: &str, executable_path: &Path) -> OsString {
+    if name.is_empty() {
+        return executable_path.as_os_str().to_owned();
+    }
+    let mut title = OsString::with_capacity(name.len() + executable_path.as_os_str().len() + 3);
+    title.push(name);
+    title.push(" (");
+    title.push(executable_path);
+    title.push(")");
+    title
+}
+
 /// Starts a plugin's own executable instead of the Python worker. The supervisor
 /// does what the Python worker does before it imports `main.py`: it prepares the
 /// storage folders, sets the SDK environment and runs the plugin as the host user.
@@ -3220,10 +3235,11 @@ fn spawn_native_backend(
         .map_err(|error| failed(format!("could not prepare the plugin folders: {error}")))?;
 
     let plugin_directory = config.plugin_root.join(&plugin.directory);
+    let backend_path = plugin_directory.join(backend);
     // Running the opened descriptor runs exactly the file that was checked above.
     let mut command = Command::new(format!("/proc/self/fd/{}", executable.as_raw_fd()));
     command
-        .arg0(plugin_directory.join(backend))
+        .arg0(native_backend_process_title(&plugin.name, &backend_path))
         .envs(native_backend_environment(
             config,
             plugin,
@@ -4230,6 +4246,20 @@ mod native_backend_tests {
             value(&quiet, "DECKY_PLUGIN_LOG_LEVEL").as_deref(),
             Some("INFO")
         );
+    }
+
+    #[test]
+    fn native_backend_process_title_matches_python_worker_format() {
+        let path = Path::new("/home/deck/homebrew/plugins/SDH-PlayTime/bin/backend");
+        assert_eq!(
+            native_backend_process_title("PlayTime", path),
+            OsStr::new("PlayTime (/home/deck/homebrew/plugins/SDH-PlayTime/bin/backend)")
+        );
+        assert_eq!(
+            native_backend_process_title("Foo (beta)", path),
+            OsStr::new("Foo (beta) (/home/deck/homebrew/plugins/SDH-PlayTime/bin/backend)")
+        );
+        assert_eq!(native_backend_process_title("", path), path.as_os_str());
     }
 
     #[test]

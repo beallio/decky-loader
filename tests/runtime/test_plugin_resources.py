@@ -125,6 +125,19 @@ class AttributionTests(unittest.TestCase):
         self.assertEqual(got[22], ("plugin child", "decky-weather", "plugin-directory"))
         self.assertEqual(got[23], ("backend child", None, None))
 
+    def test_native_plugins_under_backend_are_attributed_by_title(self):
+        infos = {
+            10: info(10, 1, ("/opt/decky/backend",)),
+            11: info(11, 10, LAUNCHER),
+            12: info(12, 11, ("Weather (/home/deck/homebrew/plugins/weather/main.py)",)),
+            20: info(20, 10, ("PlayTime (/home/deck/homebrew/plugins/SDH-PlayTime/bin/backend)",), "PlayTime"),
+            21: info(21, 20, ("sqlite3", "db"), "sqlite3"),
+        }
+        got = installer._attribute_processes(infos, 10)
+        self.assertEqual(got[12], ("plugin worker", "Weather", "title"))
+        self.assertEqual(got[20], ("plugin worker", "PlayTime", "title"))
+        self.assertEqual(got[21], ("plugin child", "PlayTime", "title"))
+
     def test_orphan_with_parent_outside_the_service_is_unattributed(self):
         infos = {
             10: info(10, 1, ("/opt/decky/backend",)),

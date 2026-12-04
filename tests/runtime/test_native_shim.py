@@ -163,6 +163,34 @@ class NativeShimTests(unittest.TestCase):
         asyncio.run(scenario())
         self.assertEqual(self.marks.read_text().split(), ['unload', 'unload', 'update', 'update'])
 
+    def test_sets_process_title_while_running_the_staged_executable(self):
+        packaged = str((self.plugin_dir / 'bin' / 'backend').resolve())
+        staged = str(self.plugin_dir / 'data' / '.decky-native-backend')
+        calls = []
+        real_popen = self.shim.subprocess.Popen
+
+        def record_popen(args, **kwargs):
+            calls.append((args, kwargs.get('executable')))
+            return real_popen(args, **kwargs)
+
+        async def scenario():
+            plugin = self.shim.Plugin()
+            main = asyncio.create_task(plugin._main())
+            self.assertEqual(await plugin.echo(), [])
+            await plugin._unload()
+            await asyncio.wait_for(main, 5)
+
+        # Falls back to plugin.json["name"] when decky.DECKY_PLUGIN_NAME is unset.
+        with mock.patch.object(self.shim.subprocess, 'Popen', side_effect=record_popen):
+            asyncio.run(scenario())
+        self.assertEqual(calls[-1], ([f'Dual ({packaged})'], staged))
+
+        # Prefers decky.DECKY_PLUGIN_NAME when present (as on upstream Decky).
+        self.shim.decky.DECKY_PLUGIN_NAME = 'PlayTime'
+        with mock.patch.object(self.shim.subprocess, 'Popen', side_effect=record_popen):
+            asyncio.run(scenario())
+        self.assertEqual(calls[-1], ([f'PlayTime ({packaged})'], staged))
+
     def test_unreadable_staged_copy_is_replaced(self):
         staged = Path(self.shim._stage())
         staged.chmod(0o111)
