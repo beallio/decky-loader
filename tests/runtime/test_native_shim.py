@@ -340,6 +340,73 @@ class NativeShimTests(unittest.TestCase):
 
         asyncio.run(scenario())
 
+    def test_selects_architecture_specific_backend_from_backends_map(self):
+        arm_backend = self.plugin_dir / 'bin' / 'backend-aarch64'
+        arm_backend.write_text(BACKEND.replace('mark("unload")', 'mark("unload-arm64")'))
+        arm_backend.chmod(0o755)
+        (self.plugin_dir / 'plugin.json').write_text(
+            json.dumps(
+                {
+                    'name': 'Dual',
+                    'backend': 'bin/backend',
+                    'backends': {
+                        'x86_64': 'bin/backend',
+                        'aarch64': 'bin/backend-aarch64',
+                    },
+                }
+            )
+        )
+
+        async def run_once():
+            plugin = self.shim.Plugin()
+            main = asyncio.create_task(plugin._main())
+            self.assertEqual(await plugin.echo('hi'), ['hi'])
+            await plugin._unload()
+            await asyncio.wait_for(main, 5)
+
+        for machine, expected_path in (
+            ('aarch64', str(arm_backend.resolve())),
+            ('arm64', str(arm_backend.resolve())),
+            ('x86_64', str((self.plugin_dir / 'bin' / 'backend').resolve())),
+            ('AMD64', str((self.plugin_dir / 'bin' / 'backend').resolve())),
+        ):
+            with mock.patch.object(self.shim.platform, 'machine', return_value=machine):
+                path, name = self.shim._backend_spec()
+                self.assertEqual((path, name), (expected_path, 'Dual'))
+
+        with mock.patch.object(self.shim.platform, 'machine', return_value='aarch64'):
+            asyncio.run(run_once())
+        self.assertEqual(self.marks.read_text().split(), ['unload-arm64'])
+
+    def test_refuses_unsupported_architecture_and_invalid_backends_map(self):
+        (self.plugin_dir / 'plugin.json').write_text(
+            json.dumps(
+                {
+                    'name': 'Dual',
+                    'backend': 'bin/backend',
+                    'backends': {'x86_64': 'bin/backend'},
+                }
+            )
+        )
+        with mock.patch.object(self.shim.platform, 'machine', return_value='aarch64'):
+            with self.assertRaisesRegex(RuntimeError, "no backend for architecture 'aarch64'"):
+                self.shim._backend_spec()
+
+        for invalid in (
+            {},
+            'bin/backend',
+            {'': 'bin/backend'},
+            {'x86_64': '/usr/bin/true'},
+            {'x86_64': ''},
+            {'x86_64': '../outside'},
+        ):
+            (self.plugin_dir / 'plugin.json').write_text(
+                json.dumps({'name': 'Dual', 'backend': 'bin/backend', 'backends': invalid})
+            )
+            with mock.patch.object(self.shim.platform, 'machine', return_value='x86_64'):
+                with self.assertRaises(RuntimeError):
+                    self.shim._backend_spec()
+
     def test_worker_socket_waits_at_eof_so_shutdown_can_run(self):
         spec = importlib.util.spec_from_file_location('decky_loader.localplatform.localsocket', LOCALSOCKET)
         localsocket = importlib.util.module_from_spec(spec)
