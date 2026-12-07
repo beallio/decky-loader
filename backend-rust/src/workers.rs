@@ -4367,11 +4367,15 @@ mod native_backend_tests {
             },
         });
         assert_eq!(
-            resolve_native_backend(&dual, "x86_64", path).unwrap().as_deref(),
+            resolve_native_backend(&dual, "x86_64", path)
+                .unwrap()
+                .as_deref(),
             Some("bin/backend")
         );
         assert_eq!(
-            resolve_native_backend(&dual, "aarch64", path).unwrap().as_deref(),
+            resolve_native_backend(&dual, "aarch64", path)
+                .unwrap()
+                .as_deref(),
             Some("bin/backend-aarch64")
         );
         let missing = resolve_native_backend(&dual, "riscv64", path)
@@ -4395,7 +4399,10 @@ mod native_backend_tests {
                 "backend": "bin/backend",
                 "backends": invalid,
             });
-            assert!(resolve_native_backend(&metadata, "x86_64", path).is_err(), "{metadata}");
+            assert!(
+                resolve_native_backend(&metadata, "x86_64", path).is_err(),
+                "{metadata}"
+            );
         }
 
         let temporary = TestDirectory::new("decky-native");
