@@ -2,10 +2,11 @@
 """Runs a native plugin backend on the upstream Python Decky Loader.
 
 Copy this file next to plugin.json as main.py, and set "api_version": 1 and
-"backend" in plugin.json. The Rust fork of Decky Loader starts the backend
-itself and ignores this file. The upstream loader imports this file; it starts
-the same backend and relays frontend calls and events over the native worker
-protocol (newline-delimited JSON on DECKY_PLUGIN_SOCKET).
+"backend" (and optionally a per-architecture "backends" map) in plugin.json. The
+Rust fork of Decky Loader starts the backend itself and ignores this file. The
+upstream loader imports this file; it starts the same backend and relays
+frontend calls and events over the native worker protocol (newline-delimited
+JSON on DECKY_PLUGIN_SOCKET).
 """
 
 import asyncio
@@ -14,6 +15,7 @@ import hashlib
 import itertools
 import json
 import os
+import platform
 import shutil
 import signal
 import subprocess
@@ -58,12 +60,38 @@ def _park_at_socket_eof():
 _park_at_socket_eof()
 
 
-def _backend_spec():
-    with open(os.path.join(decky.DECKY_PLUGIN_DIR, "plugin.json")) as file:
-        metadata = json.load(file)
+def _host_arch():
+    machine = platform.machine().lower()
+    return {"amd64": "x86_64", "arm64": "aarch64"}.get(machine, machine)
+
+
+def _select_backend(metadata):
+    if "backends" in metadata:
+        backends = metadata["backends"]
+        if not isinstance(backends, dict) or not backends:
+            raise RuntimeError("plugin.json backends must be a non-empty object")
+        for arch, path in backends.items():
+            if not isinstance(arch, str) or not arch:
+                raise RuntimeError("plugin.json backends keys must be non-empty strings")
+            if not isinstance(path, str) or not path or os.path.isabs(path):
+                raise RuntimeError("plugin.json backends values must be relative paths")
+        host_arch = _host_arch()
+        if host_arch not in backends:
+            available = ", ".join(sorted(backends))
+            raise RuntimeError(
+                f"plugin.json has no backend for architecture {host_arch!r} (available: {available})"
+            )
+        return backends[host_arch]
     backend = metadata.get("backend")
     if not isinstance(backend, str) or not backend or os.path.isabs(backend):
         raise RuntimeError("plugin.json has no relative backend path")
+    return backend
+
+
+def _backend_spec():
+    with open(os.path.join(decky.DECKY_PLUGIN_DIR, "plugin.json")) as file:
+        metadata = json.load(file)
+    backend = _select_backend(metadata)
     plugin = os.path.realpath(decky.DECKY_PLUGIN_DIR)
     path = os.path.realpath(os.path.join(plugin, backend))
     if os.path.commonpath([plugin, path]) != plugin or not os.access(path, os.X_OK):

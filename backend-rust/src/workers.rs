@@ -1582,18 +1582,11 @@ fn read_plugin_metadata_from_fd(
         })?,
         None => 0,
     };
-    let native_backend = match metadata_json.get("backend") {
-        None => None,
-        Some(Value::String(backend)) if native_backend_components(backend).is_some() => {
-            Some(backend.clone())
-        }
-        Some(_) => {
-            return Err(WorkerError::Error(format!(
-                "Plugin metadata backend must be a relative path inside the plugin: {}",
-                directory_path.join("plugin.json").display()
-            )));
-        }
-    };
+    let native_backend = resolve_native_backend(
+        &metadata_json,
+        std::env::consts::ARCH,
+        &directory_path.join("plugin.json"),
+    )?;
     if native_backend.is_some() && requires_root {
         return Err(WorkerError::Error(format!(
             "Native plugin backends do not support the root flag yet: {}",
@@ -2865,9 +2858,79 @@ fn is_native_backend_file(plugin: &Path, file: &Path) -> bool {
         .and_then(|directory| read_json_at(&directory, OsStr::new("plugin.json")))
         .is_ok_and(|metadata| {
             metadata
-                .and_then(|metadata| metadata.get("backend")?.as_str().map(PathBuf::from))
+                .as_ref()
+                .and_then(|metadata| selected_native_backend_path(metadata, std::env::consts::ARCH))
+                .map(Path::new)
                 .is_some_and(|backend| backend == file)
         })
+}
+
+fn selected_native_backend_path<'a>(metadata: &'a Value, arch: &str) -> Option<&'a str> {
+    if let Some(backends) = metadata.get("backends") {
+        return backends.as_object()?.get(arch)?.as_str();
+    }
+    metadata.get("backend")?.as_str()
+}
+
+fn resolve_native_backend(
+    metadata_json: &Value,
+    arch: &str,
+    metadata_path: &Path,
+) -> std::result::Result<Option<String>, WorkerError> {
+    let fallback = match metadata_json.get("backend") {
+        None => None,
+        Some(Value::String(backend)) if native_backend_components(backend).is_some() => {
+            Some(backend.clone())
+        }
+        Some(_) => {
+            return Err(WorkerError::Error(format!(
+                "Plugin metadata backend must be a relative path inside the plugin: {}",
+                metadata_path.display()
+            )));
+        }
+    };
+    let Some(raw_backends) = metadata_json.get("backends") else {
+        return Ok(fallback);
+    };
+    let Some(backends) = raw_backends.as_object() else {
+        return Err(WorkerError::Error(format!(
+            "Plugin metadata backends must be a non-empty object of relative paths: {}",
+            metadata_path.display()
+        )));
+    };
+    if backends.is_empty() {
+        return Err(WorkerError::Error(format!(
+            "Plugin metadata backends must be a non-empty object of relative paths: {}",
+            metadata_path.display()
+        )));
+    }
+    for (entry_arch, entry_path) in backends {
+        if entry_arch.is_empty() {
+            return Err(WorkerError::Error(format!(
+                "Plugin metadata backends keys must be non-empty architecture names: {}",
+                metadata_path.display()
+            )));
+        }
+        match entry_path {
+            Value::String(path) if native_backend_components(path).is_some() => {}
+            _ => {
+                return Err(WorkerError::Error(format!(
+                    "Plugin metadata backend must be a relative path inside the plugin: {}",
+                    metadata_path.display()
+                )));
+            }
+        }
+    }
+    if let Some(selected) = backends.get(arch).and_then(Value::as_str) {
+        return Ok(Some(selected.to_owned()));
+    }
+    let mut available: Vec<&str> = backends.keys().map(String::as_str).collect();
+    available.sort_unstable();
+    Err(WorkerError::Error(format!(
+        "Plugin metadata has no backend for architecture {arch} (available: {}): {}",
+        available.join(", "),
+        metadata_path.display()
+    )))
 }
 
 /// Directories whose attributes changed, as seen by the plugin root watcher.
@@ -4272,6 +4335,101 @@ mod native_backend_tests {
         assert_eq!(changed("bin/other"), None);
         assert_eq!(changed("backend"), None);
         assert_eq!(changed("main.py").as_deref(), Some("native"));
+
+        let arch_backend = format!("bin/backend-{}", std::env::consts::ARCH);
+        fs::write(plugin.join(&arch_backend), b"\x7fELF-not-run-here").unwrap();
+        let metadata = json!({
+            "name": "Native",
+            "author": "Unit Test",
+            "flags": [],
+            "backend": "bin/backend",
+            "backends": {
+                "x86_64": "bin/backend-x86_64",
+                "aarch64": "bin/backend-aarch64",
+            },
+        });
+        fs::write(plugin.join("plugin.json"), metadata.to_string()).unwrap();
+        assert_eq!(changed(&arch_backend).as_deref(), Some("native"));
+        assert_eq!(changed("bin/backend"), None);
+    }
+
+    #[test]
+    fn multiarch_backends_map_selects_host_arch_and_refuses_invalid_entries() {
+        let path = Path::new("/plugins/native/plugin.json");
+        let dual = json!({
+            "name": "Native",
+            "author": "Unit Test",
+            "flags": [],
+            "backend": "bin/backend",
+            "backends": {
+                "x86_64": "bin/backend",
+                "aarch64": "bin/backend-aarch64",
+            },
+        });
+        assert_eq!(
+            resolve_native_backend(&dual, "x86_64", path)
+                .unwrap()
+                .as_deref(),
+            Some("bin/backend")
+        );
+        assert_eq!(
+            resolve_native_backend(&dual, "aarch64", path)
+                .unwrap()
+                .as_deref(),
+            Some("bin/backend-aarch64")
+        );
+        let missing = resolve_native_backend(&dual, "riscv64", path)
+            .unwrap_err()
+            .to_string();
+        assert!(missing.contains("no backend for architecture riscv64"));
+        assert!(missing.contains("aarch64, x86_64"));
+
+        for invalid in [
+            json!({}),
+            json!("bin/backend"),
+            json!({"": "bin/backend"}),
+            json!({"x86_64": "/usr/bin/true"}),
+            json!({"x86_64": "../outside"}),
+            json!({"x86_64": 5}),
+        ] {
+            let metadata = json!({
+                "name": "Native",
+                "author": "Unit Test",
+                "flags": [],
+                "backend": "bin/backend",
+                "backends": invalid,
+            });
+            assert!(
+                resolve_native_backend(&metadata, "x86_64", path).is_err(),
+                "{metadata}"
+            );
+        }
+
+        let temporary = TestDirectory::new("decky-native");
+        let plugin = temporary.0.join("native");
+        fs::create_dir_all(plugin.join("bin")).unwrap();
+        let host_backend = format!("bin/backend-{}", std::env::consts::ARCH);
+        fs::write(plugin.join(&host_backend), b"\x7fELF-not-run-here").unwrap();
+        fs::write(
+            plugin.join("plugin.json"),
+            json!({
+                "name": "Native",
+                "author": "Unit Test",
+                "flags": [],
+                "backend": "bin/backend",
+                "backends": {
+                    std::env::consts::ARCH: host_backend,
+                },
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let metadata = read_plugin_metadata(&plugin, &[]).unwrap();
+        assert_eq!(
+            metadata.native_backend.as_deref(),
+            Some(format!("bin/backend-{}", std::env::consts::ARCH).as_str())
+        );
+        assert!(!metadata.passive);
     }
 
     #[test]
