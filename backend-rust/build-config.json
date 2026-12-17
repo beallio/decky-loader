@@ -12,7 +12,7 @@
   "uv": "0.12.24",
   "pyinstaller": "6.22.3",
   "sdk": {
-    "tag": "v4.0.0-pre2",
+    "tag": "v4.0.0",
     "commit": "374ac9bbe242945d5a2bbe83deb23e16437dbf4e",
     "backend_tree": "6ad9769579f23b3ae8323b529cd3d07da20531d1",
     "frontend_tree": "6362e1f6e6200a30f263be5c595e97ebd5d67fcb"
