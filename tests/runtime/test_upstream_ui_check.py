@@ -59,7 +59,7 @@ UPSTREAM_MAIN_LOCK = make_lockfile({
 })
 
 UPSTREAM_RELEASE_LOCK = make_lockfile({
-    "@decky/ui": ("^4.16.4", "4.16.4"),
+    "@decky/ui": ("^5.0.4", "5.0.4"),
 })
 
 
@@ -87,11 +87,11 @@ class ParseLockedUiVersionsTests(unittest.TestCase):
 class CompareUiVersionsTests(unittest.TestCase):
     def test_dual_client_exact_match_is_in_sync(self):
         report = upstream_ui_check.compare_ui_versions(
-            ours={"@decky/ui": "5.0.0", "@decky/ui-v5": "5.0.0", "@decky/ui-legacy": "4.16.4"},
-            upstream_main="5.0.0",
-            upstream_release_tag="v3.3.1",
-            upstream_release="4.16.4",
-            library_release="v5.0.2",
+            ours={"@decky/ui": "5.0.4", "@decky/ui-v5": "5.0.4", "@decky/ui-legacy": "4.16.4"},
+            upstream_main="5.0.4",
+            upstream_release_tag="v4.0.0",
+            upstream_release="5.0.4",
+            library_release="v5.0.4",
         )
         self.assertTrue(report["in_sync"])
         self.assertEqual(report["mode"], "dual-client")
@@ -121,18 +121,20 @@ class CompareUiVersionsTests(unittest.TestCase):
         self.assertEqual(report["issue_title"], "Upstream decky-loader locks @decky/ui 5.0.2")
         self.assertEqual(len(report["mismatches"]), 2)
 
-    def test_dual_client_alerts_when_upstream_stable_release_changes(self):
+    def test_dual_client_alerts_when_legacy_track_drifts_from_v3_3_1(self):
         report = upstream_ui_check.compare_ui_versions(
-            ours={"@decky/ui": "5.0.0", "@decky/ui-v5": "5.0.0", "@decky/ui-legacy": "4.16.4"},
-            upstream_main="5.0.0",
+            ours={"@decky/ui": "5.0.4", "@decky/ui-v5": "5.0.4", "@decky/ui-legacy": "4.17.0"},
+            upstream_main="5.0.4",
             upstream_release_tag="v4.0.0",
-            upstream_release="5.0.0",
-            library_release="v5.0.2",
+            upstream_release="5.0.4",
+            library_release="v5.0.4",
         )
         self.assertFalse(report["in_sync"])
-        self.assertEqual(report["issue_title"], "Upstream decky-loader v4.0.0 locks @decky/ui 5.0.0")
+        self.assertEqual(report["issue_title"], "Upstream decky-loader v3.3.1 locks @decky/ui 4.16.4")
         self.assertEqual(len(report["mismatches"]), 1)
         self.assertIn("@decky/ui-legacy", report["mismatches"][0])
+        self.assertIn("v3.3.1", report["mismatches"][0])
+        self.assertIn("4.16.4", report["mismatches"][0])
 
     def test_dual_client_alerts_when_only_one_alias_is_present(self):
         report = upstream_ui_check.compare_ui_versions(
@@ -172,8 +174,8 @@ class RenderAndCliTests(unittest.TestCase):
         report = upstream_ui_check.compare_ui_versions(
             ours={"@decky/ui": "5.0.0", "@decky/ui-v5": "5.0.0", "@decky/ui-legacy": "4.16.4"},
             upstream_main="5.0.2",
-            upstream_release_tag="v3.3.1",
-            upstream_release="4.16.4",
+            upstream_release_tag="v4.0.0",
+            upstream_release="5.0.2",
             library_release="v5.0.2",
         )
         commits = [
@@ -190,7 +192,8 @@ class RenderAndCliTests(unittest.TestCase):
         self.assertIn("| This fork `@decky/ui-v5` (Beta / ESM) | 5.0.0 |", body)
         self.assertIn("| This fork `@decky/ui-legacy` (Stable / Webpack) | 4.16.4 |", body)
         self.assertIn("| Upstream `main` | 5.0.2 |", body)
-        self.assertIn("| Upstream release v3.3.1 | 4.16.4 |", body)
+        self.assertIn("| Upstream release v4.0.0 | 5.0.2 |", body)
+        self.assertIn("| Upstream v3.3.1 (Stable / Webpack baseline) | 4.16.4 |", body)
         self.assertIn("`24082fe`", body)
         self.assertIn("docs/development.md#ui-library", body)
 
@@ -212,7 +215,7 @@ class RenderAndCliTests(unittest.TestCase):
                     "--ours-lock", str(ours),
                     "--upstream-main-lock", str(main),
                     "--upstream-release-lock", str(release),
-                    "--upstream-release-tag", "v3.3.1",
+                    "--upstream-release-tag", "v4.0.0",
                     "--library-release", "v5.0.2",
                     "--repo", "beallio/decky-loader",
                     "--markdown", str(markdown),

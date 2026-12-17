@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Compare locked @decky/ui versions between this fork and upstream Decky Loader.
 
-Supports both the fork's dual-client setup (@decky/ui types, @decky/ui-v5 for
-Steam Beta / ESM, and @decky/ui-legacy for Steam Stable / Webpack) and the
-single-client setup (@decky/ui only). Every active track is checked with strict
-exact equality so any upstream or local version drift opens or updates the
-tracking issue.
+ Supports both the fork's dual-client setup (@decky/ui types, @decky/ui-v5 for
+ Steam Beta / ESM, and @decky/ui-legacy for Steam Stable / Webpack) and the
+ single-client setup (@decky/ui only). Every active track is checked with strict
+ exact equality so any upstream or local version drift opens or updates the
+ tracking issue. The legacy track is pinned to upstream v3.3.1, the last release
+ that supported the Steam Stable / Webpack client.
 """
 from __future__ import annotations
 
@@ -15,6 +16,9 @@ from pathlib import Path
 import sys
 
 UI_PACKAGES = ('@decky/ui', '@decky/ui-v5', '@decky/ui-legacy')
+# Upstream v4.0.0 dropped Steam Stable / Webpack support; compare the legacy track to its last supporting release.
+LEGACY_UPSTREAM_TAG = 'v3.3.1'
+LEGACY_UPSTREAM_VERSION = '4.16.4'
 PACKAGE_LABELS = {
     '@decky/ui': 'This fork `@decky/ui` (types)',
     '@decky/ui-v5': 'This fork `@decky/ui-v5` (Beta / ESM)',
@@ -131,16 +135,17 @@ def compare_ui_versions(
             )
         if '@decky/ui-legacy' not in ours:
             mismatches.append(
-                f"`@decky/ui-legacy` (Stable / Webpack) is missing; expected upstream release `{upstream_release_tag}` `{upstream_release}`."
+                f"`@decky/ui-legacy` (Stable / Webpack) is missing; expected upstream `{LEGACY_UPSTREAM_TAG}` `{LEGACY_UPSTREAM_VERSION}`."
             )
-        elif ours['@decky/ui-legacy'] != upstream_release:
+        elif ours['@decky/ui-legacy'] != LEGACY_UPSTREAM_VERSION:
             mismatches.append(
                 f"`@decky/ui-legacy` (Stable / Webpack) locks `{ours['@decky/ui-legacy']}`, "
-                f"expected upstream release `{upstream_release_tag}` `{upstream_release}`."
+                f"expected upstream `{LEGACY_UPSTREAM_TAG}` `{LEGACY_UPSTREAM_VERSION}`."
             )
         close_comment = (
             f"All tracks now strictly match upstream: `@decky/ui` and `@decky/ui-v5` lock `{upstream_main}` "
-            f"(upstream `main`), and `@decky/ui-legacy` locks `{upstream_release}` (upstream `{upstream_release_tag}`)."
+            f"(upstream `main`), and `@decky/ui-legacy` locks `{LEGACY_UPSTREAM_VERSION}` "
+            f"(upstream `{LEGACY_UPSTREAM_TAG}`, the last Steam Stable / Webpack release)."
         )
     else:
         mode = 'single-client'
@@ -156,6 +161,8 @@ def compare_ui_versions(
 
     if main_mismatch or not mismatches:
         issue_title = f"Upstream decky-loader locks @decky/ui {upstream_main}"
+    elif dual_client:
+        issue_title = f"Upstream decky-loader {LEGACY_UPSTREAM_TAG} locks @decky/ui {LEGACY_UPSTREAM_VERSION}"
     else:
         issue_title = f"Upstream decky-loader {upstream_release_tag} locks @decky/ui {upstream_release}"
 
@@ -165,6 +172,8 @@ def compare_ui_versions(
         'upstream_main': upstream_main,
         'upstream_release_tag': upstream_release_tag,
         'upstream_release': upstream_release,
+        'legacy_upstream_tag': LEGACY_UPSTREAM_TAG,
+        'legacy_upstream_version': LEGACY_UPSTREAM_VERSION,
         'library_release': library_release,
         'in_sync': not mismatches,
         'mismatches': mismatches,
@@ -191,8 +200,12 @@ def render_issue_markdown(report: dict, repo: str, recent_commits: list[dict] | 
     lines += [
         f"| Upstream `main` | {report['upstream_main']} |",
         f"| Upstream release {report['upstream_release_tag']} | {report['upstream_release']} |",
-        f"| Newest decky-frontend-lib release | {report['library_release']} |",
     ]
+    if report['mode'] == 'dual-client':
+        lines.append(
+            f"| Upstream {report['legacy_upstream_tag']} (Stable / Webpack baseline) | {report['legacy_upstream_version']} |"
+        )
+    lines.append(f"| Newest decky-frontend-lib release | {report['library_release']} |")
 
     if report['mismatches']:
         lines += ['', 'Mismatches:', '']
