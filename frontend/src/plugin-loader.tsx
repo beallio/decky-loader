@@ -16,6 +16,8 @@ import {
 import { FC, lazy } from 'react';
 import { FaDownload, FaExclamationCircle, FaExclamationTriangle, FaPlug } from 'react-icons/fa';
 
+import { openCancellableFilePicker } from './cancellablePicker';
+import type { FilePickerResult } from './cancellablePicker';
 import DeckyIcon from './components/DeckyIcon';
 import { DeckyState, DeckyStateContextProvider, UserInfo, useDeckyState } from './components/DeckyState';
 import { File, FileSelectionType } from './components/modals/filepicker';
@@ -719,11 +721,7 @@ class PluginLoader extends Logger {
     );
   }
 
-  openFilePickerLegacy(
-    startPath: string,
-    selectFiles?: boolean,
-    regex?: RegExp,
-  ): Promise<{ path: string; realpath: string }> {
+  openFilePickerLegacy(startPath: string, selectFiles?: boolean, regex?: RegExp): Promise<FilePickerResult> {
     this.warn('openFilePicker is deprecated and will be removed. Please migrate to openFilePickerV2');
     if (selectFiles) {
       return this.openFilePicker(FileSelectionType.FILE, startPath, true, true, regex);
@@ -742,13 +740,14 @@ class PluginLoader extends Logger {
     showHiddenFiles?: boolean,
     allowAllFiles?: boolean,
     max?: number,
-  ): Promise<{ path: string; realpath: string }> {
-    return new Promise((resolve, reject) => {
+    signal?: AbortSignal,
+  ): Promise<FilePickerResult> {
+    return openCancellableFilePicker(signal, (submit, cancel) => {
       const Content = ({ closeModal }: { closeModal?: () => void }) => (
         // Purposely outside of the FilePicker component as lazy-loaded ModalRoots don't focus correctly
         <ModalRoot
           onCancel={() => {
-            reject('User canceled');
+            cancel();
             closeModal?.();
           }}
         >
@@ -761,7 +760,7 @@ class PluginLoader extends Logger {
               validFileExtensions={extensions}
               allowAllFiles={allowAllFiles}
               defaultHidden={showHiddenFiles}
-              onSubmit={resolve}
+              onSubmit={submit}
               closeModal={closeModal}
               fileSelType={select}
               max={max}
@@ -769,7 +768,7 @@ class PluginLoader extends Logger {
           </WithSuspense>
         </ModalRoot>
       );
-      showModal(<Content />);
+      return showModal(<Content />);
     });
   }
 

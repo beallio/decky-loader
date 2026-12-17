@@ -103,6 +103,15 @@ The General settings page has a **Right-stick navigation** toggle. The `rightSti
 
 The service needs read access to the device files as the account running Decky. This fork ships no udev rule to grant that access. If a device cannot be read, or no supported controller is found, the backend skips it; the service continues without input from that device. It scans again when input devices change.
 
+### Plugin file picker cancellation
+
+`openFilePicker` (also exposed as `openFilePickerV2`) takes an optional `AbortSignal` after `max`. If the signal is already aborted, the call rejects with an `AbortError` and opens nothing. Aborting while the picker is open closes only that picker and rejects with an `AbortError`. Selecting a file still resolves with `{ path, realpath }`, and Cancel still rejects with `User canceled`; either outcome removes the abort listener.
+
+```ts
+const controller = new AbortController();
+const file = await api.openFilePicker(..., undefined, controller.signal);
+```
+
 ### Testing page
 
 The Testing page calls `updater/get_testing_versions`, which returns each pull request's `id`, `name`, `link`, `head_sha`, `created_at`, `updated_at`, and `author` (an empty string if GitHub has no user). Installing calls `updater/download_testing_version` with the pull request number and head SHA. The backend verifies the testing bundle, stamps a development bundle `PR-<number>`, then sets the update channel to Testing before handing off the install. If the handoff fails, it restores the previous channel.

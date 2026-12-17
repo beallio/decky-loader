@@ -31,6 +31,7 @@ SDK_OVERLAYS = (
     'backend/decky_loader/plugin/imports/native.pyi',
     'frontend/src/components/DeckyErrorBoundary.tsx',
     'frontend/src/plugin-loader.tsx',
+    'frontend/src/cancellablePicker.ts',
     'frontend/src/right-stick-navigation.ts',
     'frontend/src/rightStickNavigationLogic.ts',
     'frontend/tsconfig.json',
