@@ -46,6 +46,7 @@ SDK_OVERLAYS = (
     'frontend/src/wsrouter.ts',
     'frontend/src/wsUrl.ts',
     'frontend/src/bootGuard.ts',
+    'frontend/src/safeFakeRenderComponent.ts',
     'frontend/src/hooks/toaster.tsx',
     'frontend/src/hooks/vr-dashboard-bar.tsx',
     'frontend/package.json',
