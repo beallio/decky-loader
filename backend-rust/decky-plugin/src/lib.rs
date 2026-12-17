@@ -711,16 +711,21 @@ mod tests {
 
     impl TestDirectory {
         fn new() -> Self {
-            let path = env::temp_dir().join(format!(
-                "dp-{}-{}",
-                std::process::id(),
-                SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
-            fs::create_dir(&path).unwrap();
-            Self(path)
+            static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            loop {
+                let path = env::temp_dir().join(format!(
+                    "dp-{}-{}",
+                    std::process::id(),
+                    NEXT_ID.fetch_add(1, Ordering::Relaxed)
+                ));
+                match fs::create_dir(&path) {
+                    Ok(()) => return Self(path),
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                    Err(error) => {
+                        panic!("cannot create test directory {}: {error}", path.display())
+                    }
+                }
+            }
         }
     }
 
