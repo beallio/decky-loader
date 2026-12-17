@@ -22,6 +22,7 @@ const dflGlobal = () => ({
     const bootModules = [
       'src/index.ts',
       'src/bootGuard.ts',
+      'src/safeFakeRenderComponent.ts',
       'src/wsrouter.ts',
       'src/wsUrl.ts',
       'src/logger.ts',

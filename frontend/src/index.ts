@@ -3,6 +3,7 @@
 // Rollup will export them from index.js and cause downstream chunks to re-import ./index.js
 // without CEF's ?v=<version> query string.
 import { claimFrontendBoot } from './bootGuard';
+import { createSafeFakeRenderComponent } from './safeFakeRenderComponent';
 
 declare global {
   interface Window {
@@ -122,6 +123,9 @@ const isSteamAppInitialized = () => {
     EUIComposition,
     // 4.16.4 renamed the soundtrack tab; 4.15.1 plugins still use Music.
     QuickAccessTab: { ...QuickAccessTab, Music: QuickAccessTab.Soundtrack },
+    // Fork: isolate React's active dispatcher (React 19 H / React 18 ReactCurrentDispatcher)
+    // and always restore stubs in finally so fakeRenderComponent cannot corrupt a live render.
+    fakeRenderComponent: createSafeFakeRenderComponent(window.DFL as Record<string, unknown>),
   });
   window.DFL = Object.create(window.DFL, compatAliases) as unknown as typeof window.DFL;
 
