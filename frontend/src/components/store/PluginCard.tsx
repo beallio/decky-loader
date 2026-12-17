@@ -9,7 +9,6 @@ import {
   Spinner,
   showModal,
 } from '@decky/ui';
-import { compare, validate } from 'compare-versions';
 import { CSSProperties, FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -24,6 +23,7 @@ import {
 } from 'react-icons/fa';
 
 import { DisabledPlugin, InstallType, Plugin } from '../../plugin';
+import { comparePluginVersions } from '../../pluginVersions';
 import { requestPluginInstall } from '../../store';
 import { MergedStorePlugin, storeLabel } from '../../storeSources';
 import { UI_COLORS } from '../../utils/uiStyles';
@@ -46,12 +46,14 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
   // Fork: versions from several stores are not in one newest-first order, so compare them when possible.
   const installedVersion = installedPlugin?.version;
   const selectedVersion = storePlugin.versions[selectedOption]?.name;
+  const versionOrder =
+    installedVersion && selectedVersion ? comparePluginVersions(selectedVersion, installedVersion) : null;
   const installType = !installedPlugin
     ? InstallType.INSTALL
     : selectedVersion === installedVersion
       ? InstallType.REINSTALL
-      : installedVersion && validate(installedVersion) && validate(selectedVersion)
-        ? compare(selectedVersion, installedVersion, '>')
+      : versionOrder !== null
+        ? versionOrder > 0
           ? InstallType.UPDATE
           : InstallType.DOWNGRADE
         : installedVersionIndex < 0 // can happen if installed version is not in store

@@ -1,6 +1,5 @@
-import { compare, validate } from 'compare-versions';
-
 import { DisabledPlugin, InstallType, Plugin, installPlugin, installPlugins } from './plugin';
+import { comparePluginVersions } from './pluginVersions';
 import {
   ListCache,
   MergedStorePlugin,
@@ -286,14 +285,9 @@ export async function checkForPluginUpdatesWithStatus(
     //so this will set the older version possible
     const curVer = plugin.version ? plugin.version : '0.0.0';
 
-    if (
-      remotePlugin &&
-      plugin.version != remotePlugin.name &&
-      validate(remotePlugin.name) &&
-      validate(curVer) &&
-      compare(remotePlugin.name, curVer, '>')
-    ) {
-      updateMap.set(plugin.name, remotePlugin);
+    if (remotePlugin && plugin.version != remotePlugin.name) {
+      const order = comparePluginVersions(remotePlugin.name, curVer);
+      if (order !== null && order > 0) updateMap.set(plugin.name, remotePlugin);
     }
   }
   const complete = serverData.length > 0 && serverData.every((entry) => entry.value !== null);
