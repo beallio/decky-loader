@@ -435,9 +435,10 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
             {t('Store.store_no_match')}
           </div>
         ) : (
-          shownPlugins.map((plugin: MergedStorePlugin) => (
+          shownPlugins.map((plugin, index) => (
             <PluginCard
               key={`${plugin.id}_${plugin.name}`}
+              initial={index < 8}
               storePlugin={plugin}
               installedPlugin={installedByName.get(plugin.name)}
             />
