@@ -3,7 +3,7 @@
 Decky Loader adds plugins to Gaming Mode on the Steam Deck and Linux gaming PCs. Plugins can [restyle menus](https://github.com/suchmememanyskill/SDH-CssLoader), [change system sounds](https://github.com/EMERALD0874/SDH-AudioLoader), [adjust colors](https://github.com/libvibrant/vibrantDeck), and more.
 
 > [!IMPORTANT]
-> **Works on Steam Stable and Steam Beta.** Steam Client Beta updates changed how Gaming Mode is built. This stops the official Decky Loader from starting. The newest test version of the official Decky Loader works only on Steam Beta.
+> **Works on Steam Stable and Steam Beta.** Steam Client Stable and Beta updates changed how Gaming Mode is built. 
 >
 > This Decky works on both Steam Stable and Steam Beta in the same release. You can switch Steam channels and keep Decky running, with no extra steps.
 >
