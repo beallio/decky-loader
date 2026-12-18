@@ -9,7 +9,7 @@ import {
   Spinner,
   showModal,
 } from '@decky/ui';
-import { CSSProperties, FC, useEffect, useState } from 'react';
+import { CSSProperties, FC, memo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FaArrowDown,
@@ -35,7 +35,15 @@ interface PluginCardProps {
 }
 
 const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
-  const [selectedOption, setSelectedOption] = useState<number>(0);
+  // A background refresh can insert or remove versions while the user is browsing.
+  const [choice, setChoice] = useState<string>();
+  const selectedOption =
+    choice === undefined
+      ? 0
+      : Math.max(
+          0,
+          storePlugin.versions.findIndex((v) => v.name === choice),
+        );
   const [imageState, setImageState] = useState<'loading' | 'loaded' | 'error'>(() =>
     storePlugin.image_url ? 'loading' : 'error',
   );
@@ -305,7 +313,7 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
                   }
                   menuLabel={t('PluginCard.plugin_version_label') as string}
                   selectedOption={selectedOption}
-                  onChange={({ data }) => setSelectedOption(data)}
+                  onChange={({ data }) => setChoice(storePlugin.versions[data].name)}
                 />
               </div>
             </Focusable>
@@ -316,4 +324,4 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
   );
 };
 
-export default PluginCard;
+export default memo(PluginCard);
