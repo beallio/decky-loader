@@ -276,6 +276,22 @@ test('saved lists are used for 6 hours, then the store is asked again and the an
   assert.deepEqual([stale, fetchedAt], [[], now - STORE_CACHE_MS + 1]);
 });
 
+test('browsing shows saved lists in priority order before a pending refresh finishes', async () => {
+  const now = STORE_CACHE_MS + 1;
+  const cache = memoryCache([
+    [OFFICIAL_STORE, { fetchedAt: 1, plugins: [plugin('Old', '1.0.0')] }],
+    [OFFICIAL_TESTING_STORE, { fetchedAt: now, plugins: [plugin('Current', '1.0.0')] }],
+  ]);
+  const { promise, resolve } = Promise.withResolvers<ReturnType<typeof plugin>[]>();
+  const previews: string[][] = [];
+  const pending = loadWithCache([official, testing], () => promise, 1000, cache, now, false, (lists) => {
+    previews.push(mergePluginLists(lists).plugins.map((p) => p.name));
+  });
+  assert.deepEqual(previews, [['Old', 'Current']]);
+  resolve([plugin('New', '2.0.0')]);
+  assert.deepEqual(mergePluginLists((await pending).results).plugins.map((p) => p.name), ['New', 'Current']);
+});
+
 test('Refresh asks every store even when its saved list is current', async () => {
   const cache = memoryCache([[OFFICIAL_STORE, { fetchedAt: 100, plugins: [plugin('Saved', '1.0.0')] }]]);
   const { results } = await loadWithCache([official], async () => [plugin('New', '2.0.0')], 1000, cache, 200, true);

@@ -357,7 +357,7 @@ export interface ListCache {
 }
 
 /**
- * Each store's list: the saved list while it is younger than `ttlMs` (unless `force`), else the
+ * Each store's list: the saved list while it is younger than `STORE_CACHE_MS` (unless `force`), else the
  * store's answer, which is then saved. A store that does not answer uses its saved list of any
  * age and is named in `stale`. `fetchedAt` is the age of the oldest current list in use.
  */
@@ -368,7 +368,7 @@ export async function loadWithCache(
   cache: ListCache,
   now: number,
   force: boolean,
-  ttlMs = STORE_CACHE_MS,
+  onPreview?: (results: SourceResult<StorePlugin[]>[]) => void,
 ): Promise<{
   results: SourceResult<StorePlugin[]>[];
   stale: { url: string; fetchedAt: number }[];
@@ -378,13 +378,18 @@ export async function loadWithCache(
   // A list from the future (the clock went back) counts as expired.
   const current = (url: string) => {
     const list = saved.get(url);
-    return !force && list && now >= list.fetchedAt && now - list.fetchedAt < ttlMs ? list : null;
+    return !force && list && now >= list.fetchedAt && now - list.fetchedAt < STORE_CACHE_MS ? list : null;
   };
-  const answers = await loadFromEachStore(
-    sources.filter((source) => !current(source.url)),
-    load,
-    timeoutMs,
-  );
+  const pending = sources.filter((source) => !current(source.url));
+  const loading = loadFromEachStore(pending, load, timeoutMs);
+  if (onPreview && !force && pending.length) {
+    const preview = sources.map((source) => {
+      const list = saved.get(source.url);
+      return { source, value: list && list.fetchedAt <= now ? list.plugins : null };
+    });
+    if (preview.some(({ value }) => value?.length)) onPreview(preview);
+  }
+  const answers = await loading;
   const answered = new Map(answers.map(({ source, value }) => [source.url, value]));
   const stale: { url: string; fetchedAt: number }[] = [];
   let fetchedAt: number | null = null;
