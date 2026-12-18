@@ -23,7 +23,7 @@ The graphical installer checks what is currently on your device, highlights the 
      ```sh
      bash <(curl -fsSL https://raw.githubusercontent.com/beallio/decky-loader/main/scripts/install-gui.sh)
      ```
-4. Pick your action in the window and wait for the **All done!** message.
+4. Pick your action in the window, press **OK**, and wait for the **All done!** message.
 5. Return to **Gaming Mode** (restart your Steam Deck if Decky does not appear in the Quick Access Menu right away).
 
 > [!TIP]
@@ -33,7 +33,7 @@ The graphical installer checks what is currently on your device, highlights the 
 
 ## Moving from Official Decky
 
-Official Decky runs as administrator (`root`). You do not need to uninstall it first — this fork backs it up and moves your existing plugins and settings to your normal account.
+Official Decky runs as administrator (`root`). You do not need to uninstall it first — this fork backs it up and moves your existing plugins and settings to your normal account. **Do not uninstall Official Decky by hand first:** a manual uninstall can leave root-owned files in `~/homebrew`. If that happens, see [Install fails after removing Official Decky by hand](./troubleshooting.md#install-fails-after-removing-official-decky-by-hand).
 
 - **With the graphical installer:** Launch `Install-Decky-Rust.desktop`. It detects Official Decky automatically and pre-selects **Move from Official Decky**.
 - **From Konsole / Terminal:**

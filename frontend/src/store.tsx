@@ -164,7 +164,10 @@ const savedLists: ListCache = {
 };
 
 /** The merged plugin list of all stores. `force` asks every store again instead of using saved lists. */
-export async function getPluginList(force = false): Promise<{
+export async function getPluginList(
+  force = false,
+  onPreview?: (plugins: MergedStorePlugin[]) => void,
+): Promise<{
   plugins: MergedStorePlugin[];
   failed: string[];
   stale: { url: string; fetchedAt: number }[];
@@ -184,6 +187,13 @@ export async function getPluginList(force = false): Promise<{
   } catch (e) {
     console.warn('Could not clean the saved plugin lists', e);
   }
+  // Filter after reading the cache so changes to the pre-release setting apply to both lists.
+  const merge = (lists: SourceResult<StorePlugin[]>[]) =>
+    mergePluginLists(
+      settings.includePrereleases
+        ? lists
+        : lists.map(({ source, value }) => ({ source, value: value && withoutPrereleases(value) })),
+    );
   let updateRequired = false;
   const { results, stale, fetchedAt } = await loadWithCache(
     sources,
@@ -196,13 +206,9 @@ export async function getPluginList(force = false): Promise<{
     savedLists,
     Date.now(),
     force,
+    onPreview && ((lists) => onPreview(merge(lists).plugins)),
   );
-  // Fork: a repository's GitHub pre-releases show only with "Include pre-releases". They are
-  // removed after the cache, so switching the setting takes effect without a refresh.
-  const shown = settings.includePrereleases
-    ? results
-    : results.map(({ source, value }) => ({ source, value: value && withoutPrereleases(value) }));
-  return { ...mergePluginLists(shown), stale, fetchedAt, updateRequired };
+  return { ...merge(results), stale, fetchedAt, updateRequired };
 }
 
 async function fetchVersionList(storeURL: string, signal: AbortSignal): Promise<UpdateEndpointVersions> {

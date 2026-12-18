@@ -1,5 +1,6 @@
 """User-manager, bundle identity, and legacy restoration safety behavior."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import importlib.util
 import json
@@ -26,6 +27,375 @@ from process_observer import Process
 
 
 class UserServiceInstallerTests(unittest.TestCase):
+
+    @contextmanager
+    def simulated_owner(self, paths: list[Path], uid: int = 0):
+        if os.geteuid() == 0:
+            raise unittest.SkipTest("ownership tests require a non-root account")
+        inodes = {path.lstat().st_ino for path in paths}
+        real_stat = os.stat
+        real_fstat = os.fstat
+        real_lstat = os.lstat
+
+        def changed(info: os.stat_result) -> os.stat_result:
+            if info.st_ino in inodes and info.st_uid != uid:
+                return os.stat_result((*info[:4], uid, *info[5:]))
+            return info
+
+        def stat(name, *args, **kwargs):
+            return changed(real_stat(name, *args, **kwargs))
+
+        def fstat(descriptor):
+            return changed(real_fstat(descriptor))
+
+        def lstat(name, *args, **kwargs):
+            return changed(real_lstat(name, *args, **kwargs))
+
+        with (
+            patch.object(installer.os, "stat", side_effect=stat),
+            patch.object(installer.os, "fstat", side_effect=fstat),
+            patch.object(installer.os, "lstat", side_effect=lstat),
+        ):
+            yield
+
+    def normal_bundle_check(self):
+        return installer.argparse.Namespace(migrate_legacy=False)
+
+    def root_host_json(self, user, homebrew, plugins, *, configured_homebrew=None):
+        config = {
+            "uid": user.pw_uid,
+            "user": user.pw_name,
+            "homebrew": str(configured_homebrew or homebrew),
+        }
+        state = {"plugins": plugins}
+
+        def read(path):
+            if path.name == "config.json":
+                return config
+            if path.name == "state.json":
+                return state
+            return None
+
+        return read
+
+    def test_normal_bundle_check_reports_foreign_owned_managed_path(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            foreign = homebrew / "services" / "PluginLoader"
+            foreign.parent.mkdir(parents=True)
+            foreign.write_bytes(b"old official loader\n")
+            unit_directory = root / "unit"
+            bundle = root / "bundle"
+            manifest = {"release_version": "v1.2.3-rust.4"}
+            with (
+                self.simulated_owner([foreign]),
+                patch.object(installer, "_read_root_host_json", return_value=None),
+                patch.object(installer, "_read_legacy_status", return_value=None),
+                patch.object(
+                    installer, "_verify_bundle",
+                    return_value=(user, homebrew, "plugin_loader.service", bundle, manifest),
+                ),
+                patch.object(installer, "_user_unit_directory", return_value=unit_directory),
+                patch.object(installer, "_assert_no_system_instance"),
+                patch.object(installer, "_assert_user_unit_source"),
+            ):
+                with self.assertRaisesRegex(
+                    installer.InstallerError,
+                    r"services/PluginLoader \(owner uid 0\)",
+                ):
+                    installer._check_bundle(self.normal_bundle_check())
+
+    def test_normal_update_preflight_allows_approved_root_plugin_data_and_protected_controls(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            plugin = homebrew / "plugins" / "Tools"
+            plugin.mkdir(parents=True)
+            (plugin / "main.py").write_text("class Plugin: pass\n", encoding="utf-8")
+            stage = homebrew / "plugins" / (".decky-root-stage-" + "a" * 32)
+            stage.mkdir()
+            settings = homebrew / "settings" / "Removed"
+            settings.mkdir(parents=True)
+            (settings / "config.json").write_text("{}\n", encoding="utf-8")
+            data = homebrew / "data" / "Removed"
+            data.mkdir(parents=True)
+            (data / "cache").write_text("cache\n", encoding="utf-8")
+            logs = homebrew / "logs" / "Removed"
+            logs.mkdir(parents=True)
+            (logs / "plugin.log").write_text("log\n", encoding="utf-8")
+            legacy = homebrew / "services" / ".decky-deploy"
+            legacy.mkdir(parents=True)
+            legacy.chmod(0o755)
+            (legacy / "record.json").write_text("{}\n", encoding="utf-8")
+            unit_directory = root / "unit"
+            bundle = root / "bundle"
+            manifest = {"release_version": "v1.2.3-rust.4"}
+            root_owned = [
+                plugin, plugin / "main.py", stage,
+                settings / "config.json", data / "cache", logs / "plugin.log",
+                legacy, legacy / "record.json",
+            ]
+            plugins = {"Tools": {"name": "Tools", "version": "1.0", "tree_sha256": "a" * 64}}
+            with (
+                self.simulated_owner(root_owned),
+                patch.object(
+                    installer, "_read_root_host_json",
+                    side_effect=self.root_host_json(user, homebrew, plugins),
+                ),
+                patch.object(installer, "_read_legacy_status", return_value={"phase": "services-user-owned"}),
+                patch.object(installer, "_protected_legacy_helper_available", return_value=True),
+                patch.object(
+                    installer, "_verify_bundle",
+                    return_value=(user, homebrew, "plugin_loader.service", bundle, manifest),
+                ),
+                patch.object(installer, "_user_unit_directory", return_value=unit_directory),
+                patch.object(installer, "_assert_no_system_instance"),
+                patch.object(installer, "_assert_user_unit_source"),
+            ):
+                result = installer._check_bundle(self.normal_bundle_check())
+            self.assertTrue(result["ok"])
+
+    def test_normal_update_preflight_rejects_unapproved_root_plugin_and_unprotected_legacy_control(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            unapproved = homebrew / "plugins" / "OldPlugin"
+            unapproved.mkdir(parents=True)
+            (unapproved / "main.py").write_text("class Plugin: pass\n", encoding="utf-8")
+            normal = homebrew / "plugins" / "NormalPlugin"
+            normal.mkdir(parents=True)
+            normal_settings = homebrew / "settings" / "NormalPlugin"
+            normal_settings.mkdir(parents=True)
+            (normal_settings / "config.json").write_text("{}\n", encoding="utf-8")
+            settings = homebrew / "settings"
+            (settings / "loader.json").write_text("{}\n", encoding="utf-8")
+            legacy = homebrew / "services" / ".decky-deploy"
+            legacy.mkdir(parents=True)
+            legacy.chmod(0o755)
+            (legacy / "record.json").write_text("{}\n", encoding="utf-8")
+            unit_directory = root / "unit"
+            bundle = root / "bundle"
+            manifest = {"release_version": "v1.2.3-rust.4"}
+            root_owned = [
+                unapproved, unapproved / "main.py", normal_settings / "config.json",
+                settings / "loader.json", legacy, legacy / "record.json",
+            ]
+            plugins = {"Tools": {"name": "Tools", "version": "1.0", "tree_sha256": "a" * 64}}
+            with (
+                self.simulated_owner(root_owned),
+                patch.object(
+                    installer, "_read_root_host_json",
+                    side_effect=self.root_host_json(user, homebrew, plugins),
+                ),
+                patch.object(installer, "_read_legacy_status", return_value={"phase": "services-user-owned"}),
+                patch.object(installer, "_protected_legacy_helper_available", return_value=False),
+                patch.object(
+                    installer, "_verify_bundle",
+                    return_value=(user, homebrew, "plugin_loader.service", bundle, manifest),
+                ),
+                patch.object(installer, "_user_unit_directory", return_value=unit_directory),
+                patch.object(installer, "_assert_no_system_instance"),
+                patch.object(installer, "_assert_user_unit_source"),
+            ):
+                with self.assertRaises(installer.InstallerError) as caught:
+                    installer._check_bundle(self.normal_bundle_check())
+            message = str(caught.exception)
+            self.assertIn("plugins/OldPlugin (owner uid 0)", message)
+            self.assertIn("settings/NormalPlugin/config.json (owner uid 0)", message)
+            self.assertIn("settings/loader.json (owner uid 0)", message)
+            self.assertIn("services/.decky-deploy (owner uid 0)", message)
+
+    def test_restored_legacy_status_does_not_allow_root_owned_protected_control(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            legacy = homebrew / "services" / ".decky-installer"
+            legacy.mkdir(parents=True)
+            (legacy / "record.json").write_text("{}\n", encoding="utf-8")
+            with (
+                patch.object(installer, "_read_legacy_status", return_value={"phase": "restored"}),
+                patch.object(installer, "_protected_legacy_helper_available", return_value=True),
+                self.simulated_owner([legacy, legacy / "record.json"]),
+            ):
+                self.assertFalse(installer._protected_legacy_controls_allowed(
+                    homebrew, "plugin_loader.service", user,
+                ))
+                self.assertEqual(
+                    installer._managed_homebrew_foreign_entries(
+                        homebrew,
+                        user,
+                        root_host_enabled=False,
+                        approved_root_plugins=set(),
+                        protected_legacy_controls=False,
+                    ),
+                    ["services/.decky-installer (owner uid 0)"],
+                )
+
+    def test_normal_update_preflight_ignores_unmanaged_official_service_files(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            version = homebrew / "services" / ".loader.version"
+            version.parent.mkdir(parents=True)
+            version.write_text("v3.2.10\n", encoding="utf-8")
+            systemd = homebrew / "services" / ".systemd"
+            systemd.mkdir()
+            (systemd / "plugin_loader.service").write_text("[Unit]\n", encoding="utf-8")
+            unit_directory = root / "unit"
+            bundle = root / "bundle"
+            manifest = {"release_version": "v1.2.3-rust.4"}
+            with (
+                self.simulated_owner([version, systemd, systemd / "plugin_loader.service"]),
+                patch.object(installer, "_read_root_host_json", return_value=None),
+                patch.object(installer, "_read_legacy_status", return_value=None),
+                patch.object(
+                    installer, "_verify_bundle",
+                    return_value=(user, homebrew, "plugin_loader.service", bundle, manifest),
+                ),
+                patch.object(installer, "_user_unit_directory", return_value=unit_directory),
+                patch.object(installer, "_assert_no_system_instance"),
+                patch.object(installer, "_assert_user_unit_source"),
+            ):
+                result = installer._check_bundle(self.normal_bundle_check())
+            self.assertTrue(result["ok"])
+
+    def test_root_host_exemptions_require_matching_homebrew_config(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            plugin = homebrew / "plugins" / "Tools"
+            plugin.mkdir(parents=True)
+            unit_directory = root / "unit"
+            bundle = root / "bundle"
+            manifest = {"release_version": "v1.2.3-rust.4"}
+            plugins = {"Tools": {"name": "Tools", "version": "1.0", "tree_sha256": "a" * 64}}
+            with (
+                self.simulated_owner([plugin]),
+                patch.object(
+                    installer, "_read_root_host_json",
+                    side_effect=self.root_host_json(
+                        user, homebrew, plugins, configured_homebrew=root / "other-homebrew",
+                    ),
+                ),
+                patch.object(installer, "_read_legacy_status", return_value=None),
+                patch.object(
+                    installer, "_verify_bundle",
+                    return_value=(user, homebrew, "plugin_loader.service", bundle, manifest),
+                ),
+                patch.object(installer, "_user_unit_directory", return_value=unit_directory),
+                patch.object(installer, "_assert_no_system_instance"),
+                patch.object(installer, "_assert_user_unit_source"),
+            ):
+                with self.assertRaisesRegex(
+                    installer.InstallerError, r"plugins/Tools \(owner uid 0\)",
+                ):
+                    installer._check_bundle(self.normal_bundle_check())
+
+    def test_protected_legacy_helper_requires_root_owned_files(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            legacy_root = root / "legacy"
+            helper_directory = legacy_root / str(user.pw_uid) / "plugin_loader.service" / "helper"
+            helper_directory.mkdir(parents=True)
+            installer_file = helper_directory / "install.py"
+            observer = helper_directory / "process_observer.py"
+            installer_file.write_text("# helper\n", encoding="utf-8")
+            observer.write_text("# observer\n", encoding="utf-8")
+            helper_directory.chmod(0o755)
+            installer_file.chmod(0o644)
+            observer.chmod(0o644)
+            with patch.object(installer, "LEGACY_MIGRATION_ROOT", legacy_root):
+                self.assertFalse(installer._protected_legacy_helper_available(
+                    user.pw_uid, "plugin_loader.service",
+                ))
+                with self.simulated_owner([helper_directory, installer_file, observer]):
+                    self.assertTrue(installer._protected_legacy_helper_available(
+                        user.pw_uid, "plugin_loader.service",
+                    ))
+                with self.simulated_owner([helper_directory, installer_file]):
+                    self.assertFalse(installer._protected_legacy_helper_available(
+                        user.pw_uid, "plugin_loader.service",
+                    ))
+
+    def test_foreign_owner_scan_does_not_follow_symlinks(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            plugins = homebrew / "plugins"
+            plugins.mkdir(parents=True)
+            target = root / "outside"
+            target.write_text("outside\n", encoding="utf-8")
+            (plugins / "Linked").symlink_to(target)
+            with self.simulated_owner([target]):
+                entries = installer._managed_homebrew_foreign_entries(
+                    homebrew,
+                    user,
+                    root_host_enabled=False,
+                    approved_root_plugins=set(),
+                    protected_legacy_controls=False,
+                )
+            self.assertEqual(entries, [])
+
+    def test_foreign_owner_report_truncates_only_when_more_paths_exist(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            plugins = homebrew / "plugins"
+            plugins.mkdir(parents=True)
+            foreign = []
+            for number in range(9):
+                path = plugins / f"P{number}"
+                path.write_text("x\n", encoding="utf-8")
+                foreign.append(path)
+            with (
+                self.simulated_owner(foreign),
+                patch.object(installer, "_read_root_host_json", return_value=None),
+                patch.object(installer, "_read_legacy_status", return_value=None),
+            ):
+                with self.assertRaises(installer.InstallerError) as caught:
+                    installer._check_managed_homebrew_ownership(
+                        homebrew, user, "plugin_loader.service",
+                    )
+            message = str(caught.exception)
+            self.assertEqual(message.count("plugins/P"), 8)
+            self.assertIn("plugins/P7 (owner uid 0) ... If Official Decky", message)
+            self.assertNotIn("plugins/P8", message)
+
+    def test_foreign_owner_report_exactly_eight_has_no_ellipsis(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            plugins = homebrew / "plugins"
+            plugins.mkdir(parents=True)
+            foreign = []
+            for number in range(8):
+                path = plugins / f"P{number}"
+                path.write_text("x\n", encoding="utf-8")
+                foreign.append(path)
+            with (
+                self.simulated_owner(foreign),
+                patch.object(installer, "_read_root_host_json", return_value=None),
+                patch.object(installer, "_read_legacy_status", return_value=None),
+            ):
+                with self.assertRaises(installer.InstallerError) as caught:
+                    installer._check_managed_homebrew_ownership(
+                        homebrew, user, "plugin_loader.service",
+                    )
+            message = str(caught.exception)
+            self.assertEqual(message.count("plugins/P"), 8)
+            self.assertIn("plugins/P7 (owner uid 0). If Official Decky", message)
+            self.assertNotIn("...", message)
 
     def test_generated_unit_roundtrip_deduplicates_listener_environment(self) -> None:
         paths = {

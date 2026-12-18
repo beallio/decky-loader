@@ -145,6 +145,14 @@ def inspect_homebrew(root, allow_root_exclusions):
         try:
             entries = sorted(os.scandir(directory), key=lambda entry: entry.name)
         except OSError as error:
+            try:
+                owner = Path(directory).lstat().st_uid
+            except OSError:
+                owner = None
+            if owner is not None and owner != os.geteuid():
+                raise SystemExit(
+                    f'Homebrew path {directory} is owned by uid {owner}, not {os.geteuid()}, and cannot be read'
+                ) from error
             raise SystemExit(f'Cannot read homebrew directory {directory}: {error}') from error
         for entry in entries:
             rel = relative / entry.name
@@ -152,6 +160,14 @@ def inspect_homebrew(root, allow_root_exclusions):
             try:
                 info = entry.stat(follow_symlinks=False)
             except OSError as error:
+                try:
+                    owner = Path(directory).lstat().st_uid
+                except OSError:
+                    owner = None
+                if owner is not None and owner != os.geteuid():
+                    raise SystemExit(
+                        f'Homebrew path {directory} is owned by uid {owner}, not {os.geteuid()}, and cannot be read'
+                    ) from error
                 raise SystemExit(f'Cannot inspect homebrew item {path}: {error}') from error
             if rel in EXCLUDED and allow_root_exclusions:
                 if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
@@ -177,6 +193,10 @@ def inspect_homebrew(root, allow_root_exclusions):
                     finally:
                         os.close(descriptor)
                 except OSError as error:
+                    if info.st_uid != os.geteuid():
+                        raise SystemExit(
+                            f'Homebrew file {path} is owned by uid {info.st_uid}, not {os.geteuid()}, and cannot be read'
+                        ) from error
                     raise SystemExit(f'Cannot read homebrew file {path}: {error}') from error
                 total += info.st_size
             elif stat.S_ISLNK(info.st_mode):
@@ -593,6 +613,14 @@ if present:
         try:
             entries = sorted(os.scandir(directory), key=lambda item: item.name)
         except OSError as error:
+            try:
+                owner = Path(directory).lstat().st_uid
+            except OSError:
+                owner = None
+            if owner is not None and owner != os.geteuid():
+                raise SystemExit(
+                    f'Homebrew path {directory} is owned by uid {owner}, not {os.geteuid()}, and cannot be read'
+                ) from error
             raise SystemExit(f'Cannot read homebrew directory {directory}: {error}') from error
         for entry in entries:
             rel = relative / entry.name
@@ -600,6 +628,14 @@ if present:
             try:
                 info = entry.stat(follow_symlinks=False)
             except OSError as error:
+                try:
+                    owner = Path(directory).lstat().st_uid
+                except OSError:
+                    owner = None
+                if owner is not None and owner != os.geteuid():
+                    raise SystemExit(
+                        f'Homebrew path {directory} is owned by uid {owner}, not {os.geteuid()}, and cannot be read'
+                    ) from error
                 raise SystemExit(f'Cannot inspect homebrew item {path}: {error}') from error
             if rel in EXCLUDED and allow_root_exclusions:
                 if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
@@ -625,6 +661,10 @@ if present:
                     finally:
                         os.close(descriptor)
                 except OSError as error:
+                    if info.st_uid != os.geteuid():
+                        raise SystemExit(
+                            f'Homebrew file {path} is owned by uid {info.st_uid}, not {os.geteuid()}, and cannot be read'
+                        ) from error
                     raise SystemExit(f'Cannot read homebrew file {path}: {error}') from error
                 total += info.st_size
             elif stat.S_ISLNK(info.st_mode):
@@ -1154,6 +1194,10 @@ PY
     if [[ ( $action == restore-legacy || $action == forget-legacy ) && -r $legacy_record ]] \
             && grep -q '"phase": "forgotten"' "$legacy_record"; then
         fail 'The saved copy of the old Decky was already deleted with --forget-legacy'
+    fi
+    if [[ $action == restore-legacy && -r $legacy_record ]] \
+            && grep -q '"phase": "forgetting"' "$legacy_record"; then
+        fail 'The saved copy of the old Decky is being deleted and cannot be restored'
     fi
 
     if [[ $action == restore-legacy ]]; then

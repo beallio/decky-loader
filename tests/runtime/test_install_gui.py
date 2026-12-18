@@ -188,11 +188,12 @@ class InstallGuiTests(unittest.TestCase):
         else:
             unit.write_text('[Unit]\nDescription=Official Decky\n', encoding='utf-8')
 
-    def create_legacy_backup(self, *, forgotten: bool = False):
+    def create_legacy_backup(self, *, forgotten: bool = False, phase: str | None = None):
         uid = str(os.geteuid())
         rec_dir = self.legacy_root / uid / 'plugin_loader.service'
         rec_dir.mkdir(parents=True, exist_ok=True)
-        phase = 'forgotten' if forgotten else 'services-user-owned'
+        if phase is None:
+            phase = 'forgotten' if forgotten else 'services-user-owned'
         (rec_dir / 'status.json').write_text(json.dumps({'phase': phase, 'schema': 1}), encoding='utf-8')
 
     def test_install_to_deck_uses_sudo_askpass_when_exported(self):
@@ -293,6 +294,46 @@ class InstallGuiTests(unittest.TestCase):
         )
         st = json.loads(res.stdout)
         self.assertEqual(st['legacy_backup'], False)
+
+        for phase in ('restored', 'forgetting'):
+            self.create_legacy_backup(phase=phase)
+            res = subprocess.run(
+                ['bash', str(GUI_SCRIPT), '--print-state'],
+                env=self.base_env(), text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            st = json.loads(res.stdout)
+            self.assertEqual(st['legacy_backup'], False)
+
+    def test_print_state_offers_migration_after_legacy_restore(self):
+        self.create_fork_install()
+        self.create_official_unit(masked=False)
+        self.create_legacy_backup(phase='restored')
+        res = subprocess.run(
+            ['bash', str(GUI_SCRIPT), '--print-state'],
+            env=self.base_env(), text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        st = json.loads(res.stdout)
+        self.assertEqual(st['official_installed'], True)
+        self.assertEqual(st['installed'], False)
+        self.assertEqual(st['legacy_backup'], False)
+        self.assertEqual(st['default_action'], 'migrate')
+
+    def test_print_state_tolerates_inaccessible_services_directory(self):
+        services = self.homebrew / 'services'
+        services.mkdir(mode=0o755)
+        services.chmod(0)
+        try:
+            res = subprocess.run(
+                ['bash', str(GUI_SCRIPT), '--print-state'],
+                env=self.base_env(), text=True, capture_output=True, check=False,
+            )
+        finally:
+            services.chmod(0o755)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        st = json.loads(res.stdout)
+        self.assertEqual(st['installed'], False)
 
     def run_gui(self, backend: str, choice: str, *, extra_env: dict[str, str] | None = None, stdin_text: str | None = None):
         env = self.base_env(
@@ -398,6 +439,9 @@ class InstallGuiTests(unittest.TestCase):
         self.assertEqual(call['argv'], ['--enable-root-plugins', '--channel', 'stable', '--non-interactive'])
         self.assertTrue(call['askpass_exists'])
         self.assertFalse(Path(call['sudo_askpass']).exists(), 'Askpass must be cleaned up even when installer fails')
+        gui_log = (self.log_dir / 'gui_calls.log').read_text(encoding='utf-8')
+        self.assertIn('--error Something went wrong (log saved at', gui_log)
+        self.assertIn('synthetic installer failure', gui_log)
 
         # Disable root plugins
         self.installer_calls.unlink()
