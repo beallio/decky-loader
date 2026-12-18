@@ -96,6 +96,33 @@ const ERROR_BANNER = {
   borderRadius: '4px',
 };
 
+const relativeTime = (ms: number) => {
+  const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  const minutes = Math.round(ms / 60000);
+  return Math.abs(minutes) < 60 ? format.format(minutes, 'minute') : format.format(Math.round(ms / 3600000), 'hour');
+};
+
+const CacheAge: FC<{ fetchedAt: number; staleUrl?: string }> = ({ fetchedAt, staleUrl }) => {
+  const { t } = useTranslation();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const when = relativeTime(fetchedAt - now);
+  if (staleUrl) {
+    return <>{t('Store.store_stale', { url: storeLabel(staleUrl), when, interpolation: { escapeValue: false } })}</>;
+  }
+  return (
+    <span style={{ marginTop: '-6px', textAlign: 'right', fontSize: '12px', color: UI_COLORS.textSub }}>
+      {t('Store.store_cache.age', { when })}
+      {' · '}
+      {t('Store.store_cache.next', { when: relativeTime(Math.max(fetchedAt + STORE_CACHE_MS - now, 0)) })}
+    </span>
+  );
+};
+
 const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }> = ({ setPluginCount }) => {
   const { t } = useTranslation();
 
@@ -127,14 +154,13 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
   const [fetchedAt, setFetchedAt] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [storeError, setStoreError] = useState<'load_failed' | 'update_required' | null>(null);
-  const [now, setNow] = useState<number>(Date.now());
   const [isTesting, setIsTesting] = useState<boolean>(false);
   const searchField = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async (force: boolean) => {
+  const load = useCallback(async (force: boolean, preview?: (plugins: MergedStorePlugin[]) => void) => {
     setRefreshing(true);
     try {
-      const { plugins, failed, stale, fetchedAt, updateRequired } = await getPluginList(force);
+      const { plugins, failed, stale, fetchedAt, updateRequired } = await getPluginList(force, preview);
       logger.debug('got data!', plugins, failed, stale);
       setPluginList(plugins);
       setFailedStores(failed);
@@ -147,23 +173,18 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
       setStoreError('load_failed');
     } finally {
       setRefreshing(false);
-      setNow(Date.now());
     }
   }, []);
 
   useEffect(() => {
-    load(false);
-    const timer = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(timer);
-  }, []);
+    load(false, setPluginList);
+  }, [load]);
 
-  // Lists that expire while the page is open are downloaded again. After a failed load, only Refresh
-  // tries again: the old fetchedAt stays expired, so each failure would start the next load at once.
   useEffect(() => {
-    if (!refreshing && storeError !== 'load_failed' && fetchedAt !== null && now - fetchedAt >= STORE_CACHE_MS) {
-      load(false);
-    }
-  }, [now]);
+    if (refreshing || storeError === 'load_failed' || fetchedAt === null) return;
+    const timer = setTimeout(() => load(false), Math.max(0, fetchedAt + STORE_CACHE_MS - Date.now()));
+    return () => clearTimeout(timer);
+  }, [load, refreshing, storeError, fetchedAt]);
 
   useEffect(() => {
     getSetting<unknown>(VIEW_SETTING, null)
@@ -234,12 +255,6 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
       direction,
     );
   }, [pluginList, viewLoaded, selectedSort, searchFieldValue, JSON.stringify(activeFilters), installedNames]);
-
-  const relativeTime = (ms: number) => {
-    const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-    const minutes = Math.round(ms / 60000);
-    return Math.abs(minutes) < 60 ? format.format(minutes, 'minute') : format.format(Math.round(ms / 3600000), 'hour');
-  };
 
   const filterDropdown = (
     key: keyof StoreFilters,
@@ -344,13 +359,7 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
             </span>
           </DialogButton>
         </Focusable>
-        {fetchedAt !== null && (
-          <span style={{ marginTop: '-6px', textAlign: 'right', fontSize: '12px', color: UI_COLORS.textSub }}>
-            {t('Store.store_cache.age', { when: relativeTime(fetchedAt - now) })}
-            {' · '}
-            {t('Store.store_cache.next', { when: relativeTime(Math.max(fetchedAt + STORE_CACHE_MS - now, 0)) })}
-          </span>
-        )}
+        {fetchedAt !== null && <CacheAge key={fetchedAt} fetchedAt={fetchedAt} />}
       </Focusable>
       {isTesting && (
         <div
@@ -399,12 +408,7 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
             borderRadius: '4px',
           }}
         >
-          {/* React escapes the text; i18next escaping would show "/" as "&#x2F;". */}
-          {t('Store.store_stale', {
-            url: storeLabel(url),
-            when: relativeTime(savedAt - now),
-            interpolation: { escapeValue: false },
-          })}
+          <CacheAge fetchedAt={savedAt} staleUrl={url} />
         </div>
       ))}
       {/* No retry button: a button that disappears loses the controller focus; Refresh retries. */}
