@@ -2231,6 +2231,7 @@ def _run_install(args: argparse.Namespace) -> dict[str, object]:
     paths = _paths(homebrew, args.service_name, user)
     _assert_no_system_instance(paths)
     _assert_user_unit_source(paths)
+    _check_managed_homebrew_ownership(homebrew, user, service_file)
     bundle, manifest = _validate_bundle(args.bundle, user)
     listen = args.listen
     _listen_endpoint(listen)
@@ -4500,6 +4501,248 @@ def _handoff_services_directory(
     _write_legacy_record(record_path, record)
 
 
+_PROTECTED_LEGACY_CONTROLS = frozenset({
+    '.decky-installer',
+    '.decky-deploy',
+    '.decky-legacy-system-migration',
+})
+_SERVICES_MANAGED = frozenset({
+    'PluginLoader',
+    '.decky-user-installer',
+    '.decky-user-deploy',
+})
+_ROOT_HOST_TEMP_PATTERN = re.compile(r'\.decky-root-(?:backup|stage)-[0-9a-f]{32}')
+_FOREIGN_OWNER_REPORT_LIMIT = 8
+
+
+def _approved_root_plugins(homebrew: Path, user: pwd.struct_passwd) -> tuple[bool, set[str]]:
+    """Return whether root plugins are configured for this homebrew and the approved folders."""
+    state_directory = ROOT_HOST_STATE / str(user.pw_uid)
+    config = _read_root_host_json(state_directory / 'config.json')
+    if config is None:
+        return False, set()
+    configured = config.get('homebrew')
+    if (
+        config.get('uid') != user.pw_uid
+        or config.get('user') != user.pw_name
+        or not isinstance(configured, str)
+        or not configured.startswith('/')
+    ):
+        return False, set()
+    try:
+        if Path(configured).resolve(strict=False) != homebrew.resolve(strict=False):
+            return False, set()
+    except (OSError, RuntimeError):
+        return False, set()
+    state = _read_root_host_json(state_directory / 'state.json')
+    if state is None:
+        return True, set()
+    plugins = state.get('plugins')
+    approved: set[str] = set()
+    if isinstance(plugins, dict):
+        for directory, entry in plugins.items():
+            if (
+                isinstance(directory, str)
+                and isinstance(entry, dict)
+                and directory not in ('', '.', '..')
+                and '/' not in directory
+            ):
+                approved.add(directory)
+    return True, approved
+
+
+def _protected_legacy_helper_available(user_uid: int, service_name: str) -> bool:
+    _, unit_filename = _normalize_service_name(service_name)
+    helper_directory = LEGACY_MIGRATION_ROOT / str(user_uid) / unit_filename / 'helper'
+    try:
+        info = helper_directory.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            return False
+        for name in ('install.py', 'process_observer.py'):
+            helper = (helper_directory / name).lstat()
+            if not stat.S_ISREG(helper.st_mode) or helper.st_uid != 0 or helper.st_mode & 0o022:
+                return False
+    except OSError:
+        return False
+    return True
+
+
+def _protected_legacy_controls_allowed(
+    homebrew: Path,
+    service_name: str,
+    user: pwd.struct_passwd,
+) -> bool:
+    if user.pw_uid == 0:
+        return False
+    try:
+        status = _read_legacy_status(homebrew, service_name, user.pw_uid)
+    except (InstallerError, OSError):
+        return False
+    if status is None or status.get('phase') == 'restored':
+        return False
+    return _protected_legacy_helper_available(user.pw_uid, service_name)
+
+
+def _managed_homebrew_foreign_entries(
+    homebrew: Path,
+    user: pwd.struct_passwd,
+    *,
+    root_host_enabled: bool,
+    approved_root_plugins: set[str],
+    protected_legacy_controls: bool,
+) -> list[str]:
+    """Find paths that must belong to the user but are owned by another account.
+
+    Approved root plugins and their settings/data/logs stay root-owned (or are
+    written as root). Protected legacy controls stay root-owned during a saved
+    migration. Neither is reported.
+    """
+    found: list[str] = []
+    try:
+        homebrew_info = homebrew.lstat()
+    except FileNotFoundError:
+        return found
+    except OSError as error:
+        raise InstallerError(f'cannot inspect homebrew directory {homebrew}: {error}') from error
+    if not stat.S_ISDIR(homebrew_info.st_mode):
+        raise InstallerError(f'homebrew path is not a directory: {homebrew}')
+    if homebrew_info.st_uid != user.pw_uid:
+        found.append(f'{homebrew} (owner uid {homebrew_info.st_uid})')
+        return found
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    limit = _FOREIGN_OWNER_REPORT_LIMIT + 1
+    try:
+        root_fd = os.open(homebrew, directory_flags)
+    except FileNotFoundError:
+        return found
+    except OSError as error:
+        raise InstallerError(f'cannot inspect homebrew directory {homebrew}: {error}') from error
+    installed_plugins: set[str] = set()
+    try:
+        plugins_fd = os.open('plugins', directory_flags, dir_fd=root_fd)
+    except OSError:
+        pass
+    else:
+        try:
+            for name in os.listdir(plugins_fd):
+                try:
+                    info = os.stat(name, dir_fd=plugins_fd, follow_symlinks=False)
+                except OSError:
+                    continue
+                if stat.S_ISDIR(info.st_mode):
+                    installed_plugins.add(name)
+        except OSError:
+            pass
+        finally:
+            os.close(plugins_fd)
+    try:
+        def visit(directory_fd: int, relative: tuple[str, ...]) -> None:
+            if len(found) >= limit:
+                return
+            try:
+                names = sorted(os.listdir(directory_fd))
+            except OSError as error:
+                label = '/'.join(relative) or '.'
+                raise InstallerError(f'cannot inspect homebrew directory {homebrew / label}: {error}') from error
+            for name in names:
+                if len(found) >= limit:
+                    return
+                parts = (*relative, name)
+                label = '/'.join(parts)
+                if (
+                    len(parts) == 2
+                    and parts[0] == 'services'
+                    and parts[1] not in _PROTECTED_LEGACY_CONTROLS
+                    and parts[1] not in _SERVICES_MANAGED
+                ):
+                    continue
+                try:
+                    entry = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                except FileNotFoundError:
+                    continue
+                except OSError as error:
+                    raise InstallerError(f'cannot inspect homebrew path {homebrew / label}: {error}') from error
+                if (
+                    entry.st_uid == 0
+                    and root_host_enabled
+                    and len(parts) > 2
+                    and parts[0] in ('settings', 'data', 'logs')
+                    and (parts[1] in approved_root_plugins or parts[1] not in installed_plugins)
+                ):
+                    continue
+                if entry.st_uid == 0 and root_host_enabled and len(parts) == 2 and parts[0] == 'plugins':
+                    if (
+                        parts[1] in approved_root_plugins
+                        and stat.S_ISDIR(entry.st_mode)
+                    ) or _ROOT_HOST_TEMP_PATTERN.fullmatch(parts[1]):
+                        continue
+                if (
+                    entry.st_uid == 0
+                    and protected_legacy_controls
+                    and len(parts) == 2
+                    and parts[0] == 'services'
+                    and parts[1] in _PROTECTED_LEGACY_CONTROLS
+                    and stat.S_ISDIR(entry.st_mode)
+                    and not entry.st_mode & 0o022
+                ):
+                    continue
+                if entry.st_uid != user.pw_uid:
+                    found.append(f'{label} (owner uid {entry.st_uid})')
+                    continue
+                if stat.S_ISDIR(entry.st_mode):
+                    try:
+                        child_fd = os.open(name, directory_flags, dir_fd=directory_fd)
+                    except OSError as error:
+                        raise InstallerError(f'cannot inspect homebrew directory {homebrew / label}: {error}') from error
+                    try:
+                        opened = os.fstat(child_fd)
+                        if (opened.st_dev, opened.st_ino) != (entry.st_dev, entry.st_ino):
+                            raise InstallerError(f'homebrew directory changed during ownership check: {homebrew / label}')
+                        visit(child_fd, parts)
+                    finally:
+                        os.close(child_fd)
+
+        visit(root_fd, ())
+    finally:
+        os.close(root_fd)
+    return found
+
+
+def _check_managed_homebrew_ownership(
+    homebrew: Path,
+    user: pwd.struct_passwd,
+    service_name: str,
+    *,
+    migrate_legacy: bool = False,
+) -> None:
+    if migrate_legacy:
+        return
+    try:
+        homebrew.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as error:
+        raise InstallerError(f'homebrew directory is unavailable: {error}') from error
+    root_host_enabled, approved = _approved_root_plugins(homebrew, user)
+    protected_controls = _protected_legacy_controls_allowed(homebrew, service_name, user)
+    foreign = _managed_homebrew_foreign_entries(
+        homebrew,
+        user,
+        root_host_enabled=root_host_enabled,
+        approved_root_plugins=approved,
+        protected_legacy_controls=protected_controls,
+    )
+    if not foreign:
+        return
+    truncated = len(foreign) > _FOREIGN_OWNER_REPORT_LIMIT
+    shown = ', '.join(foreign[:_FOREIGN_OWNER_REPORT_LIMIT])
+    more = ' ...' if truncated else '.'
+    _fail(
+        f'{homebrew} contains paths owned by another account that {user.pw_name} must manage: '
+        f'{shown}{more} If Official Decky was removed by hand, restore it first or remove the old homebrew folder before installing'
+    )
+
+
 def _user_data_ownership(homebrew: Path, user: pwd.struct_passwd, *, apply: bool) -> int:
     """Count, or hand to the user, root-owned homebrew data outside services/.
 
@@ -6086,6 +6329,8 @@ def _check_bundle(args: argparse.Namespace) -> dict[str, object]:
     else:
         _assert_no_system_instance(paths)
     _assert_user_unit_source(paths)
+    if migration_preflight is None:
+        _check_managed_homebrew_ownership(homebrew, user, service_filename)
     response: dict[str, object] = {
         'ok': True,
         'command': 'check-bundle',

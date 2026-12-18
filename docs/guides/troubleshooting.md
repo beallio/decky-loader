@@ -73,6 +73,34 @@ Decky requires **port 1337** (plugin API) and **port 8080** (Steam Chromium debu
 
 ---
 
+## Install fails after removing Official Decky by hand
+
+Official Decky runs as administrator (`root`). If you uninstall it from Konsole before moving to this fork, files in `~/homebrew` can stay owned by `root`. The installer stops and names the affected paths, for example:
+
+```text
+/home/deck/homebrew contains paths owned by another account that deck must manage: services/PluginLoader (owner uid 0)
+```
+
+To check whether this is the cause:
+
+```sh
+ls -ld ~/homebrew ~/homebrew/services
+find ~/homebrew -maxdepth 2 ! -user "$(id -un)" 2>/dev/null | head
+```
+
+The top-level folders can belong to your normal account while files inside them (`services/PluginLoader`, `plugins`, or plugin folders) still belong to `root`. The `find` command is only a quick check: if you use the optional **Root Plugins** feature, it also lists expected root-owned plugin files. The installer error is more precise and excludes approved root-plugin files.
+
+If Official Decky was removed by hand, use one of these fixes:
+
+- If the installer shows **Restore Official Decky**, select it first. Run the installer again and select **Move from Official Decky** to move your plugins and settings to your normal account safely.
+- If Official Decky is no longer installed, you have no backup to restore, and you do not need the old plugins or settings, move the old folder to a new name with the current date and time so an existing backup is not overwritten:
+  ```sh
+  mv ~/homebrew ~/homebrew.old-"$(date +%Y%m%d-%H%M%S)"
+  ```
+  After the new installation works, delete only that renamed folder if you no longer need it. Use the actual folder name from the command output.
+
+---
+
 ## Installer stops due to low disk space
 
 The installer checks free space before changing anything on disk and aborts safely if space is too low for a backup.
