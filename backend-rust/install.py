@@ -3941,6 +3941,106 @@ def _safe_legacy_destination(value: str) -> Path:
     return path
 
 
+# A completed migration whose mask and user unit are gone can be superseded by Official Decky.
+_COMPLETED_LEGACY_MIGRATION_PHASES = frozenset({'services-user-owned', 'installed'})
+
+
+def _legacy_migration_superseded(
+    status: dict[str, Any] | None,
+    *,
+    mask_intact: bool,
+    user_unit_present: bool,
+) -> bool:
+    # The parked unit may be absent: retirement unlinks it before publishing 'restored'.
+    return (
+        status is not None
+        and status.get('phase') in _COMPLETED_LEGACY_MIGRATION_PHASES
+        and not mask_intact
+        and not user_unit_present
+    )
+
+
+def _retire_superseded_legacy_migration(
+    homebrew: Path,
+    service_name: str,
+    user: pwd.struct_passwd,
+) -> bool:
+    """Drop a completed migration's parked unit after Official Decky replaced its mask."""
+    _, service_file = _normalize_service_name(service_name)
+    try:
+        directory, record = _read_legacy_record(homebrew, service_name, user.pw_uid)
+    except FileNotFoundError:
+        return False
+    if record.get('user') != user.pw_name:
+        _fail('legacy migration snapshot belongs to a different service account')
+    status = _read_legacy_status(homebrew, service_name, user.pw_uid)
+    if status is None or status.get('phase') not in _COMPLETED_LEGACY_MIGRATION_PHASES:
+        return False
+    unit_directory = Path(str(record.get('user_unit_directory', '')))
+    if not unit_directory.is_absolute() or '..' in unit_directory.parts:
+        _fail('legacy migration user unit directory is invalid')
+    try:
+        (unit_directory / service_file).lstat()
+    except FileNotFoundError:
+        user_unit_present = False
+    else:
+        user_unit_present = True
+    if user_unit_present:
+        return False
+    mask = record.get('persistent_mask')
+    if not isinstance(mask, dict) or mask.get('state') != 'installed':
+        _fail('legacy persistent mask journal is invalid for a completed migration')
+    mask_path = Path(str(mask.get('path', '')))
+    if mask_path != Path('/etc/systemd/system') / service_file:
+        _fail('legacy persistent mask path is invalid')
+    parent_fd = _open_root_directory(mask_path.parent)
+    try:
+        try:
+            current_mask = os.stat(mask_path.name, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            current_mask = None
+        # Not an inode check: a SteamOS update copies kept /etc files, changing their identity.
+        mask_intact = (
+            current_mask is not None
+            and stat.S_ISLNK(current_mask.st_mode)
+            and os.readlink(mask_path.name, dir_fd=parent_fd) == '/dev/null'
+        )
+    finally:
+        os.close(parent_fd)
+    if mask_intact:
+        return False
+    parked_files = record.get('files')
+    if not isinstance(parked_files, list):
+        _fail('legacy migration parked unit record is invalid')
+    parked_items = [
+        item for item in parked_files
+        if isinstance(item, dict) and isinstance(item.get('parked_path'), str)
+    ]
+    if len(parked_items) != 1:
+        _fail('legacy migration parked unit record is invalid')
+    item = parked_items[0]
+    parked = _safe_legacy_destination(item['parked_path'])
+    if (
+        parked != Path('/etc/systemd/system') / f'{service_file}.decky-legacy-{user.pw_uid}.parked'
+        or item.get('source') != str(mask_path)
+    ):
+        _fail('legacy migration parked unit record is invalid')
+    parked_fd = _open_root_directory(parked.parent)
+    try:
+        try:
+            parked_info = os.stat(parked.name, dir_fd=parked_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            parked_info = None
+        if parked_info is not None:
+            if [parked_info.st_dev, parked_info.st_ino] != item.get('identity'):
+                _fail(f'parked legacy unit changed; refusing to retire it: {parked}')
+            os.unlink(parked.name, dir_fd=parked_fd)
+            os.fsync(parked_fd)
+    finally:
+        os.close(parked_fd)
+    record['phase'] = 'restored'
+    _write_legacy_record(directory / 'private' / 'record.json', record)
+    return True
 
 
 def _check_legacy_migration(
@@ -4006,6 +4106,7 @@ def _check_legacy_migration(
     finally:
         os.close(services_fd)
         os.close(homebrew_fd)
+    status = _read_legacy_status(homebrew, service_name, user.pw_uid)
     sources = _legacy_system_sources(properties)
     mask_parent = Path('/etc/systemd/system')
     mask_fd = _open_root_directory(mask_parent)
@@ -4015,20 +4116,29 @@ def _check_legacy_migration(
             mask_info = os.stat(mask_name, dir_fd=mask_fd, follow_symlinks=False)
         except FileNotFoundError:
             mask_info = None
+        mask_intact = (
+            mask_info is not None
+            and stat.S_ISLNK(mask_info.st_mode)
+            and os.readlink(mask_name, dir_fd=mask_fd) == '/dev/null'
+        )
         if mask_info is not None and not any(source == mask_parent / mask_name for source in sources):
             _fail(f'legacy migration would overwrite an unrelated system unit path: {mask_parent / mask_name}')
         park_name = f'{service_file}.decky-legacy-{user.pw_uid}.parked'
         try:
-            os.stat(park_name, dir_fd=mask_fd, follow_symlinks=False)
+            parked_info = os.stat(park_name, dir_fd=mask_fd, follow_symlinks=False)
         except FileNotFoundError:
-            pass
-        else:
+            parked_info = None
+        superseded = _legacy_migration_superseded(
+            status,
+            mask_intact=mask_intact,
+            user_unit_present=user_unit_info is not None,
+        )
+        if parked_info is not None and not superseded:
             _fail(f'legacy migration park path already exists: {mask_parent / park_name}')
     finally:
         os.close(mask_fd)
     _legacy_store_preflight(user.pw_uid, service_file)
-    status = _read_legacy_status(homebrew, service_name, user.pw_uid)
-    if status is not None and status.get('phase') != 'restored':
+    if status is not None and status.get('phase') != 'restored' and not superseded:
         _fail(f'legacy migration already exists; use restore-legacy-system: {service_file}')
     for source in (Path(__file__), Path(__file__).with_name('process_observer.py')):
         try:
@@ -4046,6 +4156,7 @@ def _check_legacy_migration(
         'user_unit_directory': str(unit_directory),
         'previously_running': bool(activation.get('running')),
         'enabled': bool(activation.get('enabled')),
+        'superseded_migration': superseded,
         'root_owned_user_data': _user_data_ownership(homebrew, user, apply=False),
     }
 
@@ -4971,6 +5082,7 @@ def _run_legacy_migration(args: argparse.Namespace) -> dict[str, object]:
     if user.pw_uid == 0 or user.pw_name != args.user:
         _fail('legacy migration requires the resolved non-root account named by --user')
     homebrew = _homebrew_path(args.homebrew)
+    _retire_superseded_legacy_migration(homebrew, args.service_name, user)
     snapshot = _snapshot_legacy_system(args, user)
     record = snapshot['record']
     paths = snapshot['system_paths']
