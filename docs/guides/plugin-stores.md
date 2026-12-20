@@ -53,7 +53,7 @@ The Store's **Browse** tab gives you quick controls across all active stores:
 
 ## Slow or Offline Stores Won't Break Browsing
 
-Each store request has a **20-second timeout**, and Decky saves every store's catalog locally for **6 hours** (as seen in the timestamp above the list, with a manual **Refresh** button whenever you want to pull immediately):
+Decky saves each store's catalog for **6 hours**. When you open the store after that, you can browse saved results while Decky checks for changes. Select **Refresh** to check all stores at any time. Each request has a **20-second timeout**.
 
 - If one store times out or goes offline, Decky shows a notice along with plugins from the other stores instead of failing the whole page.
 - While a higher-priority store fails to answer, Decky pauses automatic update notices from stores ranked **below** it until that store responds again, preventing unexpected cross-store switches.

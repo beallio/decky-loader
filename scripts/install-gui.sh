@@ -69,11 +69,35 @@ legacy_root = Path(sys.argv[4])
 root_host_dir = Path(sys.argv[5])
 uid = str(os.geteuid())
 
+def safe_is_file(path):
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+def safe_is_dir(path):
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+def safe_exists(path):
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+def safe_is_symlink(path):
+    try:
+        return path.is_symlink()
+    except OSError:
+        return False
+
 user_state = homebrew / 'services' / '.decky-user-installer' / 'plugin_loader.service'
 installed = False
 version = ''
 active_path = user_state / 'active.json'
-if active_path.is_file():
+if safe_is_file(active_path):
     installed = True
     try:
         data = json.loads(active_path.read_text(encoding='utf-8'))
@@ -84,9 +108,9 @@ if active_path.is_file():
 
 rollback_count = 0
 history_dir = user_state / 'history'
-if installed and history_dir.is_dir():
+if installed and safe_is_dir(history_dir):
     try:
-        entries = [p for p in history_dir.iterdir() if p.is_dir()]
+        entries = [p for p in history_dir.iterdir() if safe_is_dir(p)]
         rollback_count = max(0, len(entries) - 1)
     except OSError:
         pass
@@ -95,28 +119,32 @@ def unit_present(names):
     for d in unit_dirs:
         for name in names:
             p = d / name
-            if p.exists() or p.is_symlink():
+            if safe_exists(p) or safe_is_symlink(p):
                 try:
                     resolved = os.path.realpath(p)
                 except OSError:
                     continue
-                if resolved != '/dev/null' and Path(resolved).exists():
+                if resolved != '/dev/null' and safe_exists(Path(resolved)):
                     return True
     return False
 
 official_installed = unit_present(['plugin_loader.service', 'plugin_loader-release.service'])
+if official_installed:
+    installed = False
+    version = ''
+    rollback_count = 0
 root_enabled = unit_present([f'decky-root-plugins-{user}.socket', f'decky-root-plugins-{user}.service'])
 if not root_enabled:
     cfg = root_host_dir / uid / 'config.json'
-    if cfg.is_file():
+    if safe_is_file(cfg):
         root_enabled = True
 
 legacy_backup = False
 legacy_status = legacy_root / uid / 'plugin_loader.service' / 'status.json'
-if legacy_status.is_file():
+if safe_is_file(legacy_status):
     try:
         rec = json.loads(legacy_status.read_text(encoding='utf-8'))
-        if isinstance(rec, dict) and rec.get('phase') != 'forgotten':
+        if isinstance(rec, dict) and rec.get('phase') not in ('forgotten', 'restored', 'forgetting'):
             legacy_backup = True
     except (OSError, ValueError):
         pass
@@ -272,7 +300,6 @@ run_action_with_progress() {
             set +e
             "$installer" "$@" >"$LOG_FILE" 2>&1
             rc=$?
-            set -e
             if [[ -n $dbus_ref ]]; then
                 # kdialog prints "org.kde.kdialog-... /ProgressDialog"
                 read -r svc obj <<<"$dbus_ref"
@@ -284,7 +311,6 @@ run_action_with_progress() {
             set +e
             "$installer" "$@" 2>&1 | tee "$LOG_FILE"
             rc=${PIPESTATUS[0]}
-            set -e
             ;;
     esac
     return "$rc"

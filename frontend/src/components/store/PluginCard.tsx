@@ -9,7 +9,7 @@ import {
   Spinner,
   showModal,
 } from '@decky/ui';
-import { CSSProperties, FC, useEffect, useState } from 'react';
+import { CSSProperties, FC, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FaArrowDown,
@@ -34,8 +34,65 @@ interface PluginCardProps {
   installedPlugin: Plugin | DisabledPlugin | undefined;
 }
 
-const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
-  const [selectedOption, setSelectedOption] = useState<number>(0);
+const PluginCard: FC<PluginCardProps & { initial: boolean }> = ({ initial, ...props }) => {
+  const row = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(initial);
+  const [choice, setChoice] = useState<string>();
+  const nearby = useRef(initial);
+  const height = useRef(220);
+
+  useLayoutEffect(() => {
+    const element = row.current!;
+    const view = element.ownerDocument.defaultView!;
+    // Steam renders the store in another window and scrolls the tab, not the document.
+    let root = element.parentElement;
+    while (root && !/^(auto|scroll|overlay)$/.test(view.getComputedStyle(root).overflowY)) root = root.parentElement;
+    const observer = new view.IntersectionObserver(
+      ([entry]) => {
+        nearby.current = entry.isIntersecting;
+        if (entry.isIntersecting) setVisible(true);
+        else if (!element.contains(element.ownerDocument.activeElement)) {
+          height.current = element.offsetHeight;
+          setVisible(false);
+        }
+      },
+      // Keep several controller targets mounted in both directions during smooth scrolling.
+      { root, rootMargin: '1200px 0px' },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={row}
+      style={{ display: 'flow-root', height: visible ? undefined : height.current }}
+      onBlur={(event) => {
+        if (!nearby.current && !event.currentTarget.contains(event.relatedTarget)) {
+          height.current = event.currentTarget.offsetHeight;
+          setVisible(false);
+        }
+      }}
+    >
+      {visible && <CardContents {...props} choice={choice} setChoice={setChoice} />}
+    </div>
+  );
+};
+
+const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: string) => void }> = ({
+  storePlugin,
+  installedPlugin,
+  choice,
+  setChoice,
+}) => {
+  // A background refresh can insert or remove versions while the user is browsing.
+  const selectedOption =
+    choice === undefined
+      ? 0
+      : Math.max(
+          0,
+          storePlugin.versions.findIndex((v) => v.name === choice),
+        );
   const [imageState, setImageState] = useState<'loading' | 'loaded' | 'error'>(() =>
     storePlugin.image_url ? 'loading' : 'error',
   );
@@ -305,7 +362,7 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
                   }
                   menuLabel={t('PluginCard.plugin_version_label') as string}
                   selectedOption={selectedOption}
-                  onChange={({ data }) => setSelectedOption(data)}
+                  onChange={({ data }) => setChoice(storePlugin.versions[data].name)}
                 />
               </div>
             </Focusable>
@@ -316,4 +373,4 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
   );
 };
 
-export default PluginCard;
+export default memo(PluginCard);
