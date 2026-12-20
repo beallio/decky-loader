@@ -782,6 +782,269 @@ class UserServiceInstallerTests(unittest.TestCase):
                     installer._run_legacy_restore(args)
                 write.assert_not_called()
 
+    def fake_root_directory(self, directory: Path):
+        def open_root_directory(path):
+            self.assertEqual(path, Path("/etc/systemd/system"))
+            return os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        return open_root_directory
+
+    @contextmanager
+    def legacy_migration_preflight(self, root: Path, phase: str = "services-user-owned"):
+        user = SimpleNamespace(pw_uid=4242, pw_name="deck", pw_gid=4242, pw_dir="/home/deck")
+        homebrew = root / "homebrew"
+        services = homebrew / "services"
+        services.mkdir(parents=True)
+        unit_directory = root / "unit"
+        unit_directory.mkdir()
+        systemd = root / "systemd"
+        systemd.mkdir()
+        parked = systemd / f"plugin_loader.service.decky-legacy-{user.pw_uid}.parked"
+
+        def open_services(_homebrew, _user):
+            homebrew_fd = os.open(homebrew, os.O_RDONLY | os.O_DIRECTORY)
+            services_fd = os.open("services", os.O_RDONLY | os.O_DIRECTORY, dir_fd=homebrew_fd)
+            return services, homebrew_fd, services_fd, os.fstat(services_fd)
+
+        with (
+            patch.object(installer.pwd, "getpwuid", return_value=user),
+            patch.object(installer, "_user_unit_directory", return_value=unit_directory),
+            patch.object(installer, "_capture_activation", return_value={
+                "load_state": "loaded", "running": True, "enabled": True,
+            }),
+            patch.object(installer, "_unit_properties", return_value={
+                "FragmentPath": "/etc/systemd/system/plugin_loader.service",
+            }),
+            patch.object(installer, "_systemctl", return_value=subprocess.CompletedProcess(
+                [], 0, f"WorkingDirectory={services}\n", "",
+            )),
+            patch.object(installer, "_open_services_directory", side_effect=open_services),
+            patch.object(installer, "_legacy_system_sources", return_value=[
+                Path("/etc/systemd/system/plugin_loader.service"),
+            ]),
+            patch.object(installer, "_open_root_directory", side_effect=self.fake_root_directory(systemd)),
+            patch.object(installer, "_legacy_store_preflight"),
+            patch.object(installer, "_read_legacy_status", return_value={"phase": phase}),
+            patch.object(installer, "_user_data_ownership", return_value=0),
+        ):
+            yield SimpleNamespace(
+                user=user,
+                homebrew=homebrew,
+                services=services,
+                unit_directory=unit_directory,
+                systemd=systemd,
+                parked=parked,
+            )
+
+    def legacy_migration_record(self, fixture, parked_identity, mask_identity):
+        return {
+            "service": "plugin_loader.service",
+            "homebrew": str(fixture.homebrew),
+            "user": fixture.user.pw_name,
+            "user_uid": fixture.user.pw_uid,
+            "user_unit_directory": str(fixture.unit_directory),
+            "phase": "services-user-owned",
+            "files": [{
+                "source": "/etc/systemd/system/plugin_loader.service",
+                "parked_path": f"/etc/systemd/system/{fixture.parked.name}",
+                "identity": parked_identity,
+            }],
+            "persistent_mask": {
+                "path": "/etc/systemd/system/plugin_loader.service",
+                "identity": mask_identity,
+                "state": "installed",
+            },
+        }
+
+    def test_superseded_migration_preflight_passes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.legacy_migration_preflight(Path(temporary)) as fixture:
+                (fixture.systemd / "plugin_loader.service").write_bytes(b"[Unit]\nnew official unit\n")
+                fixture.parked.write_bytes(b"[Unit]\nold official unit\n")
+                result = installer._check_legacy_migration(
+                    fixture.homebrew, "plugin_loader.service", fixture.user,
+                )
+            self.assertTrue(result["ok"])
+            self.assertTrue(result["superseded_migration"])
+
+    def test_superseded_migration_retirement_unlinks_parked_unit_and_marks_restored(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.legacy_migration_preflight(root) as fixture:
+                (fixture.systemd / "plugin_loader.service").write_bytes(b"[Unit]\nnew official unit\n")
+                fixture.parked.write_bytes(b"[Unit]\nold official unit\n")
+                previous_mask = fixture.systemd / ".previous-mask"
+                previous_mask.symlink_to("/dev/null")
+                previous_info = previous_mask.lstat()
+                parked_info = fixture.parked.stat()
+                record = self.legacy_migration_record(
+                    fixture,
+                    [parked_info.st_dev, parked_info.st_ino],
+                    [previous_info.st_dev, previous_info.st_ino],
+                )
+                legacy_directory = root / "legacy"
+                record_path = legacy_directory / "private" / "record.json"
+                with (
+                    patch.object(installer, "_read_legacy_record", return_value=(legacy_directory, record)),
+                    patch.object(installer, "_write_legacy_record") as write,
+                ):
+                    retired = installer._retire_superseded_legacy_migration(
+                        fixture.homebrew, "plugin_loader.service", fixture.user,
+                    )
+                self.assertTrue(retired)
+                self.assertFalse(fixture.parked.exists())
+                self.assertEqual(record["phase"], "restored")
+                write.assert_called_once_with(record_path, record)
+
+    def test_superseded_migration_retirement_retries_after_unlink_before_record_write(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.legacy_migration_preflight(root) as fixture:
+                (fixture.systemd / "plugin_loader.service").write_bytes(b"[Unit]\nnew official unit\n")
+                fixture.parked.write_bytes(b"[Unit]\nold official unit\n")
+                previous_mask = fixture.systemd / ".previous-mask"
+                previous_mask.symlink_to("/dev/null")
+                previous_info = previous_mask.lstat()
+                parked_info = fixture.parked.stat()
+                identities = (
+                    [parked_info.st_dev, parked_info.st_ino],
+                    [previous_info.st_dev, previous_info.st_ino],
+                )
+                legacy_directory = root / "legacy"
+                interrupted = self.legacy_migration_record(fixture, *identities)
+                with (
+                    patch.object(installer, "_read_legacy_record", return_value=(legacy_directory, interrupted)),
+                    patch.object(installer, "_write_legacy_record", side_effect=OSError("power lost")),
+                ):
+                    with self.assertRaises(OSError):
+                        installer._retire_superseded_legacy_migration(
+                            fixture.homebrew, "plugin_loader.service", fixture.user,
+                        )
+                self.assertFalse(fixture.parked.exists())
+
+                # The stored record and public status still say the migration is complete.
+                self.assertTrue(installer._check_legacy_migration(
+                    fixture.homebrew, "plugin_loader.service", fixture.user,
+                )["superseded_migration"])
+                record = self.legacy_migration_record(fixture, *identities)
+                with (
+                    patch.object(installer, "_read_legacy_record", return_value=(legacy_directory, record)),
+                    patch.object(installer, "_write_legacy_record") as write,
+                ):
+                    self.assertTrue(installer._retire_superseded_legacy_migration(
+                        fixture.homebrew, "plugin_loader.service", fixture.user,
+                    ))
+                self.assertEqual(record["phase"], "restored")
+                write.assert_called_once_with(legacy_directory / "private" / "record.json", record)
+
+    def test_superseded_migration_retirement_rejects_changed_parked_unit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.legacy_migration_preflight(root) as fixture:
+                (fixture.systemd / "plugin_loader.service").write_bytes(b"[Unit]\nnew official unit\n")
+                fixture.parked.write_bytes(b"[Unit]\nold official unit\n")
+                previous_mask = fixture.systemd / ".previous-mask"
+                previous_mask.symlink_to("/dev/null")
+                previous_info = previous_mask.lstat()
+                record = self.legacy_migration_record(
+                    fixture,
+                    [previous_info.st_dev, previous_info.st_ino],
+                    [previous_info.st_dev, previous_info.st_ino],
+                )
+                with (
+                    patch.object(installer, "_read_legacy_record", return_value=(root / "legacy", record)),
+                    patch.object(installer, "_write_legacy_record") as write,
+                ):
+                    with self.assertRaisesRegex(installer.InstallerError, "parked legacy unit changed"):
+                        installer._retire_superseded_legacy_migration(
+                            fixture.homebrew, "plugin_loader.service", fixture.user,
+                        )
+                self.assertTrue(fixture.parked.exists())
+                self.assertEqual(record["phase"], "services-user-owned")
+                write.assert_not_called()
+
+    def test_completed_migration_with_intact_mask_still_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.legacy_migration_preflight(root) as fixture:
+                mask = fixture.systemd / "plugin_loader.service"
+                mask.symlink_to("/dev/null")
+                fixture.parked.write_bytes(b"[Unit]\nold official unit\n")
+                with self.assertRaisesRegex(installer.InstallerError, "park path already exists"):
+                    installer._check_legacy_migration(
+                        fixture.homebrew, "plugin_loader.service", fixture.user,
+                    )
+                mask_info = mask.lstat()
+                parked_info = fixture.parked.stat()
+                record = self.legacy_migration_record(
+                    fixture,
+                    [parked_info.st_dev, parked_info.st_ino],
+                    [mask_info.st_dev, mask_info.st_ino],
+                )
+                with (
+                    patch.object(installer, "_read_legacy_record", return_value=(root / "legacy", record)),
+                    patch.object(installer, "_write_legacy_record") as write,
+                ):
+                    retired = installer._retire_superseded_legacy_migration(
+                        fixture.homebrew, "plugin_loader.service", fixture.user,
+                    )
+                self.assertFalse(retired)
+                self.assertTrue(fixture.parked.exists())
+                write.assert_not_called()
+
+    def test_migration_preflight_and_retirement_reject_present_user_unit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.legacy_migration_preflight(root) as fixture:
+                (fixture.systemd / "plugin_loader.service").write_bytes(b"[Unit]\nnew official unit\n")
+                fixture.parked.write_bytes(b"[Unit]\nold official unit\n")
+                (fixture.unit_directory / "plugin_loader.service").write_text("[Unit]\n", encoding="utf-8")
+                with self.assertRaisesRegex(
+                    installer.InstallerError, "already exists; refusing cross-scope duplicate migration",
+                ):
+                    installer._check_legacy_migration(
+                        fixture.homebrew, "plugin_loader.service", fixture.user,
+                    )
+                previous_mask = fixture.systemd / ".previous-mask"
+                previous_mask.symlink_to("/dev/null")
+                previous_info = previous_mask.lstat()
+                parked_info = fixture.parked.stat()
+                record = self.legacy_migration_record(
+                    fixture,
+                    [parked_info.st_dev, parked_info.st_ino],
+                    [previous_info.st_dev, previous_info.st_ino],
+                )
+                with (
+                    patch.object(installer, "_read_legacy_record", return_value=(root / "legacy", record)),
+                    patch.object(installer, "_write_legacy_record") as write,
+                ):
+                    retired = installer._retire_superseded_legacy_migration(
+                        fixture.homebrew, "plugin_loader.service", fixture.user,
+                    )
+                self.assertFalse(retired)
+                self.assertTrue(fixture.parked.exists())
+                write.assert_not_called()
+
+    def test_superseded_migration_requires_a_completed_phase(self):
+        for phase, expected in (
+            ("services-user-owned", True),
+            ("installed", True),
+            ("prepared", False),
+            ("parked", False),
+            ("restoring", False),
+            ("restored", False),
+            ("forgetting", False),
+            ("forgotten", False),
+        ):
+            with self.subTest(phase=phase):
+                self.assertEqual(
+                    installer._legacy_migration_superseded(
+                        {"phase": phase},
+                        mask_intact=False,
+                        user_unit_present=False,
+                    ),
+                    expected,
+                )
+
     def test_recorded_services_directory_accepts_only_its_journaled_identity(self):
         with tempfile.TemporaryDirectory() as temporary:
             homebrew = Path(temporary)
