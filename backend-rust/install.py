@@ -782,6 +782,13 @@ def _read_legacy_status(homebrew: Path, service_name: str, user_uid: int) -> dic
     finally:
         _close_legacy_descriptors(descriptors)
 
+def _legacy_mask_on_disk(service_file: str) -> bool:
+    try:
+        return os.readlink(Path('/etc/systemd/system') / service_file) == '/dev/null'
+    except OSError:
+        return False
+
+
 def _assert_no_system_instance(paths: dict[str, Any]) -> dict[str, str]:
     system = _unit_properties(_system_unit_paths(paths['unit'].stem))
     load_state = system.get('LoadState', 'not-found')
@@ -791,9 +798,14 @@ def _assert_no_system_instance(paths: dict[str, Any]) -> dict[str, str]:
         if status is None or status.get('phase') == 'restored':
             return system
         _fail('the move from the official Decky did not finish; run install-to-deck.sh --restore-legacy before installing')
+    phase = status.get('phase') if status is not None else None
     if load_state == 'masked' and (
-        status is not None
-        and status.get('phase') in ('services-user-owned', 'installed', 'forgetting', 'forgotten')
+        (
+            phase in ('services-user-owned', 'installed', 'forgetting', 'forgotten')
+            # A restore that stopped before unmasking (older helpers refused copied masks
+            # only after removing the user service) must not strand the device without Decky.
+            or (phase == 'restoring' and _legacy_mask_on_disk(paths['unit'].name))
+        )
         and system.get('ActiveState') in ('inactive', 'failed')
         and system.get('MainPID', '0') == '0'
     ):
@@ -3713,18 +3725,42 @@ def _remove_empty_restore_stage(parent_fd: int, name: str) -> None:
         os.close(descriptor)
 
 
+def _verify_legacy_snapshot(snapshot: Path, item: dict[str, Any]) -> None:
+    if not isinstance(item.get('metadata'), dict):
+        _fail('legacy migration has invalid staged file metadata')
+    if item.get('kind') == 'file':
+        try:
+            info = snapshot.lstat()
+        except OSError as error:
+            raise InstallerError(f'legacy migration snapshot is unavailable: {snapshot}: {error}') from error
+        if not stat.S_ISREG(info.st_mode):
+            _fail(f'legacy migration snapshot is not a regular file: {snapshot}')
+        if _digest(snapshot) != item.get('sha256'):
+            _fail(f'legacy migration snapshot checksum changed: {snapshot}')
+        return
+    if item.get('kind') == 'symlink':
+        target = item.get('target')
+        if not isinstance(target, str):
+            _fail('legacy migration symlink target is invalid')
+        try:
+            info = snapshot.lstat()
+        except OSError as error:
+            raise InstallerError(f'legacy migration snapshot is unavailable: {snapshot}: {error}') from error
+        if not stat.S_ISLNK(info.st_mode) or os.readlink(snapshot) != target:
+            _fail(f'legacy migration snapshot changed: {snapshot}')
+        return
+    _fail('legacy migration has an unsupported saved file type')
+
+
 def _stage_legacy_object(
     snapshot: Path,
     item: dict[str, Any],
     directory_fd: int,
     name: str,
 ) -> list[int]:
+    _verify_legacy_snapshot(snapshot, item)
     metadata = item.get('metadata')
-    if not isinstance(metadata, dict):
-        _fail('legacy migration has invalid staged file metadata')
     if item.get('kind') == 'file':
-        if _digest(snapshot) != item.get('sha256'):
-            _fail(f'legacy migration snapshot checksum changed: {snapshot}')
         source_fd = os.open(snapshot, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
         try:
             source_info = os.fstat(source_fd)
@@ -3755,8 +3791,6 @@ def _stage_legacy_object(
         return [staged.st_dev, staged.st_ino]
     if item.get('kind') == 'symlink':
         target = item.get('target')
-        if not isinstance(target, str):
-            _fail('legacy migration symlink target is invalid')
         os.symlink(target, name, dir_fd=directory_fd)
         try:
             os.chown(name, int(metadata['uid']), int(metadata['gid']), dir_fd=directory_fd, follow_symlinks=False)
@@ -3786,6 +3820,95 @@ def _stage_legacy_object(
     _fail('legacy migration has an unsupported saved file type')
 
 
+def _legacy_restore_stage_available(
+    source: Path,
+    parent_fd: int,
+    item: dict[str, Any],
+) -> bool:
+    journal = item.get('restore_journal')
+    if not isinstance(journal, dict) or not isinstance(journal.get('stage_directory'), str):
+        return False
+    stage_name = journal['stage_directory']
+    staged_name = str(journal.get('stage_name', ''))
+    try:
+        stage_fd = os.open(
+            stage_name,
+            os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0) | getattr(os, 'O_NOFOLLOW', 0),
+            dir_fd=parent_fd,
+        )
+    except FileNotFoundError:
+        return False
+    try:
+        info = os.fstat(stage_fd)
+        if info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o700:
+            _fail(f'legacy restore stage is not root-private: {source.parent / stage_name}')
+        try:
+            staged_info = os.stat(staged_name, dir_fd=stage_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return False
+        if [staged_info.st_dev, staged_info.st_ino] != journal.get('staged_identity'):
+            _fail(f'legacy restore stage changed after journaling: {source}')
+        return True
+    finally:
+        os.close(stage_fd)
+
+
+def _legacy_restore_file_action(
+    source: Path,
+    snapshot: Path,
+    item: dict[str, Any],
+    parent_fd: int,
+    current: os.stat_result | None,
+) -> tuple[str, list[int] | None]:
+    """Validate a unit file restore read-only; return (action, current identity)."""
+    identity = item.get('identity')
+    if (
+        not isinstance(identity, list)
+        or len(identity) != 2
+        or any(type(value) is not int for value in identity)
+    ):
+        _fail(f'legacy migration has invalid inode identity for {source}')
+    journal = item.get('restore_journal')
+    if journal is not None and not isinstance(journal, dict):
+        _fail(f'legacy migration restore journal is invalid for {source}')
+    if current is not None:
+        current_identity = [current.st_dev, current.st_ino]
+        if current_identity == identity:
+            if not _object_matches_snapshot(parent_fd, source.name, item):
+                _fail(f'legacy unit file changed in place after migration: {source}')
+            return 'original', current_identity
+        if isinstance(journal, dict) and current_identity == journal.get('staged_identity'):
+            if not _object_matches_snapshot(parent_fd, source.name, item):
+                _fail(f'legacy restore publication changed after interruption: {source}')
+            if journal.get('state') not in {'staged', 'published'}:
+                _fail(f'legacy restore journal state is invalid: {source}')
+            return 'published', current_identity
+        # SteamOS updates copy kept /etc files, changing their inode identity.
+        if _object_matches_snapshot(parent_fd, source.name, item):
+            return 'original', current_identity
+        _fail(f'legacy unit path changed after migration; refusing to replace an outside inode: {source}')
+
+    parked_path = item.get('parked_path')
+    if isinstance(parked_path, str):
+        parked = Path(parked_path)
+        if parked.parent != source.parent or parked.name == source.name:
+            _fail(f'legacy migration contains an unsafe parked path for {source}')
+        try:
+            parked_info = os.stat(parked.name, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            parked_info = None
+        if parked_info is not None:
+            if [parked_info.st_dev, parked_info.st_ino] != identity:
+                _fail(f'parked legacy unit file changed; refusing to restore {source}')
+            if not _object_matches_snapshot(parent_fd, parked.name, item):
+                _fail(f'parked legacy unit file does not match its snapshot: {source}')
+            return 'parked', None
+
+    if not _legacy_restore_stage_available(source, parent_fd, item):
+        _verify_legacy_snapshot(snapshot, item)
+    return 'stage', None
+
+
 def _restore_legacy_file(
     source: Path,
     snapshot: Path,
@@ -3794,69 +3917,43 @@ def _restore_legacy_file(
     record_path: Path,
     item_index: int,
 ) -> None:
-    identity = item.get('identity')
-    if (
-        not isinstance(identity, list)
-        or len(identity) != 2
-        or any(type(value) is not int for value in identity)
-    ):
-        _fail(f'legacy migration has invalid inode identity for {source}')
     parent_fd = _open_root_directory(source.parent)
     try:
-        journal = item.get('restore_journal')
-        if journal is not None and not isinstance(journal, dict):
-            _fail(f'legacy migration restore journal is invalid for {source}')
         try:
             current = os.stat(source.name, dir_fd=parent_fd, follow_symlinks=False)
         except FileNotFoundError:
             current = None
-        if current is not None:
-            current_identity = [current.st_dev, current.st_ino]
-            if current_identity == identity:
-                if not _object_matches_snapshot(parent_fd, source.name, item):
-                    _fail(f'legacy unit file changed in place after migration: {source}')
-                item['restore_journal'] = {
-                    'state': 'restored-original',
-                    'restored_identity': identity,
-                }
-                _write_legacy_record(record_path, record)
-                return
-            if isinstance(journal, dict) and current_identity == journal.get('staged_identity'):
-                if not _object_matches_snapshot(parent_fd, source.name, item):
-                    _fail(f'legacy restore publication changed after interruption: {source}')
-                if journal.get('state') not in {'staged', 'published'}:
-                    _fail(f'legacy restore journal state is invalid: {source}')
-                journal['state'] = 'published'
-                journal['restored_identity'] = current_identity
-                _write_legacy_record(record_path, record)
-                stage_name = journal.get('stage_directory')
-                if isinstance(stage_name, str):
-                    _remove_empty_restore_stage(parent_fd, stage_name)
-                return
-            _fail(f'legacy unit path changed after migration; refusing to replace an outside inode: {source}')
-
-        parked_path = item.get('parked_path')
-        if isinstance(parked_path, str):
-            parked = Path(parked_path)
-            if parked.parent != source.parent or parked.name == source.name:
-                _fail(f'legacy migration contains an unsafe parked path for {source}')
-            try:
-                parked_info = os.stat(parked.name, dir_fd=parent_fd, follow_symlinks=False)
-            except FileNotFoundError:
-                parked_info = None
-            if parked_info is not None:
-                if [parked_info.st_dev, parked_info.st_ino] != identity:
-                    _fail(f'parked legacy unit file changed; refusing to restore {source}')
-                _renameat2(parent_fd, parked.name, parent_fd, source.name, 1)
-                os.fsync(parent_fd)
-                if not _object_matches_snapshot(parent_fd, source.name, item):
-                    _fail(f'parked legacy unit file does not match its snapshot: {source}')
-                item['restore_journal'] = {
-                    'state': 'restored-parked',
-                    'restored_identity': identity,
-                }
-                _write_legacy_record(record_path, record)
-                return
+        action, current_identity = _legacy_restore_file_action(
+            source, snapshot, item, parent_fd, current,
+        )
+        journal = item.get('restore_journal')
+        if action == 'original':
+            item['restore_journal'] = {
+                'state': 'restored-original',
+                'restored_identity': current_identity,
+            }
+            _write_legacy_record(record_path, record)
+            return
+        if action == 'published':
+            journal['state'] = 'published'
+            journal['restored_identity'] = current_identity
+            _write_legacy_record(record_path, record)
+            stage_name = journal.get('stage_directory')
+            if isinstance(stage_name, str):
+                _remove_empty_restore_stage(parent_fd, stage_name)
+            return
+        if action == 'parked':
+            parked = Path(str(item['parked_path']))
+            _renameat2(parent_fd, parked.name, parent_fd, source.name, 1)
+            os.fsync(parent_fd)
+            if not _object_matches_snapshot(parent_fd, source.name, item):
+                _fail(f'parked legacy unit file does not match its snapshot: {source}')
+            item['restore_journal'] = {
+                'state': 'restored-parked',
+                'restored_identity': item['identity'],
+            }
+            _write_legacy_record(record_path, record)
+            return
 
         stage_name: str
         stage_fd: int
@@ -3928,6 +4025,50 @@ def _restore_legacy_file(
         _remove_empty_restore_stage(parent_fd, stage_name)
     finally:
         os.close(parent_fd)
+
+
+def _legacy_file_source_and_snapshot(directory: Path, item: dict[str, Any]) -> tuple[Path, Path]:
+    if not isinstance(item, dict):
+        _fail('legacy migration file manifest is invalid')
+    source = _safe_legacy_destination(str(item.get('source', '')))
+    relative = Path(str(item.get('snapshot', '')))
+    if relative.is_absolute() or '..' in relative.parts or not relative.parts:
+        _fail('legacy migration snapshot contains an unsafe relative path')
+    return source, directory / 'private' / relative
+
+
+def _preflight_legacy_restore(directory: Path, record: dict[str, Any]) -> None:
+    """Refuse restore states that mask removal or unit restoration would fail on."""
+    mask = record.get('persistent_mask')
+    if not isinstance(mask, dict):
+        _fail('legacy persistent mask journal is invalid')
+    mask_path = Path(str(mask.get('path', '')))
+    if mask_path != Path('/etc/systemd/system') / str(record['service']):
+        _fail('legacy persistent mask path is invalid')
+    parent_fd = _open_root_directory(mask_path.parent)
+    try:
+        try:
+            current = os.stat(mask_path.name, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            current = None
+        mask_action = _legacy_persistent_mask_action(record, mask, mask_path, parent_fd, current)
+    finally:
+        os.close(parent_fd)
+    mask_will_unlink = mask_action == 'mask'
+    for item in record['files']:
+        source, snapshot = _legacy_file_source_and_snapshot(directory, item)
+        parent_fd = _open_root_directory(source.parent)
+        try:
+            if mask_will_unlink and source == mask_path:
+                current = None
+            else:
+                try:
+                    current = os.stat(source.name, dir_fd=parent_fd, follow_symlinks=False)
+                except FileNotFoundError:
+                    current = None
+            _legacy_restore_file_action(source, snapshot, item, parent_fd, current)
+        finally:
+            os.close(parent_fd)
 def _safe_legacy_destination(value: str) -> Path:
     path = Path(value)
     if not path.is_absolute() or '..' in path.parts:
@@ -4450,6 +4591,55 @@ def _park_legacy_system_files(record: dict[str, Any], record_path: Path) -> None
         os.close(parent_fd)
 
 
+def _legacy_persistent_mask_action(
+    record: dict[str, Any],
+    mask: dict[str, Any],
+    path: Path,
+    parent_fd: int,
+    current: os.stat_result | None,
+) -> str:
+    """Validate the persistent mask path for restore; return the removal action."""
+    if mask.get('state') == 'removed':
+        # A retry after partial restore: the per-file restore validates the destination.
+        return 'removed'
+    if mask.get('state') == 'planned':
+        return 'planned'
+    if current is None:
+        return 'absent'
+    identity = mask.get('identity')
+    if identity is None and mask.get('state') == 'creating':
+        original = next(
+            (
+                item for item in record.get('files', [])
+                if isinstance(item, dict)
+                and item.get('source') == str(path)
+                and item.get('identity') == [current.st_dev, current.st_ino]
+            ),
+            None,
+        )
+        if original is not None:
+            return 'original'
+        if (
+            not stat.S_ISLNK(current.st_mode)
+            or current.st_uid != 0
+            or os.readlink(path.name, dir_fd=parent_fd) != '/dev/null'
+        ):
+            _fail(f'legacy persistent mask is not the journaled root mask: {path}')
+        return 'mask'
+    if identity != [current.st_dev, current.st_ino]:
+        # SteamOS updates copy kept /etc files, changing the symlink's inode identity.
+        if (
+            not stat.S_ISLNK(current.st_mode)
+            or current.st_uid != 0
+            or os.readlink(path.name, dir_fd=parent_fd) != '/dev/null'
+        ):
+            _fail(f'legacy persistent unit path changed; refusing to remove it: {path}')
+        return 'mask'
+    if not stat.S_ISLNK(current.st_mode) or os.readlink(path.name, dir_fd=parent_fd) != '/dev/null':
+        _fail(f'legacy persistent unit mask was replaced: {path}')
+    return 'mask'
+
+
 def _remove_legacy_persistent_mask(record: dict[str, Any], record_path: Path) -> None:
     mask = record.get('persistent_mask')
     if not isinstance(mask, dict):
@@ -4466,37 +4656,18 @@ def _remove_legacy_persistent_mask(record: dict[str, Any], record_path: Path) ->
             current = os.stat(path.name, dir_fd=parent_fd, follow_symlinks=False)
         except FileNotFoundError:
             current = None
-        if mask.get('state') == 'planned':
+        action = _legacy_persistent_mask_action(record, mask, path, parent_fd, current)
+        if action == 'planned':
             mask['state'] = 'removed'
             _write_legacy_record(record_path, record)
             return
-        if current is not None:
-            identity = mask.get('identity')
-            if identity is None and mask.get('state') == 'creating':
-                original = next(
-                    (
-                        item for item in record.get('files', [])
-                        if isinstance(item, dict)
-                        and item.get('source') == str(path)
-                        and item.get('identity') == [current.st_dev, current.st_ino]
-                    ),
-                    None,
-                )
-                if original is not None:
-                    mask['state'] = 'removed'
-                    _write_legacy_record(record_path, record)
-                    return
-                if (
-                    not stat.S_ISLNK(current.st_mode)
-                    or current.st_uid != 0
-                    or os.readlink(path.name, dir_fd=parent_fd) != '/dev/null'
-                ):
-                    _fail(f'legacy persistent mask is not the journaled root mask: {path}')
+        if action == 'original':
+            mask['state'] = 'removed'
+            _write_legacy_record(record_path, record)
+            return
+        if action == 'mask':
+            if mask.get('identity') is None:
                 mask['identity'] = [current.st_dev, current.st_ino]
-            elif identity != [current.st_dev, current.st_ino]:
-                _fail(f'legacy persistent unit path changed; refusing to remove it: {path}')
-            if not stat.S_ISLNK(current.st_mode) or os.readlink(path.name, dir_fd=parent_fd) != '/dev/null':
-                _fail(f'legacy persistent unit mask was replaced: {path}')
             os.unlink(path.name, dir_fd=parent_fd)
             os.fsync(parent_fd)
         mask['state'] = 'removed'
@@ -5549,6 +5720,7 @@ def _run_legacy_restore(args: argparse.Namespace) -> dict[str, object]:
     if args.user_unit_directory and str(Path(args.user_unit_directory)) != record['user_unit_directory']:
         _fail('restore user unit directory differs from the legacy migration snapshot')
     record_path = directory / 'private' / 'record.json'
+    _preflight_legacy_restore(directory, record)
     if record.get('phase') not in ('restoring', 'services-lock-pending'):
         # Never move a retried restore's journal phase backwards.
         record['phase'] = 'restoring'
@@ -5579,15 +5751,10 @@ def _run_legacy_restore(args: argparse.Namespace) -> dict[str, object]:
     _systemctl(system_paths, 'daemon-reload', timeout=30)
 
     for index, item in enumerate(record['files']):
-        if not isinstance(item, dict):
-            _fail('legacy migration file manifest is invalid')
-        source = _safe_legacy_destination(str(item.get('source', '')))
-        relative = Path(str(item.get('snapshot', '')))
-        if relative.is_absolute() or '..' in relative.parts or not relative.parts:
-            _fail('legacy migration snapshot contains an unsafe relative path')
+        source, snapshot = _legacy_file_source_and_snapshot(directory, item)
         _restore_legacy_file(
             source,
-            directory / 'private' / relative,
+            snapshot,
             item,
             record,
             record_path,
@@ -5668,6 +5835,29 @@ def _run_legacy_restore(args: argparse.Namespace) -> dict[str, object]:
         'restored_running': bool(activation.get('running')),
         'restored_enabled': bool(activation.get('enabled')),
     }
+
+
+def _run_legacy_refresh_helper(args: argparse.Namespace) -> dict[str, object]:
+    """Replace the protected legacy helper with this installer for existing migrations."""
+    _require_root()
+    user = pwd.getpwnam(args.user)
+    homebrew = _homebrew_path(args.homebrew)
+    directory, record = _read_legacy_record(homebrew, args.service_name, user.pw_uid)
+    if user.pw_uid == 0 or user.pw_uid != record['user_uid'] or user.pw_name != record['user']:
+        _fail('legacy migration snapshot belongs to a different service account')
+    phase = record.get('phase')
+    if phase in ('restored', 'forgetting', 'forgotten'):
+        _fail(f'the legacy restore helper cannot be refreshed in phase {phase}')
+    service_name = str(record['service'])
+    _install_legacy_helpers(directory, user.pw_uid, service_name)
+    return {
+        'ok': True,
+        'command': 'refresh-legacy-helper',
+        'service': service_name,
+        'user': user.pw_name,
+        'helper': str(directory / 'helper' / 'install.py'),
+    }
+
 
 def _remove_root_tree_at(parent_fd: int, name: str) -> bool:
     """Remove a root-owned directory tree by descriptor; return False when absent."""
@@ -6537,6 +6727,9 @@ def main() -> int:
     forgetting = subparsers.add_parser('forget-legacy-system', help='delete the saved legacy system service after a completed migration')
     _add_common(forgetting)
     forgetting.add_argument('--user', required=True, metavar='USER')
+    refresh = subparsers.add_parser('refresh-legacy-helper', help='replace the protected legacy restore helper with this installer')
+    _add_common(refresh)
+    refresh.add_argument('--user', required=True, metavar='USER')
     legacy_user_stop = subparsers.add_parser('legacy-user-stop', help=argparse.SUPPRESS)
     legacy_user_stop.add_argument('--user', required=True, metavar='USER')
     legacy_user_stop.add_argument('--service-name', required=True, metavar='NAME')
@@ -6566,7 +6759,12 @@ def main() -> int:
             output = _run_disable_root_plugins(args)
         elif args.command == 'update-root-host':
             output = _run_update_root_host(args)
-        elif args.command in ('migrate-legacy-system', 'restore-legacy-system', 'forget-legacy-system'):
+        elif args.command in (
+            'migrate-legacy-system',
+            'restore-legacy-system',
+            'forget-legacy-system',
+            'refresh-legacy-helper',
+        ):
             _require_root()
             user = pwd.getpwnam(args.user)
             homebrew = _homebrew_path(args.homebrew)
@@ -6599,6 +6797,8 @@ def main() -> int:
                         output = _run_legacy_migration(args)
                     elif args.command == 'forget-legacy-system':
                         output = _run_legacy_forget(args)
+                    elif args.command == 'refresh-legacy-helper':
+                        output = _run_legacy_refresh_helper(args)
                     else:
                         output = _run_legacy_restore(args)
                 finally:

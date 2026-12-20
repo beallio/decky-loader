@@ -1221,6 +1221,13 @@ PY
         # Get sudo access first: if that fails, nothing was restored and cleanup restarts
         # the user service. Once the helper runs, it owns recovery, even if it fails.
         "${sudo_args[@]}" -v || fail 'Administrator access was refused; nothing was restored'
+        if [[ -f $kit/install.py && -f $kit/process_observer.py ]] \
+                && [[ $(python3 -B "$kit/install.py" --help) == *refresh-legacy-helper* ]]; then
+            "${sudo_args[@]}" python3 -B "$kit/install.py" refresh-legacy-helper \
+                --homebrew "$homebrew" --service-name "$unit" --user "$user" \
+                || fail 'Could not refresh the protected legacy restore helper; nothing was restored'
+            legacy_helper=$(protected_legacy_helper) || fail 'No safe protected legacy restore helper is available after refresh'
+        fi
         restore_helper_started=1
         "${sudo_args[@]}" python3 -B "$legacy_helper" restore-legacy-system "${legacy_restore_args[@]}" \
             2>&1 | tee -a "${failure_log:-/dev/null}"

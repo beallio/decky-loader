@@ -1,6 +1,6 @@
 """User-manager, bundle identity, and legacy restoration safety behavior."""
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import hashlib
 import importlib.util
 import json
@@ -745,9 +745,16 @@ class UserServiceInstallerTests(unittest.TestCase):
             "user": pwd.getpwuid(os.geteuid()),
         }
         masked = {"LoadState": "masked", "ActiveState": "inactive", "MainPID": "0"}
-        for phase, allowed in (("services-user-owned", True), ("forgotten", True), ("parked", False)):
-            with self.subTest(phase=phase), \
+        for phase, mask_on_disk, allowed in (
+            ("services-user-owned", True, True),
+            ("forgotten", True, True),
+            ("parked", True, False),
+            ("restoring", True, True),
+            ("restoring", False, False),
+        ):
+            with self.subTest(phase=phase, mask_on_disk=mask_on_disk), \
                     patch.object(installer, "_unit_properties", return_value=masked), \
+                    patch.object(installer, "_legacy_mask_on_disk", return_value=mask_on_disk), \
                     patch.object(installer, "_read_legacy_status", return_value={"phase": phase}):
                 if allowed:
                     installer._assert_no_system_instance(paths)
@@ -1094,6 +1101,227 @@ class UserServiceInstallerTests(unittest.TestCase):
             installer._remove_legacy_persistent_mask(record, Path("/nonexistent/record.json"))
         write.assert_not_called()
         self.assertEqual(record["persistent_mask"]["state"], "removed")
+
+    def test_restore_accepts_copied_persistent_mask_symlink(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            systemd = Path(temporary)
+            mask = systemd / "plugin_loader.service"
+            mask.symlink_to("/dev/null")
+            info = mask.lstat()
+            record = {
+                "service": "plugin_loader.service",
+                "files": [],
+                "persistent_mask": {
+                    "path": "/etc/systemd/system/plugin_loader.service",
+                    "identity": [info.st_dev, info.st_ino + 1],
+                    "state": "installed",
+                },
+            }
+            ownership = nullcontext() if os.geteuid() == 0 else self.simulated_owner([mask])
+            with (
+                ownership,
+                patch.object(installer, "_open_root_directory", side_effect=self.fake_root_directory(systemd)),
+                patch.object(installer, "_write_legacy_record") as write,
+            ):
+                installer._remove_legacy_persistent_mask(record, Path("/nonexistent/record.json"))
+            self.assertFalse(mask.exists() or mask.is_symlink())
+            self.assertEqual(record["persistent_mask"]["state"], "removed")
+            write.assert_called_once_with(Path("/nonexistent/record.json"), record)
+
+    def test_restore_rejects_replaced_persistent_mask_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            systemd = Path(temporary)
+            mask = systemd / "plugin_loader.service"
+            mask.write_bytes(b"[Unit]\nnew official unit\n")
+            info = mask.lstat()
+            record = {
+                "service": "plugin_loader.service",
+                "files": [],
+                "persistent_mask": {
+                    "path": "/etc/systemd/system/plugin_loader.service",
+                    "identity": [info.st_dev, info.st_ino],
+                    "state": "installed",
+                },
+            }
+            with (
+                patch.object(installer, "_open_root_directory", side_effect=self.fake_root_directory(systemd)),
+                patch.object(installer, "_write_legacy_record") as write,
+            ):
+                with self.assertRaisesRegex(installer.InstallerError, "mask was replaced"):
+                    installer._remove_legacy_persistent_mask(record, Path("/nonexistent/record.json"))
+            self.assertTrue(mask.exists())
+            self.assertEqual(record["persistent_mask"]["state"], "installed")
+            write.assert_not_called()
+
+    def test_restore_accepts_copied_unit_file_with_new_inode(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            systemd = root / "systemd"
+            systemd.mkdir()
+            source = systemd / "plugin_loader.service"
+            source.write_bytes(b"[Unit]\nold official unit\n")
+            source.chmod(0o644)
+            os.utime(source, ns=(1_000_000_000, 2_000_000_000))
+            info = source.lstat()
+            snapshot = root / "snapshot"
+            snapshot.write_bytes(source.read_bytes())
+            record_path = root / "record.json"
+            item = {
+                "source": str(source),
+                "snapshot": "snapshot",
+                "kind": "file",
+                "metadata": installer._metadata(source, info),
+                "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+                "identity": [info.st_dev, info.st_ino + 1000],
+            }
+            record = {"service": "plugin_loader.service", "files": [item]}
+
+            def open_root(_path):
+                return os.open(systemd, os.O_RDONLY | os.O_DIRECTORY)
+
+            with (
+                patch.object(installer, "_open_root_directory", side_effect=open_root),
+                patch.object(installer, "_write_legacy_record") as write,
+            ):
+                installer._restore_legacy_file(source, snapshot, item, record, record_path, 0)
+            self.assertEqual(item["restore_journal"], {
+                "state": "restored-original",
+                "restored_identity": [info.st_dev, info.st_ino],
+            })
+            write.assert_called_once_with(record_path, record)
+
+    def test_restore_rejects_copied_unit_file_with_different_content(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            systemd = root / "systemd"
+            systemd.mkdir()
+            source = systemd / "plugin_loader.service"
+            source.write_bytes(b"[Unit]\nold official unit\n")
+            source.chmod(0o644)
+            os.utime(source, ns=(1_000_000_000, 2_000_000_000))
+            info = source.lstat()
+            metadata = installer._metadata(source, info)
+            snapshot = root / "snapshot"
+            snapshot.write_bytes(source.read_bytes())
+            record_path = root / "record.json"
+            item = {
+                "source": str(source),
+                "snapshot": "snapshot",
+                "kind": "file",
+                "metadata": metadata,
+                "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+                "identity": [info.st_dev, info.st_ino + 1000],
+            }
+            record = {"service": "plugin_loader.service", "files": [item]}
+            source.write_bytes(b"[Unit]\nchanged after the OS update\n")
+            source.chmod(metadata["mode"])
+            os.utime(source, ns=(metadata["atime_ns"], metadata["mtime_ns"]))
+
+            def open_root(_path):
+                return os.open(systemd, os.O_RDONLY | os.O_DIRECTORY)
+
+            with (
+                patch.object(installer, "_open_root_directory", side_effect=open_root),
+                patch.object(installer, "_write_legacy_record") as write,
+            ):
+                with self.assertRaisesRegex(installer.InstallerError, "outside inode"):
+                    installer._restore_legacy_file(source, snapshot, item, record, record_path, 0)
+            self.assertNotIn("restore_journal", item)
+            write.assert_not_called()
+
+    def test_restore_preflight_refuses_bad_mask_before_stopping_user_service(self):
+        user = SimpleNamespace(pw_uid=4242, pw_name="deck", pw_gid=4242, pw_dir="/home/deck")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            systemd = root / "systemd"
+            systemd.mkdir()
+            bad_mask = systemd / "plugin_loader.service"
+            bad_mask.write_bytes(b"[Unit]\nreplaced unit\n")
+            mask_info = bad_mask.lstat()
+            legacy_directory = (root / "legacy").resolve()
+            helper_directory = legacy_directory / "helper"
+            helper_directory.mkdir(parents=True)
+            helper = helper_directory / "install.py"
+            helper.write_bytes(b"#!/usr/bin/env python3\n")
+            helper.chmod(0o755)
+            record = {
+                "service": "plugin_loader.service",
+                "user": user.pw_name,
+                "user_uid": user.pw_uid,
+                "user_unit_directory": str(root / "unit"),
+                "phase": "services-user-owned",
+                "files": [],
+                "persistent_mask": {
+                    "path": "/etc/systemd/system/plugin_loader.service",
+                    "identity": [mask_info.st_dev, mask_info.st_ino],
+                    "state": "installed",
+                },
+            }
+            args = SimpleNamespace(
+                homebrew=str(root),
+                service_name="plugin_loader",
+                user=user.pw_name,
+                user_unit_directory=None,
+            )
+            ownership = nullcontext() if os.geteuid() == 0 else self.simulated_owner([helper])
+            with (
+                ownership,
+                patch.object(installer, "_require_root"),
+                patch.object(installer.pwd, "getpwnam", return_value=user),
+                patch.object(installer, "__file__", str(helper)),
+                patch.object(installer, "_open_root_directory", side_effect=self.fake_root_directory(systemd)),
+                patch.object(installer, "_read_legacy_record", return_value=(legacy_directory, record)),
+                patch.object(installer, "_write_legacy_record") as write,
+                patch.object(installer, "_stop_legacy_user_service_as_user") as stop_user,
+            ):
+                with self.assertRaisesRegex(installer.InstallerError, "mask was replaced"):
+                    installer._run_legacy_restore(args)
+            stop_user.assert_not_called()
+            write.assert_not_called()
+            self.assertEqual(record["phase"], "services-user-owned")
+
+    def test_refresh_legacy_helper_refuses_finished_phases(self):
+        user = SimpleNamespace(pw_uid=4242, pw_name="deck")
+        args = SimpleNamespace(homebrew="/", service_name="plugin_loader", user=user.pw_name)
+        for phase in ("restored", "forgetting", "forgotten"):
+            record = {
+                "user_uid": user.pw_uid,
+                "user": user.pw_name,
+                "phase": phase,
+                "service": "plugin_loader.service",
+            }
+            with self.subTest(phase=phase), \
+                    patch.object(installer, "_require_root"), \
+                    patch.object(installer.pwd, "getpwnam", return_value=user), \
+                    patch.object(installer, "_read_legacy_record", return_value=(Path("/nonexistent"), record)), \
+                    patch.object(installer, "_install_legacy_helpers") as install_helpers:
+                with self.assertRaisesRegex(installer.InstallerError, "cannot be refreshed"):
+                    installer._run_legacy_refresh_helper(args)
+                install_helpers.assert_not_called()
+
+    def test_refresh_legacy_helper_installs_protected_helpers(self):
+        user = SimpleNamespace(pw_uid=4242, pw_name="deck")
+        directory = Path("/var/lib/decky-loader-runtime/legacy-migrations/4242/plugin_loader.service")
+        record = {
+            "user_uid": user.pw_uid,
+            "user": user.pw_name,
+            "phase": "services-user-owned",
+            "service": "plugin_loader.service",
+        }
+        args = SimpleNamespace(homebrew="/", service_name="plugin_loader", user=user.pw_name)
+        with (
+            patch.object(installer, "_require_root"),
+            patch.object(installer.pwd, "getpwnam", return_value=user),
+            patch.object(installer, "_read_legacy_record", return_value=(directory, record)),
+            patch.object(installer, "_install_legacy_helpers") as install_helpers,
+        ):
+            result = installer._run_legacy_refresh_helper(args)
+        install_helpers.assert_called_once_with(directory, user.pw_uid, "plugin_loader.service")
+        self.assertEqual(result["command"], "refresh-legacy-helper")
+        self.assertEqual(result["ok"], True)
+        self.assertEqual(result["service"], "plugin_loader.service")
+        self.assertEqual(result["user"], "deck")
+        self.assertEqual(result["helper"], str(directory / "helper" / "install.py"))
 
     @unittest.skipIf(os.geteuid() == 0, "stop-record recovery uses a non-root user runtime directory")
     def test_shutdown_record_survives_fresh_call_and_does_not_claim_reused_pid(self):
