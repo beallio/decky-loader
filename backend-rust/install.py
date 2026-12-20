@@ -3993,22 +3993,15 @@ def _retire_superseded_legacy_migration(
     mask_path = Path(str(mask.get('path', '')))
     if mask_path != Path('/etc/systemd/system') / service_file:
         _fail('legacy persistent mask path is invalid')
-    recorded_identity = mask.get('identity')
-    if (
-        not isinstance(recorded_identity, list)
-        or len(recorded_identity) != 2
-        or any(type(value) is not int for value in recorded_identity)
-    ):
-        _fail('legacy persistent mask inode identity is invalid')
     parent_fd = _open_root_directory(mask_path.parent)
     try:
         try:
             current_mask = os.stat(mask_path.name, dir_fd=parent_fd, follow_symlinks=False)
         except FileNotFoundError:
             current_mask = None
+        # Not an inode check: a SteamOS update copies kept /etc files, changing their identity.
         mask_intact = (
             current_mask is not None
-            and [current_mask.st_dev, current_mask.st_ino] == recorded_identity
             and stat.S_ISLNK(current_mask.st_mode)
             and os.readlink(mask_path.name, dir_fd=parent_fd) == '/dev/null'
         )
