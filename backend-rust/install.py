@@ -42,8 +42,9 @@ SERVICE_STOP_DIRECTORY = Path('/run/decky-loader-runtime-stops')
 LEGACY_MIGRATION_ROOT = Path('/var/lib/decky-loader-runtime/legacy-migrations')
 # On SteamOS /var is a small partition (about 230 MB) and each runtime is about
 # 100 MB, so the root runtime lives on the large /home partition. /home belongs
-# to root, so the user cannot change anything below this folder.
-ROOT_HOST_STATE = Path('/home/.decky-loader-runtime/root-host')
+# to root, so the user cannot change anything below this folder. On Bazzite and
+# other image-based systems /home is a link to /var/home, so use the real folder.
+ROOT_HOST_STATE = Path('/home').resolve() / '.decky-loader-runtime/root-host'
 ROOT_HOST_RUN = Path('/run/decky-loader-runtime')
 ROOT_HOST_UNIT_DIRECTORY = Path('/etc/systemd/system')
 ROOT_HOST_PROTOCOL = 1
@@ -6274,9 +6275,10 @@ def _install_root_runtime(bundle: Path, user: pwd.struct_passwd, state: Path, cr
 
     The copy is checked, not the source, because the user can change the source.
     """
-    parent = ROOT_HOST_STATE.parent.parent.lstat()
-    if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0 or parent.st_mode & 0o022:
-        _fail(f'{ROOT_HOST_STATE.parent.parent} must be a folder that only root can change')
+    for parent in ROOT_HOST_STATE.parent.parents:
+        info = parent.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            _fail(f'{parent} must be a folder that only root can change')
     for path in (ROOT_HOST_STATE.parent, ROOT_HOST_STATE, state, state / 'runtimes'):
         if not path.exists():
             created.append(path)
@@ -6463,7 +6465,9 @@ def _run_update_root_host(args: argparse.Namespace) -> dict[str, object]:
     """Install the root runtime of release `--tag`, downloaded from the fork's releases.
 
     The root host starts this when the loader reports a different version. It
-    only writes files; the running host switches at its next start.
+    only writes files; the running host switches at its next start. The new
+    release's own installer (called with `--bundle`) does the installation, so
+    a defect in the installed release cannot block its fix.
     """
     _require_root()
     user = pwd.getpwnam(args.user)
@@ -6478,6 +6482,8 @@ def _run_update_root_host(args: argparse.Namespace) -> dict[str, object]:
         _fail('root plugin support is not enabled')
     if config.get('release_version') == args.tag:
         return {'ok': True, 'root_host': 'current', 'release_version': args.tag}
+    if args.bundle:
+        return _install_root_host_update(args, user, homebrew, state, config)
     repository = str(config.get('release_repository') or DEFAULT_RELEASE_REPOSITORY)
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
         _fail(f'invalid release repository: {repository}')
@@ -6487,8 +6493,6 @@ def _run_update_root_host(args: argparse.Namespace) -> dict[str, object]:
     if match is None:
         _fail(f'{ROOT_HOST_BUNDLE_ASSET}.sha256 is malformed')
     work = state / 'runtimes' / f'.download-{uuid.uuid4().hex}'
-    created: list[Path] = []
-    snapshots: dict[Path, tuple[bytes, int] | None] | None = None
     _root_directory(state / 'runtimes', 0o755)
     work.mkdir(mode=0o700)
     try:
@@ -6496,8 +6500,27 @@ def _run_update_root_host(args: argparse.Namespace) -> dict[str, object]:
         _write_atomic(archive, _download_release_file(base, 512 * 1024 * 1024), 0o600)
         if _digest(archive) != match.group(1):
             _fail(f'downloaded {ROOT_HOST_BUNDLE_ASSET} does not match its checksum file')
-        _extract_runtime_zip(archive, work / 'bundle')
-        runtime, manifest = _install_root_runtime(work / 'bundle', user, state, created)
+        bundle = work / 'bundle'
+        _extract_runtime_zip(archive, bundle)
+        result = subprocess.run(
+            [sys.executable, '-B', str(bundle / 'install.py'), 'update-root-host', '--homebrew', str(homebrew),
+             '--user', user.pw_name, '--tag', args.tag, '--bundle', str(bundle)],
+            check=False, text=True, stdout=subprocess.PIPE,
+        )
+        if result.returncode:
+            _fail(f'the installer of {args.tag} could not install the root runtime')
+        return json.loads(result.stdout)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _install_root_host_update(
+    args: argparse.Namespace, user: pwd.struct_passwd, homebrew: Path, state: Path, config: dict[str, Any],
+) -> dict[str, object]:
+    created: list[Path] = []
+    snapshots: dict[Path, tuple[bytes, int] | None] | None = None
+    try:
+        runtime, manifest = _install_root_runtime(Path(args.bundle), user, state, created)
         if manifest.get('release_version') != args.tag:
             _fail(f'release {args.tag} contains bundle {manifest.get("release_version")}')
         snapshots = _snapshot_files((state / 'config.json', *_root_host_unit_paths(user)))
@@ -6514,8 +6537,6 @@ def _run_update_root_host(args: argparse.Namespace) -> dict[str, object]:
             if path.parent == state / 'runtimes':
                 shutil.rmtree(path, ignore_errors=True)
         raise
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
     return {'ok': True, 'root_host': 'updated', 'runtime': runtime.name, 'release_version': args.tag}
 
 
@@ -6751,6 +6772,7 @@ def main() -> int:
     update_root.add_argument('--homebrew', required=True, metavar='DIR')
     update_root.add_argument('--user', required=True, metavar='USER')
     update_root.add_argument('--tag', required=True, metavar='TAG')
+    update_root.add_argument('--bundle', metavar='DIR', help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
         _require_system_python()

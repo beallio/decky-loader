@@ -1,8 +1,9 @@
 """User-manager, bundle identity, and legacy restoration safety behavior."""
 import argparse
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, redirect_stderr, redirect_stdout
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import pwd
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -1789,6 +1791,144 @@ class UserServiceInstallerTests(unittest.TestCase):
                 self.assertFalse(new_runtime.exists())
                 # The socket did not exist before, so a socket this command enabled is disabled again.
                 self.assertIn(("disable", "--now", socket.name), calls)
+
+    def test_root_runtime_uses_the_real_folder_when_home_is_a_link(self):
+        real_resolve = Path.resolve
+
+        def resolve(path, *args, **kwargs):
+            return Path("/var/home") if path == Path("/home") else real_resolve(path, *args, **kwargs)
+
+        spec = importlib.util.spec_from_file_location("installer_with_linked_home", INSTALLER_PATH)
+        linked = importlib.util.module_from_spec(spec)
+        with patch.object(Path, "resolve", resolve), patch.dict(sys.modules, {spec.name: linked}):
+            spec.loader.exec_module(linked)
+        self.assertEqual(linked.ROOT_HOST_STATE, Path("/var/home/.decky-loader-runtime/root-host"))
+
+    def test_root_runtime_refuses_a_parent_folder_that_others_can_change(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary) / "base"
+            home = base / "home"
+            home.mkdir(parents=True)
+            home.chmod(0o755)
+            state_root = home / ".decky-loader-runtime" / "root-host"
+            with (
+                self.simulated_owner([home, *home.parents]),
+                patch.object(installer, "ROOT_HOST_STATE", state_root),
+            ):
+                base.chmod(0o777)
+                with self.assertRaisesRegex(installer.InstallerError, f"{base} must be a folder that only root"):
+                    installer._install_root_runtime(Path("/bundle"), pwd.getpwuid(os.geteuid()), state_root / "1", [])
+            self.assertEqual(list(home.iterdir()), [])
+
+    def test_root_host_update_runs_the_new_releases_installer(self):
+        user = pwd.getpwuid(os.geteuid())
+        for exit_code in (0, 1):
+            with self.subTest(exit_code=exit_code), tempfile.TemporaryDirectory() as temporary:
+                state_root = Path(temporary) / "root-host"
+                runtimes = state_root / str(user.pw_uid) / "runtimes"
+                runtimes.mkdir(parents=True)
+                buffer = io.BytesIO()
+                with zipfile.ZipFile(buffer, "w") as archive:
+                    info = zipfile.ZipInfo("install.py")
+                    info.external_attr = 0o100644 << 16
+                    archive.writestr(info, (
+                        "import json, os, sys\n"
+                        "bundle = sys.argv[sys.argv.index('--bundle') + 1]\n"
+                        "print(json.dumps({'arguments': sys.argv[1:-2], 'bundle': os.path.isdir(bundle)}))\n"
+                        f"sys.exit({exit_code})\n"
+                    ))
+                payload = buffer.getvalue()
+                sidecar = f"{hashlib.sha256(payload).hexdigest()}  {installer.ROOT_HOST_BUNDLE_ASSET}\n".encode()
+                args = argparse.Namespace(user=user.pw_name, homebrew="/homebrew", tag="v9.0.0-rust.1", bundle=None)
+                with (
+                    patch.object(installer, "_require_root"),
+                    patch.object(installer, "_root_directory"),
+                    patch.object(installer, "_homebrew_path", return_value=Path("/homebrew")),
+                    patch.object(installer, "ROOT_HOST_STATE", state_root),
+                    patch.object(installer, "_read_root_host_json", return_value={"release_version": "v4.0.0-rust.6"}),
+                    patch.object(
+                        installer, "_download_release_file",
+                        side_effect=lambda url, limit: sidecar if url.endswith(".sha256") else payload,
+                    ),
+                ):
+                    if exit_code:
+                        with self.assertRaisesRegex(installer.InstallerError, "installer of v9.0.0-rust.1 could not"):
+                            installer._run_update_root_host(args)
+                    else:
+                        self.assertEqual(installer._run_update_root_host(args), {
+                            "arguments": ["update-root-host", "--homebrew", "/homebrew", "--user", user.pw_name,
+                                          "--tag", "v9.0.0-rust.1"],
+                            "bundle": True,
+                        })
+                self.assertEqual(list(runtimes.iterdir()), [])
+
+    def test_handed_over_root_host_update_installs_or_restores(self):
+        user = pwd.getpwuid(os.geteuid())
+        for case, version, error in (
+            ("success", "v9.0.0-rust.1", None),
+            ("reload fails", "v9.0.0-rust.1", "synthetic reload failure"),
+            ("wrong release", "v8.0.0-rust.1", "contains bundle v8.0.0-rust.1"),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                state = root / "root-host" / str(user.pw_uid)
+                old_runtime, new_runtime = state / "runtimes" / "old", state / "runtimes" / "new"
+                old_runtime.mkdir(parents=True)
+                units = root / "systemd"
+                units.mkdir()
+                config = state / "config.json"
+                original = json.dumps({"runtime": "old", "release_version": "v4.0.0-rust.6"})
+                config.write_text(original, encoding="utf-8")
+                unit_files = [units / f"{installer._root_host_unit_name(user)}.{kind}" for kind in ("socket", "service")]
+                for unit in unit_files:
+                    unit.write_text("previous unit\n", encoding="utf-8")
+                calls = []
+
+                def install_runtime(bundle, account, state_directory, created):
+                    self.assertEqual(bundle, root / "bundle")
+                    new_runtime.mkdir()
+                    created.append(new_runtime)
+                    return new_runtime, {"release_version": version}
+
+                def systemctl(paths, *arguments, check=True, **kwargs):
+                    calls.append(arguments[0])
+                    if check and case == "reload fails":
+                        raise installer.InstallerError("synthetic reload failure")
+                    return subprocess.CompletedProcess(arguments, 0, "", "")
+
+                command = ["install.py", "update-root-host", "--homebrew", str(root), "--user", user.pw_name,
+                           "--tag", "v9.0.0-rust.1", "--bundle", str(root / "bundle")]
+                output, errors = io.StringIO(), io.StringIO()
+                with (
+                    patch.object(sys, "argv", command),
+                    patch.object(installer, "_require_system_python"),
+                    patch.object(installer, "_require_root"),
+                    patch.object(installer, "ROOT_HOST_STATE", root / "root-host"),
+                    patch.object(installer, "ROOT_HOST_UNIT_DIRECTORY", units),
+                    patch.object(installer, "_read_root_host_json",
+                                 side_effect=lambda path: json.loads(path.read_text(encoding="utf-8"))),
+                    patch.object(installer, "_download_release_file", side_effect=AssertionError("downloaded again")),
+                    patch.object(installer, "_install_root_runtime", side_effect=install_runtime),
+                    patch.object(installer, "_systemctl", side_effect=systemctl),
+                    redirect_stdout(output), redirect_stderr(errors),
+                ):
+                    status = installer.main()
+
+                self.assertTrue(old_runtime.is_dir())
+                # An update must not stop or disable the host that runs now.
+                self.assertLessEqual(set(calls), {"daemon-reload"})
+                if error is None:
+                    self.assertEqual(status, 0, errors.getvalue())
+                    self.assertEqual(json.loads(output.getvalue())["root_host"], "updated")
+                    self.assertEqual(json.loads(config.read_text(encoding="utf-8"))["runtime"], "new")
+                    self.assertIn(str(new_runtime), unit_files[1].read_text(encoding="utf-8"))
+                else:
+                    self.assertEqual(status, 1)
+                    self.assertIn(error, errors.getvalue())
+                    self.assertEqual(config.read_text(encoding="utf-8"), original)
+                    for unit in unit_files:
+                        self.assertEqual(unit.read_text(encoding="utf-8"), "previous unit\n")
+                    self.assertFalse(new_runtime.exists())
 
     def test_restored_file_gets_snapshot_contents_and_metadata(self):
         with tempfile.TemporaryDirectory() as temporary:
