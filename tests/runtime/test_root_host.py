@@ -195,6 +195,48 @@ class ProtocolTest(unittest.TestCase):
         self.assertFalse(response["ok"])
         self.assertIn("not owned by root", response["error"])
 
+    def test_root_host_main_keeps_chown_plugin_path_enabled_for_settings(self) -> None:
+        config = FakeConfig(os.getuid(), {}, self.homebrew)
+        config.state_directory = self.homebrew / "state"
+        config.mount_root.mkdir(parents=True)
+        config.state_directory.mkdir(parents=True)
+        fake_host = mock.Mock()
+        fake_host.run.return_value = 0
+        with (
+            mock.patch.dict(os.environ, {}, clear=False),
+            mock.patch.object(root_host.os, "geteuid", return_value=0),
+            mock.patch.object(root_host, "Config", return_value=config),
+            mock.patch.object(root_host, "_activation_socket", return_value=mock.Mock()),
+            mock.patch.object(root_host.worker, "prepare_runtime"),
+            mock.patch.object(root_host.launcher, "_assert_fork_safe"),
+            mock.patch.object(root_host, "Host", return_value=fake_host),
+        ):
+            result = root_host.main(["--config", str(config.state_directory / "config.json")])
+            self.assertEqual(result, 0)
+            self.assertEqual(os.environ.get("CHOWN_PLUGIN_PATH"), "1")
+
+    def test_settings_manager_only_keeps_host_owner_when_chown_plugin_path_is_enabled(self) -> None:
+        setattr(self.helpers, "get_homebrew_path", lambda: str(self.homebrew))
+        from decky_loader import settings as decky_settings  # noqa: E402
+
+        plugin_settings = self.homebrew / "settings" / "Tools"
+        plugin_settings.mkdir(parents=True)
+        (plugin_settings / "Tools.json").write_text("{}\n")
+
+        with (
+            mock.patch.object(decky_settings, "file_owner", return_value=decky_settings.UserType.HOST_USER),
+            mock.patch.object(decky_settings, "chown") as chown_mock,
+        ):
+            with mock.patch.dict(os.environ, {"CHOWN_PLUGIN_PATH": "1"}):
+                decky_settings.SettingsManager("Tools", str(plugin_settings))
+            chown_mock.assert_not_called()
+
+            with mock.patch.dict(os.environ, {"CHOWN_PLUGIN_PATH": "0"}):
+                decky_settings.SettingsManager("Tools", str(plugin_settings))
+            chown_mock.assert_called_once_with(
+                str(plugin_settings), decky_settings.UserType.EFFECTIVE_USER, False,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

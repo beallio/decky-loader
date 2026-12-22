@@ -454,6 +454,98 @@ class UserServiceInstallerTests(unittest.TestCase):
             self.assertIn("plugins/P7 (owner uid 0). If Official Decky", message)
             self.assertNotIn("...", message)
 
+    def test_normal_update_preflight_allows_root_owned_approved_and_removed_storage_dirs(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            approved_plugin = homebrew / "plugins" / "Tools"
+            approved_plugin.mkdir(parents=True)
+            storage_dirs = [
+                homebrew / area / name
+                for area in ("settings", "data", "logs")
+                for name in ("Tools", "Removed")
+            ]
+            for directory in storage_dirs:
+                directory.mkdir(parents=True)
+            unreadable = homebrew / "settings" / "Tools"
+            unreadable.chmod(0o000)
+            self.addCleanup(lambda: unreadable.exists() and unreadable.chmod(0o700))
+
+            unit_directory = root / "unit"
+            bundle = root / "bundle"
+            manifest = {"release_version": "v1.2.3-rust.4"}
+            plugins = {"Tools": {"name": "Tools", "version": "1.0", "tree_sha256": "a" * 64}}
+            with (
+                self.simulated_owner([approved_plugin, *storage_dirs]),
+                patch.object(
+                    installer, "_read_root_host_json",
+                    side_effect=self.root_host_json(user, homebrew, plugins),
+                ),
+                patch.object(installer, "_read_legacy_status", return_value=None),
+                patch.object(
+                    installer, "_verify_bundle",
+                    return_value=(user, homebrew, "plugin_loader.service", bundle, manifest),
+                ),
+                patch.object(installer, "_user_unit_directory", return_value=unit_directory),
+                patch.object(installer, "_assert_no_system_instance"),
+                patch.object(installer, "_assert_user_unit_source"),
+            ):
+                result = installer._check_bundle(self.normal_bundle_check())
+            self.assertTrue(result["ok"])
+
+    def test_foreign_owner_scan_rejects_unexempted_depth_two_storage_entries(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            (homebrew / "plugins" / "NormalPlugin").mkdir(parents=True)
+            (homebrew / "plugins" / "Tools").mkdir(parents=True)
+            settings_dir = homebrew / "settings"
+            settings_dir.mkdir(parents=True)
+            loader_json = settings_dir / "loader.json"
+            loader_json.write_text("{}\n", encoding="utf-8")
+            link = settings_dir / "Link"
+            link.symlink_to(root / "outside")
+            normal_storage = settings_dir / "NormalPlugin"
+            normal_storage.mkdir()
+            tools_storage = settings_dir / "Tools"
+            tools_storage.mkdir()
+
+            def scan(*, root_host_enabled: bool, approved: set[str]) -> list[str]:
+                return installer._managed_homebrew_foreign_entries(
+                    homebrew,
+                    user,
+                    root_host_enabled=root_host_enabled,
+                    approved_root_plugins=approved,
+                    protected_legacy_controls=False,
+                )
+
+            with self.simulated_owner([loader_json, link, normal_storage, tools_storage]):
+                self.assertEqual(
+                    scan(root_host_enabled=True, approved={"Tools"}),
+                    [
+                        "settings/Link (owner uid 0)",
+                        "settings/NormalPlugin (owner uid 0)",
+                        "settings/loader.json (owner uid 0)",
+                    ],
+                )
+                self.assertEqual(
+                    scan(root_host_enabled=False, approved={"Tools"}),
+                    [
+                        "settings/Link (owner uid 0)",
+                        "settings/NormalPlugin (owner uid 0)",
+                        "settings/Tools (owner uid 0)",
+                        "settings/loader.json (owner uid 0)",
+                    ],
+                )
+
+            with self.simulated_owner([tools_storage], uid=user.pw_uid + 1):
+                self.assertEqual(
+                    scan(root_host_enabled=True, approved={"Tools"}),
+                    [f"settings/Tools (owner uid {user.pw_uid + 1})"],
+                )
+
     def test_generated_unit_roundtrip_deduplicates_listener_environment(self) -> None:
         paths = {
             "unit": Path("loader.service"),
