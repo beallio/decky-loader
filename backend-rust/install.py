@@ -4952,8 +4952,8 @@ def _managed_homebrew_foreign_entries(
                 if (
                     entry.st_uid == 0
                     and root_host_enabled
-                    and len(parts) > 2
                     and parts[0] in ('settings', 'data', 'logs')
+                    and (len(parts) > 2 or (len(parts) == 2 and stat.S_ISDIR(entry.st_mode)))
                     and (parts[1] in approved_root_plugins or parts[1] not in installed_plugins)
                 ):
                     continue

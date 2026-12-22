@@ -1159,7 +1159,7 @@ def main(argv: list[str]) -> int:
             "UNPRIVILEGED_PATH": str(config.homebrew),
             "PRIVILEGED_PATH": str(config.state_directory),
             "UNPRIVILEGED_USER": config.user,
-            "CHOWN_PLUGIN_PATH": "0",
+            "CHOWN_PLUGIN_PATH": "1",
         })
         worker.prepare_runtime()
         launcher._assert_fork_safe()
