@@ -1792,6 +1792,57 @@ class UserServiceInstallerTests(unittest.TestCase):
                 # The socket did not exist before, so a socket this command enabled is disabled again.
                 self.assertIn(("disable", "--now", socket.name), calls)
 
+    def test_failed_root_enable_gives_back_only_plugins_the_user_owned(self):
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            approved, new = homebrew / "plugins" / "Approved", homebrew / "plugins" / "New"
+            for plugin in (approved, new):
+                plugin.mkdir(parents=True)
+            given_back = []
+
+            def open_plugin(base, directory, account):
+                given_back.append(directory)
+                return os.open(base / "plugins" / directory, os.O_RDONLY | os.O_DIRECTORY)
+
+            args = argparse.Namespace(user=user.pw_name, homebrew=str(homebrew), bundle="/bundle",
+                                      adopt=["Approved", "New"])
+            with (
+                self.simulated_owner([approved]),
+                patch.object(installer, "_require_root"),
+                patch.object(installer, "ROOT_HOST_STATE", root / "root-host"),
+                patch.object(installer, "_install_root_runtime", return_value=(root / "runtime", {})),
+                patch.object(installer, "_adopt_root_plugin", return_value={}),
+                patch.object(installer, "_snapshot_files", side_effect=OSError("synthetic failure")),
+                patch.object(installer, "_open_plugin_directory", side_effect=open_plugin),
+                patch.object(installer, "_change_tree_owner"),
+            ):
+                with self.assertRaisesRegex(OSError, "synthetic failure"):
+                    installer._run_enable_root_plugins(args)
+            self.assertEqual(given_back, ["New"])
+
+    def test_root_host_changes_wait_for_each_other(self):
+        user = pwd.getpwuid(os.geteuid())
+        args = argparse.Namespace(user=user.pw_name)
+        entered = threading.Event()
+
+        def second():
+            with installer._root_host_lock(args):
+                entered.set()
+
+        with tempfile.TemporaryDirectory() as temporary, redirect_stderr(io.StringIO()):
+            with (
+                patch.object(installer, "_require_root"),
+                patch.object(installer, "ROOT_HOST_LOCK_DIRECTORY", Path(temporary)),
+            ):
+                thread = threading.Thread(target=second)
+                with installer._root_host_lock(args):
+                    thread.start()
+                    self.assertFalse(entered.wait(0.2))
+                self.assertTrue(entered.wait(5))
+                thread.join()
+
     def test_root_runtime_uses_the_real_folder_when_home_is_a_link(self):
         real_resolve = Path.resolve
 

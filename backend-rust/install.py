@@ -11,9 +11,10 @@ import hashlib
 import ipaddress
 import json
 import os
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterable, NoReturn
+from typing import Any, Iterable, Iterator, NoReturn
 import pwd
 import re
 import shutil
@@ -46,6 +47,7 @@ LEGACY_MIGRATION_ROOT = Path('/var/lib/decky-loader-runtime/legacy-migrations')
 # other image-based systems /home is a link to /var/home, so use the real folder.
 ROOT_HOST_STATE = Path('/home').resolve() / '.decky-loader-runtime/root-host'
 ROOT_HOST_RUN = Path('/run/decky-loader-runtime')
+ROOT_HOST_LOCK_DIRECTORY = Path('/run')
 ROOT_HOST_UNIT_DIRECTORY = Path('/etc/systemd/system')
 ROOT_HOST_PROTOCOL = 1
 SYSTEMCTL_CANDIDATES = (Path('/usr/bin/systemctl'), Path('/bin/systemctl'))
@@ -6369,6 +6371,26 @@ def _prune_root_runtimes(state: Path, keep: set[str]) -> None:
             shutil.rmtree(runtime, ignore_errors=True)
 
 
+@contextmanager
+def _root_host_lock(args: argparse.Namespace) -> Iterator[None]:
+    """Let only one command at a time change the root host.
+
+    A background update and --enable-root-plugins would delete each other's runtimes.
+    """
+    _require_root()
+    path = ROOT_HOST_LOCK_DIRECTORY / f'decky-root-plugins-{pwd.getpwnam(args.user).pw_uid}.lock'
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print('install.py: waiting for another change to root plugin support to finish', file=sys.stderr, flush=True)
+            fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(descriptor)
+
+
 def _run_enable_root_plugins(args: argparse.Namespace) -> dict[str, object]:
     _require_root()
     user = pwd.getpwnam(args.user)
@@ -6379,13 +6401,17 @@ def _run_enable_root_plugins(args: argparse.Namespace) -> dict[str, object]:
     paths: dict[str, Any] = {'unit': Path(f'{_root_host_unit_name(user)}.socket'), 'scope': 'system'}
     created: list[Path] = []
     adopted: list[str] = []
+    taken_from_user: list[str] = []
     snapshots: dict[Path, tuple[bytes, int] | None] | None = None
     try:
         runtime, manifest = _install_root_runtime(Path(args.bundle), user, state, created)
         plugins: dict[str, Any] = dict((_read_root_host_json(state / 'state.json') or {}).get('plugins') or {})
         for directory in args.adopt or ():
+            root_owned = (homebrew / 'plugins' / directory).lstat().st_uid == 0
             plugins[directory] = _adopt_root_plugin(runtime, homebrew, directory, user)
             adopted.append(directory)
+            if not root_owned:
+                taken_from_user.append(directory)
         snapshots = _snapshot_files((state / 'state.json', state / 'config.json', *_root_host_unit_paths(user)))
         _write_json(state / 'state.json', {'plugins': plugins}, 0o644)
         _write_root_host_files(user, homebrew, state, runtime, manifest)
@@ -6399,7 +6425,8 @@ def _run_enable_root_plugins(args: argparse.Namespace) -> dict[str, object]:
                 _restore_root_host(user, snapshots)
             except (OSError, InstallerError) as error:
                 print(f'install.py: could not restore the root plugin service files: {error}', file=sys.stderr)
-        for directory in adopted:
+        # Give back only what the user owned before; the host refuses approved plugins that root does not own.
+        for directory in taken_from_user:
             try:
                 directory_fd = _open_plugin_directory(homebrew, directory, user)
                 try:
@@ -6781,11 +6808,15 @@ def main() -> int:
         if args.command == 'legacy-user-stop':
             output = _run_legacy_user_stop(args)
         elif args.command == 'enable-root-plugins':
-            output = _run_enable_root_plugins(args)
+            with _root_host_lock(args):
+                output = _run_enable_root_plugins(args)
         elif args.command == 'disable-root-plugins':
-            output = _run_disable_root_plugins(args)
+            with _root_host_lock(args):
+                output = _run_disable_root_plugins(args)
         elif args.command == 'update-root-host':
-            output = _run_update_root_host(args)
+            # With --bundle, the installer that started this one holds the lock.
+            with nullcontext() if args.bundle else _root_host_lock(args):
+                output = _run_update_root_host(args)
         elif args.command in (
             'migrate-legacy-system',
             'restore-legacy-system',
