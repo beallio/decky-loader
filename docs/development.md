@@ -163,7 +163,7 @@ Plugin startup binds selected plugin information and loader-managed imports to t
 
 ### User service
 
-The installed backend is a `systemd --user` unit for the selected account, `deck` by default. It has no `User=` line and is wanted by `default.target`. `KillMode=mixed` stops the main process first, then any remaining helpers in the unit. The installer keeps its state in `homebrew/services/.decky-user-installer/` and its offline recovery kit in `homebrew/services/.decky-user-deploy/`. It records the user unit directory that the user manager reports and reuses it for later status, update, and rollback commands.
+The installed backend is a `systemd --user` unit for the selected account: `DECK_USER`, or by default the current account (`deck` with `--remote`). It has no `User=` line and is wanted by `default.target`. `KillMode=mixed` stops the main process first, then any remaining helpers in the unit. The installer keeps its state in `homebrew/services/.decky-user-installer/` and its offline recovery kit in `homebrew/services/.decky-user-deploy/`. It records the user unit directory that the user manager reports and reuses it for later status, update, and rollback commands.
 
 Unit generation replaces old `SERVER_HOST` and `SERVER_PORT` assignments instead of copying them on every install. Other environment values, explicit resets, and `EnvironmentFile` directives are preserved. The `ExecStart` environment prefix still makes the selected listener take precedence over environment files and drop-ins.
 

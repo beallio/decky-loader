@@ -160,8 +160,16 @@ Decky, without following symlinks.
   than the root runtime (the root runtime never moves back, so a process that reports an old
   version cannot make root install an old release), the host starts `install.py update-root-host`
   from its own root-owned runtime with a minimal environment. That downloads the release ZIP and
-  its `.sha256` file from the fork's GitHub releases, checks them, unpacks and checks the bundle,
-  and installs it as a new root runtime with new units. It changes only files. The running host
+  its `.sha256` file from the fork's GitHub releases, checks them, unpacks the bundle, and starts
+  the new release's own `install.py update-root-host --bundle`. That checks the bundle and installs
+  it as a new root runtime with new units. Releases up to `v4.0.0-rust.6` do not hand over; they
+  install with their own code, so a defect there needs one run of
+  `bash install-to-deck.sh --enable-root-plugins`. That script first backs up homebrew as the user and
+  stops at a folder it cannot read. Root hosts before `v4.0.0-rust.6` can leave
+  `settings/<plugin>` as `root:root 0700`; give it back first with
+  `sudo chown -R "$USER": ~/homebrew/settings/<plugin>`. Keep the `update-root-host` options and JSON reply
+  compatible, because older root hosts call them. The enable, disable and update commands take one
+  lock in `/run`, so only one of them changes the root host at a time. The update changes only files. The running host
   keeps serving; when a new connection arrives and it has no connection and no plugins, it exits
   without accepting, and systemd starts the new runtime for that connection. The previous runtime
   is kept until the next update.

@@ -282,6 +282,25 @@ class InstallToDeckWrapperTests(unittest.TestCase):
         self.assertFalse(list(self.backup.glob('homebrew-*.tar')))
         self.assertFalse(self.sudo_log.exists(), 'migration preflight must not invoke sudo')
 
+    def test_account_defaults_to_the_current_user_locally_and_to_deck_remotely(self):
+        environment = self.environment()
+        del environment['DECK_USER']
+        ssh = self.fake_bin / 'ssh'
+        ssh.write_text('#!/bin/sh\nprintf "ssh %s\\n" "$*" >&2\nexit 1\n', encoding='utf-8')
+        ssh.chmod(0o755)
+        command = [
+            'bash', str(WRAPPER), '--check', '--bundle', str(self.bundle), '--sha256', self.bundle_hash,
+            '--version', 'dev', '--homebrew', str(self.homebrew), '--backup-dir', str(self.backup),
+        ]
+        for extra, expected_code, text in (([], 0, 'Preflight complete'), (['--remote', 'steamdeck'], 1, 'deck@steamdeck')):
+            with self.subTest(extra=extra):
+                result = subprocess.run(
+                    [*command, *extra], cwd=REPOSITORY, env=environment, text=True,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
+                )
+                self.assertEqual(result.returncode, expected_code, result.stdout)
+                self.assertIn(text, result.stdout)
+
     def test_failed_drain_never_starts_a_duplicate_backend(self):
         result = self.run_target(extra_env={'FAKE_STOP_FAIL': '1'})
         self.assertNotEqual(result.returncode, 0)
