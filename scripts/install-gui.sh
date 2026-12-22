@@ -11,7 +11,7 @@ HOMEBREW_DIR=${DECKY_HOMEBREW_DIR:-"$HOME/homebrew"}
 TARGET_USER=${DECK_USER:-$(id -un)}
 SYSTEM_UNIT_DIRS=${DECKY_SYSTEM_UNIT_DIRS:-"/etc/systemd/system:/usr/lib/systemd/system:/lib/systemd/system"}
 LEGACY_MIGRATION_ROOT=${DECKY_LEGACY_MIGRATION_ROOT:-"/var/lib/decky-loader-runtime/legacy-migrations"}
-ROOT_HOST_STATE_DIR=${DECKY_ROOT_HOST_STATE_DIR:-"/var/lib/decky-loader-runtime/root-host"}
+ROOT_HOST_STATE_DIR=${DECKY_ROOT_HOST_STATE_DIR:-"/home/.decky-loader-runtime/root-host"}
 
 WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/decky-gui.XXXXXXXXXX")
 LOG_FILE=$(mktemp "${TMPDIR:-/tmp}/decky-install-gui.XXXXXXXXXX.log")

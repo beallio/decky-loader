@@ -44,7 +44,7 @@ matching protected root snapshot, the user archive excludes root-owned
 services/.decky-installer, services/.decky-deploy, and
 services/.decky-legacy-system-migration.
 
-DECK_USER defaults to deck. Normal install, update, status, rollback, and
+DECK_USER defaults to the current account, or to deck with --remote. Normal install, update, status, rollback, and
 recovery run as that account with systemd --user; they do not use sudo.
 HELP
 }
@@ -1457,7 +1457,7 @@ expected=''
 version=''
 channel=stable
 channel_set=false
-user=${DECK_USER:-deck}
+user=${DECK_USER:-}
 homebrew=''
 backup_directory=''
 service=plugin_loader
@@ -1503,6 +1503,9 @@ while (( $# )); do
     esac
 done
 [[ $channel == stable || $channel == preview ]] || fail '--channel must be stable or preview'
+if [[ -z $user ]]; then
+    if [[ -n $remote_host ]]; then user=deck; else user=$(id -un); fi
+fi
 [[ $user =~ ^[a-z_][a-z0-9_-]*$ && $user != root ]] || fail 'DECK_USER must name a non-root target account'
 [[ $inject == true || $inject == false ]] || fail '--inject-frontend must be true or false'
 [[ -n $homebrew ]] || homebrew="/home/$user/homebrew"

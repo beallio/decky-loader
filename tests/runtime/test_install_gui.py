@@ -160,6 +160,7 @@ class InstallGuiTests(unittest.TestCase):
             'DECKY_INSTALLER_SCRIPT': str(self.stub_installer),
             'DECKY_SYSTEM_UNIT_DIRS': str(self.system_units),
             'DECKY_LEGACY_MIGRATION_ROOT': str(self.legacy_root),
+            'DECKY_ROOT_HOST_STATE_DIR': str(self.root / 'root-host'),
             'TMPDIR': str(self.root),
             'TEST_INSTALLER_CALLS': str(self.installer_calls),
             'TEST_SUDO_CALLS': str(self.sudo_calls),
