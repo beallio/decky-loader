@@ -2604,6 +2604,8 @@ def _prepare_install_handoff(args: argparse.Namespace, paths: dict[str, Path]) -
     if args.version != manifest['release_version']:
         _fail('--version must match the bundle release identity')
     cef_url = _validate_cef_url(args.cef_url)
+    # Activation checks this too, but by then the UI shows "reloading" and cannot report the error.
+    _check_managed_homebrew_ownership(paths['homebrew'], user, paths['unit'].name)
     was_running = bool(_capture_activation(paths)['running'])
     _cleanup_completed_handoffs(paths)
     _assert_no_pending_handoff(paths)
@@ -4877,7 +4879,8 @@ def _managed_homebrew_foreign_entries(
 
     Approved root plugins and their settings/data/logs stay root-owned (or are
     written as root). Protected legacy controls stay root-owned during a saved
-    migration. Neither is reported.
+    migration. The loader does not manage files directly in homebrew, where root
+    plugins can leave lock files. None of these is reported.
     """
     found: list[str] = []
     try:
@@ -4944,6 +4947,8 @@ def _managed_homebrew_foreign_entries(
                     continue
                 except OSError as error:
                     raise InstallerError(f'cannot inspect homebrew path {homebrew / label}: {error}') from error
+                if entry.st_uid == 0 and len(parts) == 1 and stat.S_ISREG(entry.st_mode):
+                    continue
                 if (
                     entry.st_uid == 0
                     and root_host_enabled

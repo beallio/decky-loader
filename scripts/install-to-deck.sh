@@ -193,6 +193,10 @@ def inspect_homebrew(root, allow_root_exclusions):
                     finally:
                         os.close(descriptor)
                 except OSError as error:
+                    # A root plugin's empty lock file has no contents to lose; the archive step skips it too.
+                    if (isinstance(error, PermissionError) and not relative.parts
+                            and info.st_uid == 0 and info.st_size == 0):
+                        continue
                     if info.st_uid != os.geteuid():
                         raise SystemExit(
                             f'Homebrew file {path} is owned by uid {info.st_uid}, not {os.geteuid()}, and cannot be read'
@@ -661,6 +665,10 @@ if present:
                     finally:
                         os.close(descriptor)
                 except OSError as error:
+                    # A root plugin's empty lock file has no contents to lose; the archive step skips it too.
+                    if (isinstance(error, PermissionError) and not relative.parts
+                            and info.st_uid == 0 and info.st_size == 0):
+                        continue
                     if info.st_uid != os.geteuid():
                         raise SystemExit(
                             f'Homebrew file {path} is owned by uid {info.st_uid}, not {os.geteuid()}, and cannot be read'
@@ -822,7 +830,13 @@ def add_tree(archive, path, relative, info):
                 raise SystemExit(f'Cannot inspect homebrew item {child_path}: {error}') from error
             add_tree(archive, child_path, child_relative, child_info)
     elif stat.S_ISREG(info.st_mode):
-        descriptor = os.open(path, os.O_RDONLY | os.O_CLOEXEC | getattr(os, 'O_NOFOLLOW', 0))
+        try:
+            descriptor = os.open(path, os.O_RDONLY | os.O_CLOEXEC | getattr(os, 'O_NOFOLLOW', 0))
+        except PermissionError:
+            if len(relative.parts) == 1 and info.st_uid == 0 and info.st_size == 0:
+                print(f'Not in the homebrew archive (empty file owned by root): {path}', file=sys.stderr)
+                return
+            raise
         with os.fdopen(descriptor, 'rb') as source:
             current = os.fstat(source.fileno())
             if (current.st_dev, current.st_ino, current.st_size) != (info.st_dev, info.st_ino, info.st_size):
