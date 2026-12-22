@@ -6372,7 +6372,7 @@ def _prune_root_runtimes(state: Path, keep: set[str]) -> None:
 
 
 @contextmanager
-def _root_host_lock(args: argparse.Namespace) -> Iterator[None]:
+def _root_host_lock(args: argparse.Namespace) -> Iterator[int]:
     """Let only one command at a time change the root host.
 
     A background update and --enable-root-plugins would delete each other's runtimes.
@@ -6386,7 +6386,7 @@ def _root_host_lock(args: argparse.Namespace) -> Iterator[None]:
         except BlockingIOError:
             print('install.py: waiting for another change to root plugin support to finish', file=sys.stderr, flush=True)
             fcntl.flock(descriptor, fcntl.LOCK_EX)
-        yield
+        yield descriptor
     finally:
         os.close(descriptor)
 
@@ -6488,7 +6488,7 @@ def _extract_runtime_zip(archive: Path, destination: Path) -> None:
                 os.fchmod(output.fileno(), stat.S_IMODE(mode) & 0o755)
 
 
-def _run_update_root_host(args: argparse.Namespace) -> dict[str, object]:
+def _run_update_root_host(args: argparse.Namespace, lock: int | None = None) -> dict[str, object]:
     """Install the root runtime of release `--tag`, downloaded from the fork's releases.
 
     The root host starts this when the loader reports a different version. It
@@ -6533,6 +6533,8 @@ def _run_update_root_host(args: argparse.Namespace) -> dict[str, object]:
             [sys.executable, '-B', str(bundle / 'install.py'), 'update-root-host', '--homebrew', str(homebrew),
              '--user', user.pw_name, '--tag', args.tag, '--bundle', str(bundle)],
             check=False, text=True, stdout=subprocess.PIPE,
+            # The new installer keeps the lock even if this process is killed.
+            pass_fds=() if lock is None else (lock,),
         )
         if result.returncode:
             _fail(f'the installer of {args.tag} could not install the root runtime')
@@ -6814,9 +6816,9 @@ def main() -> int:
             with _root_host_lock(args):
                 output = _run_disable_root_plugins(args)
         elif args.command == 'update-root-host':
-            # With --bundle, the installer that started this one holds the lock.
-            with nullcontext() if args.bundle else _root_host_lock(args):
-                output = _run_update_root_host(args)
+            # With --bundle, this process inherited the lock from the installer that started it.
+            with nullcontext() if args.bundle else _root_host_lock(args) as lock:
+                output = _run_update_root_host(args, lock)
         elif args.command in (
             'migrate-legacy-system',
             'restore-legacy-system',

@@ -1,6 +1,7 @@
 """User-manager, bundle identity, and legacy restoration safety behavior."""
 import argparse
 from contextlib import contextmanager, nullcontext, redirect_stderr, redirect_stdout
+import fcntl
 import hashlib
 import importlib.util
 import io
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -1842,6 +1844,67 @@ class UserServiceInstallerTests(unittest.TestCase):
                     self.assertFalse(entered.wait(0.2))
                 self.assertTrue(entered.wait(5))
                 thread.join()
+
+    def test_handed_over_update_keeps_the_lock_when_its_parent_is_killed(self):
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "state" / str(user.pw_uid) / "runtimes").mkdir(parents=True)
+            with zipfile.ZipFile(root / "bundle.zip", "w") as archive:
+                info = zipfile.ZipInfo("install.py")
+                info.external_attr = 0o100644 << 16
+                archive.writestr(info, (
+                    "import pathlib, time\n"
+                    f"root = pathlib.Path({str(root)!r})\n"
+                    "(root / 'started').touch()\n"
+                    "deadline = time.monotonic() + 20\n"
+                    "while not (root / 'finish').exists() and time.monotonic() < deadline: time.sleep(0.02)\n"
+                ))
+            parent_code = (
+                "import hashlib, sys\n"
+                "from pathlib import Path\n"
+                f"sys.path.insert(0, {str(INSTALLER_PATH.parent)!r})\n"
+                "import install\n"
+                f"root = Path({str(root)!r})\n"
+                "data = (root / 'bundle.zip').read_bytes()\n"
+                "sidecar = f'{hashlib.sha256(data).hexdigest()}  {install.ROOT_HOST_BUNDLE_ASSET}\\n'.encode()\n"
+                "install._require_system_python = install._require_root = lambda: None\n"
+                "install._root_directory = lambda path, mode: None\n"
+                "install._read_root_host_json = lambda path: {'release_version': 'v4.0.0-rust.6'}\n"
+                "install._download_release_file = lambda url, limit: sidecar if url.endswith('.sha256') else data\n"
+                "install.ROOT_HOST_STATE = root / 'state'\n"
+                "install.ROOT_HOST_LOCK_DIRECTORY = root\n"
+                f"sys.argv = ['install.py', 'update-root-host', '--homebrew', str(root), '--user', {user.pw_name!r},"
+                " '--tag', 'v9.0.0-rust.1']\n"
+                "raise SystemExit(install.main())\n"
+            )
+
+            def wait_for(condition):
+                deadline = time.monotonic() + 10
+                while not condition():
+                    self.assertLess(time.monotonic(), deadline, "timed out")
+                    time.sleep(0.02)
+
+            parent = subprocess.Popen([sys.executable, "-B", "-c", parent_code])
+            try:
+                wait_for((root / "started").exists)
+                parent.kill()
+                parent.wait()
+                with open(root / f"decky-root-plugins-{user.pw_uid}.lock", "rb") as lock:
+                    def acquire():
+                        try:
+                            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            return False
+                        return True
+
+                    self.assertFalse(acquire(), "the lock was lost while the new installer still ran")
+                    (root / "finish").touch()
+                    wait_for(acquire)
+            finally:
+                (root / "finish").touch()
+                parent.kill()
+                parent.wait()
 
     def test_root_runtime_uses_the_real_folder_when_home_is_a_link(self):
         real_resolve = Path.resolve
