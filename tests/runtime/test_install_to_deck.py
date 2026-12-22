@@ -379,6 +379,54 @@ class InstallToDeckWrapperTests(unittest.TestCase):
         finally:
             data.chmod(0o600)
 
+    def unreadable_root_file_environment(self, relative):
+        """Report one unreadable file as owned by root to the wrapper's Python steps."""
+        path = self.homebrew / relative
+        path.chmod(0)
+        module_directory = self.root / 'root-owner-modules'
+        module_directory.mkdir()
+        (module_directory / 'sitecustomize.py').write_text(
+            'import os\n'
+            'real_scandir = os.scandir\n'
+            'class Entry:\n'
+            '    def __init__(self, entry):\n'
+            '        self.entry, self.name, self.path = entry, entry.name, entry.path\n'
+            '    def stat(self, *, follow_symlinks=True):\n'
+            '        info = self.entry.stat(follow_symlinks=follow_symlinks)\n'
+            '        if self.path != os.environ["FAKE_ROOT_FILE"]:\n'
+            '            return info\n'
+            '        return os.stat_result((*info[:4], 0, *info[5:]))\n'
+            'def scandir(path="."):\n'
+            '    if str(path) != os.path.dirname(os.environ["FAKE_ROOT_FILE"]):\n'
+            '        return real_scandir(path)\n'
+            '    return [Entry(entry) for entry in real_scandir(path)]\n'
+            'os.scandir = scandir\n',
+            encoding='utf-8',
+        )
+        return {'PYTHONPATH': str(module_directory), 'FAKE_ROOT_FILE': str(path.resolve())}
+
+    def test_empty_root_lock_file_does_not_block_install(self):
+        (self.homebrew / '.plugin.lock').touch()
+        result = self.run_target(extra_env=self.unreadable_root_file_environment('.plugin.lock'))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('Not in the homebrew archive', result.stdout)
+        self.assertIn('install', self.event_list())
+        with tarfile.open(next(self.backup.glob('homebrew-*.tar')), 'r') as archive:
+            self.assertNotIn('homebrew/.plugin.lock', archive.getnames())
+
+    def assert_unreadable_root_file_blocks_install(self, relative, contents):
+        (self.homebrew / relative).write_text(contents, encoding='utf-8')
+        result = self.run_target(extra_env=self.unreadable_root_file_environment(relative))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f'{relative} is owned by uid 0', result.stdout)
+        self.assertNotIn('stop', self.event_list())
+
+    def test_unreadable_root_file_with_contents_still_blocks_install(self):
+        self.assert_unreadable_root_file_blocks_install('.plugin.state', 'data\n')
+
+    def test_empty_unreadable_root_file_in_managed_folder_still_blocks_install(self):
+        self.assert_unreadable_root_file_blocks_install('settings/empty.json', '')
+
     def test_user_owned_legacy_control_name_is_preserved_in_archive(self):
         (self.homebrew / 'services' / '.decky-installer').mkdir()
         result = self.run_target()

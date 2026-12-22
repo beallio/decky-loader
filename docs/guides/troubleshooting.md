@@ -101,6 +101,24 @@ If Official Decky was removed by hand, use one of these fixes:
 
 ---
 
+## Installer says a homebrew file "cannot be read"
+
+A plugin that runs as administrator (`root`) can leave a file that your normal account cannot read. The installer stops because it cannot put that file in the backup:
+
+```text
+Homebrew file /home/deck/homebrew/example.dat is owned by uid 0, not 1000, and cannot be read
+```
+
+Give that one file to your account, then run the installer again. Use the path from your message:
+
+```sh
+sudo chown "$(id -un)" /home/deck/homebrew/example.dat
+```
+
+You do not need to move or delete the `homebrew` folder. The installer skips empty lock files that `root` owns directly in `~/homebrew`, and prints their names.
+
+---
+
 ## Installer stops due to low disk space
 
 The installer checks free space before changing anything on disk and aborts safely if space is too low for a backup.

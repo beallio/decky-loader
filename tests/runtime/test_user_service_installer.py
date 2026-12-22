@@ -265,6 +265,63 @@ class UserServiceInstallerTests(unittest.TestCase):
                 result = installer._check_bundle(self.normal_bundle_check())
             self.assertTrue(result["ok"])
 
+    def test_foreign_owner_scan_ignores_only_root_files_directly_in_homebrew(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            homebrew = Path(temporary) / "homebrew"
+            settings = homebrew / "settings"
+            settings.mkdir(parents=True)
+            lock = homebrew / ".plugin.lock"
+            lock.touch()
+            loader_settings = settings / "loader.json"
+            loader_settings.touch()
+            themes = homebrew / "themes"
+            themes.mkdir()
+
+            def scan() -> list[str]:
+                return installer._managed_homebrew_foreign_entries(
+                    homebrew,
+                    user,
+                    root_host_enabled=False,
+                    approved_root_plugins=set(),
+                    protected_legacy_controls=False,
+                )
+
+            with self.simulated_owner([lock, loader_settings, themes]):
+                self.assertEqual(scan(), ["settings/loader.json (owner uid 0)", "themes (owner uid 0)"])
+            with self.simulated_owner([lock], uid=user.pw_uid + 1):
+                self.assertEqual(scan(), [f".plugin.lock (owner uid {user.pw_uid + 1})"])
+
+    def test_in_app_update_reports_foreign_owned_path_before_handoff(self) -> None:
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            homebrew = root / "homebrew"
+            foreign = homebrew / "services" / "PluginLoader"
+            foreign.parent.mkdir(parents=True)
+            foreign.touch()
+            queue = root / "queue"
+            queue.mkdir()
+            bundle = root / "bundle"
+            bundle.mkdir()
+            args = argparse.Namespace(
+                service_name="plugin_loader", version="v1.2.3-rust.4", user=user.pw_name,
+                bundle=str(bundle), cef_url="http://127.0.0.1:8080",
+            )
+            paths = {"homebrew": homebrew, "unit": root / "plugin_loader.service", "queue": queue, "user": user}
+            with (
+                self.simulated_owner([foreign]),
+                patch.object(installer, "_validate_bundle", return_value=(bundle, {"release_version": args.version})),
+                patch.object(installer, "_read_root_host_json", return_value=None),
+                patch.object(installer, "_read_legacy_status", return_value=None),
+            ):
+                with self.assertRaisesRegex(
+                    installer.InstallerError, r"services/PluginLoader \(owner uid 0\)",
+                ):
+                    installer._prepare_install_handoff(args, paths)
+            self.assertEqual(list(queue.iterdir()), [])
+            self.assertTrue(bundle.is_dir())
+
     def test_root_host_exemptions_require_matching_homebrew_config(self) -> None:
         user = pwd.getpwuid(os.geteuid())
         with tempfile.TemporaryDirectory() as temporary:
