@@ -108,11 +108,6 @@ class PluginLoader extends Logger {
       const { updates, complete } = await checkForPluginUpdatesWithStatus(
         this.deckyState.publicState().installedPlugins.filter((p) => !frozenPlugins.includes(p.name)),
       );
-      // Fork: no updates for a pull request build. Checked last, because one may be installed meanwhile.
-      const { installedPlugins, testingBuilds } = this.deckyState.publicState();
-      for (const plugin of installedPlugins) {
-        if (activeTestingRecord(testingBuilds, plugin)) updates.delete(plugin.name);
-      }
       this.deckyState.setUpdates(updates);
       return { value: updates, complete };
     } catch (error) {
@@ -409,7 +404,8 @@ class PluginLoader extends Logger {
     install_type: number,
     testing: TestingRecord | null = null,
   ) {
-    if (this.pendingDirectInstall) {
+    // Fork: a pull request build always shows its warning; the direct install waits for its own request.
+    if (this.pendingDirectInstall && !testing) {
       const resolve = this.pendingDirectInstall;
       this.pendingDirectInstall = undefined;
       resolve(request_id);

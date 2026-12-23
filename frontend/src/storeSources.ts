@@ -286,6 +286,21 @@ export function providerVersion(
   return null;
 }
 
+/**
+ * The version that replaces a plugin's pull request build: the latest version of the store that provides it.
+ * `complete` is false if a store did not answer now; a store that might come first then also hides the version.
+ */
+export function returnVersion(
+  { plugins, failed, stale }: { plugins: MergedStorePlugin[]; failed: string[]; stale: unknown[] },
+  name: string,
+): { version: StorePluginVersion | undefined; complete: boolean } {
+  const plugin = plugins.find((plugin) => plugin.name === name);
+  return {
+    version: plugin?.shadowedByFailedStore ? undefined : plugin?.versions[0],
+    complete: failed.length === 0 && stale.length === 0,
+  };
+}
+
 /** Sort the merged list ('date' is the creation date, 'updated' the date of the last update). */
 export function sortStorePlugins<T extends StorePlugin>(
   plugins: T[],

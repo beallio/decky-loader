@@ -127,7 +127,7 @@
             "desc": "Are you sure you want to reinstall {{artifact}} {{version}}?",
             "title": "Reinstall {{artifact}}"
         },
-        "testing_build": "Pull request #{{id}}: {{title}} (by {{author}}, commit {{commit}})",
+        "testing_build": "Pull request #{{id}} from {{repository}}: {{title}} (by {{author}}, commit {{commit}})",
         "testing_warning": "Decky did not review this test build. It can contain errors or harmful code, and it can change the plugin's saved data so that the store version cannot read it.",
         "update": {
             "button_idle": "Update",

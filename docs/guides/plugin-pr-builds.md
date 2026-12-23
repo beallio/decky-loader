@@ -98,9 +98,9 @@ A new commit removes the build, and you must approve again. If GitHub shows your
 | The PR is not in the list | Open the last **Publish PR Build** run. It gives the reason for each PR. |
 | The list is wrong or old | Run the workflow by hand and leave both fields empty. It repairs the list. |
 | The loader shows nothing | Press **Refresh** on the Testing page. The user must have your plugin installed. |
-| The build changes the `root` flag | The loader refuses it. The user must uninstall the plugin first. |
+| The build changes the `root` flag | The loader refuses it. The user must uninstall the plugin first. The same applies on the way back to a store version. |
 
-PR builds of plugins that need root use the same install path as store versions, but this was tested with automated tests only, not on a device.
+PR builds of plugins that need root use the same install path as store versions of such plugins. This path has not been tested with a root PR build yet, not on a device and not from start to end in the automated tests.
 
 ---
 

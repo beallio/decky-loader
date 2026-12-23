@@ -90,10 +90,11 @@ impl PluginTesting {
                 (name, record, index, failed)
             });
         }
-        let results: Vec<_> = stream::iter(lookups)
-            .buffered(PARALLEL_REQUESTS)
+        let mut results: Vec<_> = stream::iter(lookups)
+            .buffer_unordered(PARALLEL_REQUESTS)
             .collect()
             .await;
+        results.sort_unstable_by_key(|(name, ..)| *name);
 
         let mut groups = Vec::new();
         let mut failures = Vec::new();
@@ -188,18 +189,18 @@ impl PluginTesting {
             .collect();
         repositories.dedup_by(|left, right| left.eq_ignore_ascii_case(right));
 
-        let mut failed = false;
         for repository in repositories {
             match self.index(backend, &repository, refresh).await {
                 Ok(Some(index)) if index.plugin_name == name => return (Some(index), false),
                 Ok(_) => {}
                 Err(error) => {
+                    // Do not ask the store's repository: an outage must not change the source.
                     eprintln!("Could not read the PR builds of {name}: {error}");
-                    failed = true;
+                    return (None, true);
                 }
             }
         }
-        (None, failed)
+        (None, false)
     }
 
     /// The checked index of a repository; `None` if it has none. Network errors are not remembered.
@@ -238,27 +239,31 @@ impl PluginTesting {
     }
 }
 
-/// Saves which pull request build is installed, or removes the record for any other build.
+/// Saves or removes the record of a plugin's pull request build, and returns the earlier record.
+/// A record counts only while its version is installed.
 pub(crate) async fn set_record(
     backend: &Backend,
     name: &str,
     record: Option<Value>,
-) -> Result<(), RpcError> {
+) -> Result<Option<Value>, RpcError> {
     let mut records = records(backend).await;
-    match record {
-        Some(record) => {
-            records.insert(name.to_owned(), record);
-        }
-        None => {
-            if records.remove(name).is_none() {
-                return Ok(());
-            }
-        }
-    }
-    let records = Value::Object(records);
-    backend.set_setting(RECORDS, records.clone()).await?;
+    let previous = match record {
+        Some(record) => records.insert(name.to_owned(), record),
+        None => records.remove(name),
+    };
+    // Writes nothing if the records did not change.
+    backend.set_setting(RECORDS, Value::Object(records)).await?;
+    Ok(previous)
+}
+
+pub(crate) async fn has_record(backend: &Backend, name: &str) -> bool {
+    records(backend).await.contains_key(name)
+}
+
+/// Sends the records to the frontend.
+pub(crate) async fn announce_records(backend: &Backend) {
+    let records = Value::Object(records(backend).await);
     backend.emit("loader/plugin_testing_changed", vec![records]);
-    Ok(())
 }
 
 async fn records(backend: &Backend) -> Map<String, Value> {
@@ -749,8 +754,16 @@ mod tests {
         assert_eq!(setup.list(true).await["groups"], json!([]));
         let stores = json!({"Example": "https://github.com/owner/plugin"});
         let args = vec![stores, json!(true)];
-        let list = setup.call("plugin_testing/list", args).await.unwrap();
+        let list = setup.call("plugin_testing/list", args.clone()).await;
+        let list = list.unwrap();
         assert_eq!(list["groups"][0]["name"], "Example");
+
+        // An outage of the plugin's own repository must not change the source.
+        write_plugin(&directory, "Example", "https://github.com/other/plugin");
+        let own = "/other/plugin/releases/download/pr-builds/index.json";
+        setup.pages.set(own, 500, "");
+        let list = setup.call("plugin_testing/list", args).await.unwrap();
+        assert_eq!(list, json!({"groups": [], "failed": ["Example"]}));
         setup.backend.registry.shutdown().await;
     }
 
@@ -808,23 +821,45 @@ mod tests {
         setup.confirm().await.unwrap();
         assert_eq!(setup.records().await["Example"]["pr"], 2);
 
-        // Any other install removes the record.
-        let build = setup.publish(3, SHA1, &[]);
-        let args = vec![
-            build["artifactUrl"].clone(),
-            json!("Example"),
-            json!("1.0.1"),
-            build["sha256"].clone(),
-        ];
-        setup.call("install_plugin", args).await.unwrap();
-        setup.confirm().await.unwrap();
-        assert_eq!(setup.records().await, json!({}));
+        // Any other install removes the record, but it cannot change the root flag either.
+        for flags in [&["root"][..], &[]] {
+            let build = setup.publish(3, SHA1, flags);
+            let args = vec![
+                build["artifactUrl"].clone(),
+                json!("Example"),
+                json!("1.0.1"),
+                build["sha256"].clone(),
+            ];
+            setup.call("install_plugin", args).await.unwrap();
+            let result = setup.confirm().await;
+            if flags.is_empty() {
+                result.unwrap();
+                assert_eq!(setup.records().await, json!({}));
+            } else {
+                assert!(result.unwrap_err().message().contains("needs root"));
+                assert_eq!(setup.records().await["Example"]["pr"], 2);
+            }
+        }
 
         // A record for a version that is not installed is ignored.
         let stale = json!({"Example": {"pr": 9, "version": "9.9.9"}});
         setup.backend.set_setting(RECORDS, stale).await.unwrap();
         let list = setup.list(true).await;
         assert_eq!(list["groups"][0]["installed"], json!(null));
+        setup.backend.registry.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_build_is_not_installed_when_its_record_cannot_be_saved() {
+        let mut setup = setup("decky-testing-write").await;
+        setup.publish(1, SHA1, &[]);
+        setup.request(1, SHA1).await.unwrap();
+        // The settings are written to this path first, so a folder there makes the write fail.
+        let blocked = setup.directory.0.join("settings/loader.json.new");
+        std::fs::create_dir_all(&blocked).unwrap();
+        assert!(setup.confirm().await.is_err());
+        let package = setup.directory.0.join("plugins/Example/package.json");
+        assert_eq!(read_json_file(&package).unwrap()["version"], "1.0.0");
         setup.backend.registry.shutdown().await;
     }
 

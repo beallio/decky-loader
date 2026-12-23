@@ -36,6 +36,17 @@ export interface TestingGroup {
   installed: TestingRecord | null;
 }
 
+/** Removes the updates of installed pull request builds. */
+export function dropTestingUpdates(
+  updates: Map<string, unknown>,
+  records: TestingRecords,
+  plugins: { name: string; version?: string }[],
+) {
+  for (const plugin of plugins) {
+    if (activeTestingRecord(records, plugin)) updates.delete(plugin.name);
+  }
+}
+
 /** The record of an installed plugin, unless another version was installed since (for example by hand). */
 export function activeTestingRecord(
   records: TestingRecords,

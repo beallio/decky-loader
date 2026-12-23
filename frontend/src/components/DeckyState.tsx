@@ -2,7 +2,7 @@ import { FC, ReactNode, createContext, useContext, useEffect, useState } from 'r
 
 import { DEFAULT_NOTIFICATION_SETTINGS, NotificationSettings } from '../notification-service';
 import { DisabledPlugin, Plugin } from '../plugin';
-import { TestingRecords } from '../pluginTesting';
+import { TestingRecords, dropTestingUpdates } from '../pluginTesting';
 import { PluginUpdateMapping } from '../store';
 import { VerInfo } from '../updater';
 
@@ -159,6 +159,8 @@ export class DeckyState {
   }
 
   private notifyUpdate() {
+    // Fork: on each change, because a build can be installed before, during or after an update check.
+    if (this._updates) dropTestingUpdates(this._updates, this._testingBuilds, this._installedPlugins);
     this.eventBus.dispatchEvent(new Event('update'));
   }
 }

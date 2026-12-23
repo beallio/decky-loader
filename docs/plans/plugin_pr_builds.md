@@ -140,11 +140,11 @@ Decky-Metadata is the first end-to-end test. Its CI already makes a correct buil
 
 **Workflow rules:** the job runs only for these events:
 
-- `workflow_run`, when the CI event is `pull_request` and the result is `success`.
+- `workflow_run`, when the CI event is `pull_request`. A failed CI run counts too, because the build of the previous commit must go away.
 - `pull_request_target` with type `closed`.
 - `workflow_dispatch`, with **optional** PR number and commit. Without them, the run only repairs the release and index.
 
-The checkout must set `ref` to `github.event.repository.default_branch`. Without it, `pull_request_target` uses the PR's base branch. Never check out or run PR code. All runs share one concurrency group with `cancel-in-progress: false`. The release target is the default branch.
+The checkout must set `ref` to `github.event.repository.default_branch`. Without it, `pull_request_target` uses the PR's base branch. Never check out or run PR code. All publishing jobs share one concurrency group with `cancel-in-progress: false`. The group is on the job, not the workflow, so that a skipped run cannot take the place of a waiting one. The release target is the default branch.
 
 On each run, the script does these steps:
 
@@ -160,7 +160,7 @@ On each run, the script does these steps:
 6. Build `index.json` from the published manifests and current PR data. Upload it after all builds.
 7. Remove the files of closed PRs, and of PRs whose current commit is not the published commit. This is last, so that the index never lists a removed file. A new commit to a fork PR needs a new approval. Never change the `headSha` of a published build.
 
-One invalid PR build must not stop the other PRs. The script reports it and ends with a failure after the index is uploaded.
+One invalid PR build must not stop the other PRs. The script reports it and ends with a failure after the index is uploaded. If a published manifest cannot be downloaded, the run stops before it changes anything, so that a GitHub error cannot remove a good build.
 
 **Tests:** same-repository PR; approved fork; fork that is not approved; new commit after approval; closed PR; wrong version; wrong plugin name; unsafe path; two top-level folders; failed CI; second run with no changes; manual run without inputs; one invalid build beside one valid build.
 
@@ -196,17 +196,17 @@ Ludusavi's updater ignores the new release, because it accepts only tags that st
 
 New file: `backend-rust/src/plugin_testing.rs`. Other changes: `backend.rs` (routes) and `plugin_manager.rs` (saved record).
 
-1. **Find the repository.** Read `repository` from the installed `package.json`. Accept the `github:owner/repo`, `git+https` and plain GitHub URL forms. Use the store repository if that field is absent or has no index. The frontend sends only repositories from its saved store lists, so a slow store cannot delay the page.
+1. **Find the repository.** Read `repository` from the installed `package.json`. Accept the `github:owner/repo`, `git+https` and plain GitHub URL forms. Use the store repository if that field is absent or has no index, but not if GitHub did not answer. The frontend sends only repositories from its saved store lists, so a slow store cannot delay the page.
 2. **Read the indexes.** Read a few at a time, with a 10-second limit and a size limit. Keep valid results in memory for 10 minutes and `404` for 1 minute. Do not keep network or server errors. **Refresh** ignores the saved results.
 3. **Check each index.** Require schema 1, the installed plugin name, the expected repository, valid hashes, unique PR numbers, and the exact ZIP URL for that repository's `pr-builds` release. Limit the number of builds and the text lengths. Ignore an invalid index and log the reason.
 4. **Install.** Read the index again. Use one API request to confirm that the PR is open and its commit still matches. If GitHub limits requests, stop and return the retry time. Always send the SHA-256 to the installer, because it accepts an empty hash.
-5. **Refuse a build that changes the root flag.** If a root plugin becomes a normal plugin, the installer tries to delete the root-owned backup as the normal user and fails after the new files are in place (`plugin_manager.rs`, `FilesystemReplacement::finish`). Fixing that is separate work.
+5. **Refuse a build that changes the root flag**, and also a store version that changes it back. If a root plugin becomes a normal plugin, the installer tries to delete the root-owned backup as the normal user and fails after the new files are in place (`plugin_manager.rs`, `FilesystemReplacement::finish`). Fixing that is separate work.
 6. **Send PR details to the install window.** Add one optional object to `InstallRequest` and to the `loader/add_plugin_install_prompt` event. The event has only five values now.
 7. **Do not count the install** in store statistics.
-8. **Save the record** after a successful install, for both the normal and root paths. Remove it after any other successful install and after every uninstall, including a plugin that failed to load. `uninstall_plugin` skips its settings clean-up in that case now. A failed install must keep the earlier record.
+8. **Save the record** before the install, for both the normal and root paths, so that a failed write cannot leave a PR build without one. A record counts only while its version is installed. Remove it after any other successful install and after every uninstall, including a plugin that failed to load. `uninstall_plugin` skips its settings clean-up in that case now. A failed install must keep the earlier record.
 9. **Tell the frontend** when the records change, so that the update check does not use old records.
 
-**Tests:** repository forms; wrong plugin name; URL in another repository; missing hash; closed PR; changed commit; `404`; one slow repository; rate limit; changed root flag; change from one PR to another; disabled plugin; uninstall of a plugin that failed to load; record kept, replaced and removed; root and normal installs.
+**Tests:** repository forms; wrong plugin name; URL in another repository; missing hash; closed PR; changed commit; `404`; one slow repository; rate limit; changed root flag; change from one PR to another; disabled plugin; uninstall of a plugin that failed to load; record kept, replaced and removed; failed record write. An install of a root build from start to end has no test: the root host accepts only `https` downloads.
 
 ## Phase 5: Loader GUI
 
@@ -221,8 +221,8 @@ New file: `backend-rust/src/plugin_testing.rs`. Other changes: `backend.rs` (rou
    - Show a `PR #12` label.
    - Replace **Reinstall** with **Return to store version** for a PR build. Reinstall does nothing now when the store does not have the installed version.
    - This page stays available when Developer mode is off, so the user can always leave a PR build.
-4. **Return to store version:** install the provider store's latest version, even if it is lower. Warn that saved plugin data is not changed back. Hide the button only when every store answered and none has the plugin. If a store did not answer, keep the button and show an error when the user selects it.
-5. **Updates (`plugin-loader.tsx`):** leave plugins with an active record out of the update check, as frozen plugins are now. Load the records before the first check.
+4. **Return to store version:** install the provider store's latest version, even if it is lower. Warn that saved plugin data is not changed back. Hide the button only when every store answered and none has the plugin. If a store did not answer, keep the button. Show an error when the user selects it, unless that store comes after the store that provides the plugin.
+5. **Updates (`plugin-loader.tsx`):** remove the updates of plugins with an active record each time the updates, plugins or records change. Load the records before the first check.
 6. Add English text to `en-US.json`. Add any new frontend file to `SDK_OVERLAYS` in `scripts/runtime/prepare_bundle.py`.
 7. Update the Testing section in `docs/guides/settings.md`. Add a link to the author template in `docs/guides/plugin-authors.md`.
 
@@ -235,7 +235,7 @@ New file: `backend-rust/src/plugin_testing.rs`. Other changes: `backend.rs` (rou
 3. Return both plugins to the store version, including one downgrade.
 4. Check that **Update all** does not replace a PR build.
 5. Clear the saved store lists, disconnect the network and open both pages. The return button must stay visible.
-6. Root plugins: neither pilot plugin needs root, so automated tests cover this path first. Do the live test with the first root plugin that uses the template. Until then, say in the guide that root PR builds have no live test.
+6. Root plugins: neither pilot plugin needs root, so this path has no test from start to end yet. Do the live test with the first root plugin that uses the template. Until then, say so in the guide.
 7. Check controller focus on Steam Stable and Beta.
 
 Do not install on the physical Deck without approval.

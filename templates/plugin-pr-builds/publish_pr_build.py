@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,7 @@ MAX_ZIP_BYTES = 256 * 1024 * 1024
 MAX_UNPACKED_BYTES = 1024 * 1024 * 1024
 MAX_FILES = 20_000
 MAX_JSON_BYTES = 1024 * 1024
+MAX_BUILDS = 100  # The loader refuses a longer index; the newest pull requests stay.
 
 
 class BuildError(Exception):
@@ -133,7 +135,8 @@ def check_build(data: bytes, plugin_name: str, pr: int, sha: str) -> dict[str, A
     folders = set()
     for entry in entries:
         parts = entry.filename.removesuffix("/").split("/")
-        if "\\" in entry.filename or any(part in ("", ".", "..") for part in parts):
+        unsafe = "\\" in entry.filename or ":" in parts[0]
+        if unsafe or any(part in ("", ".", "..") for part in parts):
             raise BuildError(f"the build has an unsafe path: {entry.filename!r}")
         if stat.S_ISLNK(entry.external_attr >> 16):
             raise BuildError(f"the build has a symbolic link: {entry.filename!r}")
@@ -148,6 +151,11 @@ def check_build(data: bytes, plugin_name: str, pr: int, sha: str) -> dict[str, A
     package = read_json(archive, f"{folder}/package.json")
     if plugin.get("name") != plugin_name:
         raise BuildError(f"plugin.json has the name {plugin.get('name')!r}, not {plugin_name!r}")
+    flags = plugin.get("flags")
+    if not isinstance(flags, list) or not all(isinstance(flag, str) for flag in flags):
+        raise BuildError("plugin.json has no list of flags")
+    if not isinstance(plugin.get("author"), str):
+        raise BuildError("plugin.json has no author")
     version, suffix = package.get("version"), f"-dev.pr{pr}.g{sha[:7]}"
     if (
         not isinstance(version, str)
@@ -155,7 +163,6 @@ def check_build(data: bytes, plugin_name: str, pr: int, sha: str) -> dict[str, A
         or not version.endswith(suffix)
     ):
         raise BuildError(f"package.json has the version {version!r}; it must end in {suffix!r}")
-    flags = plugin.get("flags")
     return {
         "pluginName": plugin_name,
         "packageName": str(package.get("name", "")),
@@ -166,7 +173,7 @@ def check_build(data: bytes, plugin_name: str, pr: int, sha: str) -> dict[str, A
         "sha256": hashlib.sha256(data).hexdigest(),
         "prNumber": pr,
         "headSha": sha,
-        "root": isinstance(flags, list) and "root" in flags,
+        "root": "root" in flags,
     }
 
 
@@ -213,9 +220,10 @@ class Publisher:
         except ValueError:
             return None
         # A manifest without "root" is from an older publisher; publish that build again.
-        if manifest.get("headSha") != pull["head"]["sha"] or "root" not in manifest:
+        needed = {"headSha", "version", "root", "assetName", "sha256"}
+        if not isinstance(manifest, dict) or not needed <= manifest.keys():
             return None
-        return manifest
+        return manifest if manifest["headSha"] == pull["head"]["sha"] else None
 
     def publish(self, pull: dict[str, Any], data: bytes) -> dict[str, Any]:
         pr = pull["number"]
@@ -264,10 +272,13 @@ class Publisher:
             if errors:
                 approve_pr = None
 
+        # A GitHub error here stops the run before it changes anything; to skip the pull request
+        # would remove its good build, and a fork build would need approval again.
+        published = {pr: self.published(assets, pull) for pr, pull in pulls.items()}
         builds, keep = [], {"index.json"}
         for pr, pull in sorted(pulls.items(), reverse=True):
             try:
-                manifest = self.published(assets, pull)
+                manifest = published[pr]
                 fork = head_repository(pull) != repository.lower()
                 if manifest is None and (not fork or pr == approve_pr):
                     data = self.fetch_build(pull)
@@ -281,7 +292,7 @@ class Publisher:
                     continue
                 builds.append(self.index_entry(pull, manifest))
                 keep.update(self.names(pr))
-            except (BuildError, RuntimeError, zipfile.BadZipFile) as error:
+            except (BuildError, RuntimeError, zipfile.BadZipFile, zlib.error, EOFError) as error:
                 errors.append(f"PR #{pr}: {error}")
 
         index = {
@@ -289,7 +300,7 @@ class Publisher:
             "pluginName": self.plugin,
             "repository": repository,
             "generatedAt": self.now,
-            "builds": builds,
+            "builds": builds[:MAX_BUILDS],
         }
         self.github.upload("index.json", (json.dumps(index, indent=2) + "\n").encode())
         # Remove old files after the index, so that the index never lists a removed file.

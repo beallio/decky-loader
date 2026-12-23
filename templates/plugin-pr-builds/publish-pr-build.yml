@@ -21,10 +21,6 @@ on:
         required: false
         type: string
 
-concurrency:
-  group: pr-builds-release
-  cancel-in-progress: false
-
 permissions:
   contents: write
   actions: read
@@ -32,9 +28,12 @@ permissions:
 
 jobs:
   publish:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success')
+    # Also after a failed CI run, to remove the build of the previous commit.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
+    # On the job, so that a run which the line above skips cannot take the place of a waiting run.
+    concurrency:
+      group: pr-builds-release
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - name: Check out the default branch

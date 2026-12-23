@@ -12,6 +12,7 @@ import {
   mergePluginLists,
   migrateStoreSettings,
   providerVersion,
+  returnVersion,
   storeSources,
   versionsFromPluginList,
   withoutPrereleases,
@@ -220,12 +221,9 @@ export async function savedStoreRepositories(): Promise<Record<string, string>> 
   );
 }
 
-/** Fork: the latest version from the store that provides a plugin; `complete` is false if a store did not answer. */
-export async function latestStoreVersion(
-  name: string,
-): Promise<{ version: StorePluginVersion | undefined; complete: boolean }> {
-  const { plugins, failed } = await getPluginList();
-  return { version: plugins.find((plugin) => plugin.name === name)?.versions[0], complete: failed.length === 0 };
+/** Fork: the store version that replaces a plugin's pull request build. */
+export async function latestStoreVersion(name: string) {
+  return returnVersion(await getPluginList(), name);
 }
 
 async function fetchVersionList(storeURL: string, signal: AbortSignal): Promise<UpdateEndpointVersions> {

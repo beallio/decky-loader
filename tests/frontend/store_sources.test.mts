@@ -19,6 +19,7 @@ import {
   mergePluginLists,
   migrateStoreSettings,
   providerVersion,
+  returnVersion,
   restoreStoreView,
   sortStorePlugins,
   tagGroups,
@@ -238,6 +239,21 @@ test('plugins below a failed store are marked, plugins above it are not', () => 
   assert.deepEqual(failed, [OFFICIAL_STORE]);
   assert.equal(plugins.find((p) => p.name === 'Top')!.shadowedByFailedStore, false);
   assert.equal(plugins.find((p) => p.name === 'Below')!.shadowedByFailedStore, true);
+});
+
+test('a pull request build returns to its own store, and only a complete answer says it is in no store', () => {
+  const extended = { url: EXTENDED_STORE, prerelease: false };
+  const returnFrom = (first: ReturnType<typeof plugin>[] | null, stale: string[] = []) =>
+    returnVersion(
+      { ...mergePluginLists([{ source: extended, value: first }, { source: official, value: [plugin('P', '1.0.0')] }]), stale },
+      'P',
+    );
+  assert.equal(returnFrom([plugin('P', '2.0.0')]).version?.name, '2.0.0');
+  assert.equal(returnFrom([]).version?.name, '1.0.0');
+  assert.deepEqual(returnFrom(null), { version: undefined, complete: false });
+  const nowhere = { plugins: [], failed: [] };
+  assert.deepEqual(returnVersion({ ...nowhere, stale: [] }, 'P'), { version: undefined, complete: true });
+  assert.deepEqual(returnVersion({ ...nowhere, stale: [OFFICIAL_STORE] }, 'P'), { version: undefined, complete: false });
 });
 
 test('old single-store settings keep their store', () => {

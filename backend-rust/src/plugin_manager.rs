@@ -481,13 +481,38 @@ impl PluginManager {
         );
         download_info(backend, 5, "Store.download_progress_info.start");
         let _pause = backend.registry.pause_live_reload();
-        let installed_name = self.perform_install(backend, &request).await?;
-        let recorded = plugin_testing::set_record(backend, &installed_name, request.testing).await;
+        // Save the record first: if the write fails, no PR build may stay installed without one.
+        let previous = match &request.testing {
+            Some(record) => {
+                plugin_testing::set_record(backend, &request.name, Some(record.clone())).await?
+            }
+            None => None,
+        };
+        let installed_name = match self.perform_install(backend, &request).await {
+            Ok(name) => name,
+            Err(error) => {
+                if request.testing.is_some()
+                    && let Err(error) =
+                        plugin_testing::set_record(backend, &request.name, previous).await
+                {
+                    eprintln!(
+                        "Could not restore the PR build record of {}: {error:?}",
+                        request.name
+                    );
+                }
+                return Err(error);
+            }
+        };
+        if request.testing.is_some() {
+            plugin_testing::announce_records(backend).await;
+        } else {
+            forget_testing_record(backend, &installed_name).await;
+        }
         backend.emit(
             "loader/plugin_download_finish",
             vec![Value::String(installed_name)],
         );
-        recorded
+        Ok(())
     }
 
     async fn perform_install(
@@ -552,6 +577,8 @@ impl PluginManager {
         }
         if request.testing.is_some() {
             check_testing_candidate(&plugin_root, request, &candidate)?;
+        } else if plugin_testing::has_record(backend, &candidate.name).await {
+            check_root_flag(&plugin_root, &candidate)?;
         }
         let installed_name = candidate.name.clone();
         if candidate.requires_root && platform::effective_user_ids().0 != 0 {
@@ -1023,10 +1050,7 @@ impl PluginManager {
                 (!rollback_error.is_empty()).then(|| rollback_error.join("; ")),
             )));
         }
-        // The plugin is gone; a record that stays behind is ignored, so do not fail the uninstall.
-        if let Err(error) = plugin_testing::set_record(backend, name, None).await {
-            eprintln!("Could not remove the PR build record of {name}: {error:?}");
-        }
+        forget_testing_record(backend, name).await;
         Ok(Value::Null)
     }
 
@@ -1547,25 +1571,45 @@ fn extract_archive_file(
     Ok(())
 }
 
-/// A testing build must replace an installed plugin, have the version that its record will name,
-/// and keep the root flag: `FilesystemReplacement::finish` cannot delete a root-owned old folder.
+/// Removes the record of a PR build that is no longer installed. A record that stays behind is
+/// ignored, because its version is not installed, so a failure only goes to the log.
+async fn forget_testing_record(backend: &Backend, name: &str) {
+    match plugin_testing::set_record(backend, name, None).await {
+        Ok(None) => {}
+        Ok(Some(_)) => plugin_testing::announce_records(backend).await,
+        Err(error) => eprintln!("Could not remove the PR build record of {name}: {error:?}"),
+    }
+}
+
+/// A testing build must replace an installed plugin, have the version that its record names,
+/// and keep the root flag.
 fn check_testing_candidate(
     plugin_root: &Path,
     request: &InstallRequest,
     candidate: &PluginCandidate,
 ) -> Result<(), RpcError> {
     let name = &request.name;
-    let installed = find_plugin_directory(plugin_root, name)?
-        .ok_or_else(|| RpcError::failure(format!("Plugin {name} is not installed")))?;
+    if find_plugin_directory(plugin_root, name)?.is_none() {
+        return Err(RpcError::failure(format!("Plugin {name} is not installed")));
+    }
     if candidate.version.as_ref() != Some(&request.version) {
         return Err(RpcError::failure(format!(
             "The PR build of {name} does not have the version {}",
             request.version
         )));
     }
-    if candidate.requires_root != read_plugin_candidate(&installed)?.requires_root {
+    check_root_flag(plugin_root, candidate)
+}
+
+/// Refuses a change of the root flag when a PR build is installed or replaced:
+/// `FilesystemReplacement::finish` cannot delete a root-owned old folder.
+fn check_root_flag(plugin_root: &Path, candidate: &PluginCandidate) -> Result<(), RpcError> {
+    let name = &candidate.name;
+    if let Some(installed) = find_plugin_directory(plugin_root, name)?
+        && candidate.requires_root != read_plugin_candidate(&installed)?.requires_root
+    {
         return Err(RpcError::failure(format!(
-            "This PR build changes whether {name} needs root. Uninstall {name} first, then install the build from its ZIP file."
+            "This version changes whether {name} needs root. Uninstall {name} first, then install this version again."
         )));
     }
     Ok(())

@@ -6,6 +6,7 @@ import unittest
 import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).parents[2] / 'templates/plugin-pr-builds/publish_pr_build.py'
 spec = importlib.util.spec_from_file_location('publish_pr_build', SCRIPT)
@@ -27,10 +28,21 @@ def make_zip(files):
 def plugin_zip(pr, sha, name='Test Plugin', version=None, flags=(), extra=()):
     version = version or f'1.2.3-dev.pr{pr}.g{sha[:7]}'
     return make_zip([
-        ('Test/plugin.json', json.dumps({'name': name, 'flags': list(flags)})),
+        ('Test/plugin.json', json.dumps({'name': name, 'author': 'Test', 'flags': list(flags)})),
         ('Test/package.json', json.dumps({'name': 'test-plugin', 'version': version})),
         *extra,
     ])
+
+
+def damaged_zip():
+    """A ZIP whose compressed plugin.json cannot be read."""
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr('Test/plugin.json', '{}')
+    data = bytearray(output.getvalue())
+    start = 30 + len('Test/plugin.json')
+    data[start] = 0xFF
+    return bytes(data)
 
 
 class FakeGitHub:
@@ -142,6 +154,21 @@ class PublishTests(unittest.TestCase):
         self.run_publisher()
         self.assertIn('Plugin-pr-12.zip', self.github.uploads)
 
+    def test_damaged_manifest_is_published_again(self):
+        self.github.add_pull(12, SHA1, plugin_zip(12, SHA1))
+        for manifest in ([], {'headSha': SHA1, 'root': False}):
+            self.github.files.update(dict.fromkeys(('Plugin-pr-12.zip', 'Plugin-pr-12.zip.sha256'), b''))
+            self.github.files['Plugin-pr-12.manifest.json'] = json.dumps(manifest).encode()
+            self.assertEqual(self.run_publisher(), [])
+            self.assertIn('Plugin-pr-12.zip', self.github.uploads)
+
+    def test_index_has_no_more_builds_than_the_loader_accepts(self):
+        for pr in range(1, 102):
+            sha = f'{pr:040x}'
+            self.github.add_pull(pr, sha, plugin_zip(pr, sha))
+        self.assertEqual(self.run_publisher(), [])
+        self.assertEqual([pr for pr, _ in self.listed()], list(range(101, 1, -1)))
+
     def test_fork_needs_approval_of_the_current_commit(self):
         self.github.add_pull(7, SHA1, plugin_zip(7, SHA1), 'someone/Plugin')
         self.assertEqual(self.run_publisher(), [])
@@ -173,6 +200,16 @@ class PublishTests(unittest.TestCase):
         self.github.runs[SHA1] = ('someone/Plugin', self.github.runs[SHA1][1])
         self.assertEqual(self.run_publisher(), [])
         self.assertEqual(self.listed(), [])
+
+    def test_github_error_does_not_remove_an_approved_build(self):
+        self.github.add_pull(7, SHA1, plugin_zip(7, SHA1), 'someone/Plugin')
+        self.run_publisher(7, SHA1)
+        files = dict(self.github.files)
+        self.github.add_pull(8, SHA2, plugin_zip(8, SHA2))
+        with mock.patch.object(self.github, 'download_asset', side_effect=RuntimeError('HTTP 502')):
+            with self.assertRaises(RuntimeError):
+                self.run_publisher()
+        self.assertEqual(self.github.files, files)
 
     def test_failed_ci_removes_the_old_build(self):
         self.github.add_pull(12, SHA1, plugin_zip(12, SHA1))
@@ -209,6 +246,10 @@ class PublishTests(unittest.TestCase):
             'two folders': plugin_zip(1, SHA1, extra=[('Other/plugin.json', '{}')]),
             'file outside the folder': plugin_zip(1, SHA1, extra=[('README', '')]),
             'no plugin.json': make_zip([('Test/package.json', '{}')]),
+            'no author': make_zip([('Test/plugin.json', '{"name": "Test Plugin", "flags": []}')]
+                                  + [('Test/package.json', '{}')]),
+            'colon in the folder name': plugin_zip(1, SHA1).replace(b'Test/', b'Te:t/'),
+            'damaged data': damaged_zip(),
             'not a ZIP': b'text',
         }
         for reason, build in invalid.items():
