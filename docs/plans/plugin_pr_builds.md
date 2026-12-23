@@ -95,6 +95,8 @@ Loader setting `pluginTestingBuilds`, keyed by plugin name:
 
 The installer refuses a build whose `package.json` does not have this `version`. The record applies only while the installed plugin has that version. A record that is out of date after a manual file copy is then ignored.
 
+When a PR build replaces another PR build, the new record holds the earlier one in `previous`. The version on disk decides which of the two applies. Both are necessary: if the loader stops during a root install, the root host can still finish or drop that install.
+
 ## Public Interfaces
 
 ### Template files
@@ -157,11 +159,11 @@ On each run, the script does these steps:
    - The version in `package.json` ends in `-dev.pr<number>.g<commit>`, with the PR number and commit from GitHub.
    - No unsafe paths or symbolic links, and limits on the file count and unpacked size.
    - Calculate the SHA-256. Write `<64 hex>  <asset name>` to the checksum file. Write these manifest fields: `schemaVersion` (1), `pluginName`, `packageName`, `version`, `sourceVersion`, `tag` (`v` + version), `channel` (`dev`), `assetName`, `sha256`, `generatedAt`, `prNumber`, `headSha`. Installed Decky-Metadata versions refuse a manifest without them.
-5. Upload the ZIP first, then the checksum and manifest.
+5. Remove the PR's old manifest. Upload the ZIP first, then the checksum and manifest. If the run stops between the uploads, the next run publishes the build again.
 6. Build `index.json` from the published manifests and current PR data. Upload it after all builds.
 7. Remove the files of closed PRs, and of PRs whose current commit is not the published commit. This is last, so that the index never lists a removed file. A new commit to a fork PR needs a new approval. Never change the `headSha` of a published build.
 
-One invalid PR build must not stop the other PRs. The script reports it and ends with a failure after the index is uploaded. If a published manifest cannot be downloaded, the run stops before it changes anything, so that a GitHub error cannot remove a good build.
+One invalid PR build must not stop the other PRs. The script reports it and ends with a failure after the index is uploaded. A GitHub error stops the run before it writes the index or removes old builds, so that the error cannot remove a good build.
 
 **Tests:** same-repository PR; approved fork; fork that is not approved; new commit after approval; closed PR; wrong version; wrong plugin name; unsafe path; two top-level folders; failed CI; second run with no changes; manual run without inputs; one invalid build beside one valid build.
 
@@ -204,7 +206,7 @@ New file: `backend-rust/src/plugin_testing.rs`. Other changes: `backend.rs` (rou
 5. **Refuse a build that changes the root flag**, and also a store version that changes it back. If a root plugin becomes a normal plugin, the installer tries to delete the root-owned backup as the normal user and fails after the new files are in place (`plugin_manager.rs`, `FilesystemReplacement::finish`). Fixing that is separate work.
 6. **Send PR details to the install window.** Add one optional object to `InstallRequest` and to the `loader/add_plugin_install_prompt` event. The event has only five values now.
 7. **Do not count the install** in store statistics.
-8. **Save the record** just before the files change, for both the normal and root paths, so that a failed write cannot leave a PR build without one, and a stop during the download keeps the earlier record. A batch update skips a plugin whose PR build is installed. A record counts only while its version is installed. Remove it after any other successful install and after every uninstall, including a plugin that failed to load. `uninstall_plugin` skips its settings clean-up in that case now. A failed install must keep the earlier record.
+8. **Save the record** just before the files change, for both the normal and root paths, so that a failed write cannot leave a PR build without one. The earlier record stays in `previous`. A batch update skips a plugin whose PR build is installed. A record counts only while its version is installed. Remove it after any other successful install and after every uninstall, including a plugin that failed to load. `uninstall_plugin` skips its settings clean-up in that case now. After a failed install, the earlier record still applies.
 9. **Tell the frontend** when the records change, so that the update check does not use old records.
 
 **Tests:** repository forms; wrong plugin name; URL in another repository; missing hash; closed PR; changed commit; `404`; one slow repository; rate limit; changed root flag; change from one PR to another; disabled plugin; uninstall of a plugin that failed to load; record kept, replaced and removed; failed record write. An install of a root build from start to end has no test: the root host accepts only `https` downloads.

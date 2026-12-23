@@ -211,6 +211,40 @@ class PublishTests(unittest.TestCase):
                 self.run_publisher()
         self.assertEqual(self.github.files, files)
 
+    def test_github_error_during_publishing_removes_nothing(self):
+        self.github.add_pull(12, SHA1, plugin_zip(12, SHA1))
+        self.run_publisher()
+        # A manifest from an older publisher makes the next run publish the build again.
+        manifest = json.loads(self.github.files['Plugin-pr-12.manifest.json'])
+        del manifest['root']
+        self.github.files['Plugin-pr-12.manifest.json'] = json.dumps(manifest).encode()
+        files = dict(self.github.files)
+        with mock.patch.object(self.github, 'download_artifact', side_effect=RuntimeError('HTTP 502')):
+            with self.assertRaises(RuntimeError):
+                self.run_publisher()
+        self.assertEqual(self.github.files, files)
+
+    def test_stopped_upload_is_repaired_when_the_old_commit_comes_back(self):
+        build = plugin_zip(12, SHA1)
+        self.github.add_pull(12, SHA1, build)
+        self.run_publisher()
+        self.github.add_pull(12, SHA2, plugin_zip(12, SHA2))
+        upload = self.github.upload
+
+        def fail_after_the_zip(name, data):
+            if name.endswith('.sha256'):
+                raise RuntimeError('HTTP 502')
+            upload(name, data)
+
+        with mock.patch.object(self.github, 'upload', side_effect=fail_after_the_zip):
+            with self.assertRaises(RuntimeError):
+                self.run_publisher()
+        self.assertNotEqual(self.github.files['Plugin-pr-12.zip'], build)
+        self.github.add_pull(12, SHA1)
+        self.assertEqual(self.run_publisher(), [])
+        self.assertEqual(self.github.files['Plugin-pr-12.zip'], build)
+        self.assertEqual(self.listed(), [(12, SHA1)])
+
     def test_failed_ci_removes_the_old_build(self):
         self.github.add_pull(12, SHA1, plugin_zip(12, SHA1))
         self.run_publisher()

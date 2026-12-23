@@ -28,8 +28,11 @@ const ReturnToStore: FC<{ name: string }> = ({ name }) => {
     if (busy) return;
     setBusy(true);
     try {
-      const { version } = await latestStoreVersion(name);
-      if (!version) throw new Error(t('Testing.store_unavailable'));
+      const { version, complete } = await latestStoreVersion(name);
+      if (!version) {
+        if (complete) return setNotInStore(true);
+        throw new Error(t('Testing.store_unavailable'));
+      }
       await requestPluginInstall(name, version, InstallType.OVERWRITE);
     } catch (e) {
       DeckyPluginLoader.toaster.toast({

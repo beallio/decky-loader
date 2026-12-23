@@ -487,22 +487,12 @@ impl PluginManager {
         );
         download_info(backend, 5, "Store.download_progress_info.start");
         let _pause = backend.registry.pause_live_reload();
-        let previous = plugin_testing::record(backend, &request.name).await;
         let result = self.perform_install(backend, &request).await;
-        if request.testing.is_none() {
-            if let Ok(name) = &result {
-                forget_testing_record(backend, name).await;
-            }
-        } else if result.is_ok() || is_testing_build(backend, &request.name).await {
-            // An install can fail after the new files are in place; the record is right then too.
+        if request.testing.is_some() {
+            // Also after a failure, because that can come after the new files are in place.
             plugin_testing::announce_records(backend).await;
-        } else if let Err(error) =
-            plugin_testing::set_record(backend, &request.name, previous).await
-        {
-            eprintln!(
-                "Could not restore the PR build record of {}: {error:?}",
-                request.name
-            );
+        } else if let Ok(name) = &result {
+            forget_testing_record(backend, name).await;
         }
         let installed_name = result?;
         backend.emit(
@@ -1570,27 +1560,32 @@ fn extract_archive_file(
     Ok(())
 }
 
-/// Whether the installed version of a plugin is the PR build that its record names.
-async fn is_testing_build(backend: &Backend, name: &str) -> bool {
-    let Some(record) = plugin_testing::record(backend, name).await else {
-        return false;
-    };
-    find_plugin_directory(backend.registry.plugin_root(), name)
-        .ok()
-        .flatten()
-        .and_then(|directory| read_plugin_candidate(&directory).ok()?.version)
-        .is_some_and(|version| record["version"] == version)
+/// The record of the PR build that is installed now.
+async fn installed_testing_record(backend: &Backend, name: &str) -> Option<Value> {
+    let record = plugin_testing::record(backend, name).await?;
+    let directory = find_plugin_directory(backend.registry.plugin_root(), name).ok()??;
+    let version = read_plugin_candidate(&directory).ok()?.version?;
+    plugin_testing::active_record(&record, &version).cloned()
 }
 
-/// Saves the record just before the files change: if the write fails, no PR build is installed
-/// without a record, and a stop during the download keeps the record of the earlier build.
+async fn is_testing_build(backend: &Backend, name: &str) -> bool {
+    installed_testing_record(backend, name).await.is_some()
+}
+
+/// Saves the record before the files change: if the write fails, no PR build is installed without
+/// a record. The record of the installed build stays in it as `previous`, because this install can
+/// still fail, and the root host can finish or drop its download after the loader stops.
 async fn save_testing_record(backend: &Backend, request: &InstallRequest) -> Result<(), RpcError> {
-    match &request.testing {
-        Some(record) => {
-            plugin_testing::set_record(backend, &request.name, Some(record.clone())).await
+    let Some(mut record) = request.testing.clone() else {
+        return Ok(());
+    };
+    if let Some(mut earlier) = installed_testing_record(backend, &request.name).await {
+        if let Some(fields) = earlier.as_object_mut() {
+            fields.remove("previous");
         }
-        None => Ok(()),
+        record["previous"] = earlier;
     }
+    plugin_testing::set_record(backend, &request.name, Some(record)).await
 }
 
 /// Removes the record of a PR build that is no longer installed. A record that stays behind is

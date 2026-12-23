@@ -256,6 +256,13 @@ test('a pull request build returns to its own store, and only a complete answer 
   assert.deepEqual(returnFrom([plugin('P', '2.0.0')], EXTENDED_STORE), unknown);
   assert.deepEqual(returnFrom([], EXTENDED_STORE), unknown);
   assert.equal(returnFrom([plugin('P', '2.0.0')], OFFICIAL_STORE).version?.name, '2.0.0');
+  // The first store lists the plugin without versions, so the version is from the second store.
+  const empty = { ...plugin('P', '2.0.0'), versions: [] };
+  assert.equal(returnFrom([empty]).version?.name, '1.0.0');
+  assert.deepEqual(returnFrom([empty], OFFICIAL_STORE), unknown);
+  // The user added a store after `order` was read.
+  const added = mergePluginLists([{ source: official, value: [plugin('P', '1.0.0')] }]);
+  assert.deepEqual(returnVersion({ ...added, stale: [] }, [EXTENDED_STORE], 'P'), unknown);
   const nowhere = { plugins: [], failed: [] };
   assert.deepEqual(returnVersion({ ...nowhere, stale: [] }, order, 'P'), { version: undefined, complete: true });
   assert.deepEqual(returnVersion({ ...nowhere, stale: [{ url: OFFICIAL_STORE }] }, order, 'P'), unknown);

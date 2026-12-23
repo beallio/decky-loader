@@ -83,7 +83,7 @@ impl PluginTesting {
             let name = plugin["name"].as_str().unwrap_or_default();
             let record = records
                 .get(name)
-                .filter(|record| record["version"] == plugin["version"]);
+                .and_then(|record| active_record(record, plugin["version"].as_str()?));
             let store = stores.get(name);
             lookups.push(async move {
                 let (index, failed) = self.find_index(backend, name, store, refresh).await;
@@ -237,6 +237,14 @@ impl PluginTesting {
             .insert(key, (Instant::now(), index.clone()));
         Ok(index)
     }
+}
+
+/// The part of a saved record that is for the installed version: the build that was installed last,
+/// or the one before it if that install did not finish.
+pub(crate) fn active_record<'a>(record: &'a Value, version: &str) -> Option<&'a Value> {
+    [record, &record["previous"]]
+        .into_iter()
+        .find(|record| record["version"] == version)
 }
 
 /// The saved pull request build of a plugin. It counts only while its version is installed.
@@ -579,11 +587,16 @@ mod tests {
     impl Setup {
         /// Publishes a build of "Example" and opens its pull request.
         fn publish(&self, pr: u64, sha: &str, flags: &[&str]) -> Value {
+            self.publish_in("Example", pr, sha, flags)
+        }
+
+        /// The same, with another plugin folder in the ZIP.
+        fn publish_in(&self, folder: &str, pr: u64, sha: &str, flags: &[&str]) -> Value {
             let version = format!("1.0.1-dev.pr{pr}.g{}", &sha[..7]);
             let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
             for (file, data) in plugin_files("Example", &version, "owner/plugin", flags) {
                 let options = zip::write::SimpleFileOptions::default();
-                zip.start_file(format!("Example/{file}"), options).unwrap();
+                zip.start_file(format!("{folder}/{file}"), options).unwrap();
                 zip.write_all(data.as_bytes()).unwrap();
             }
             let zip = zip.finish().unwrap().into_inner();
@@ -820,13 +833,24 @@ mod tests {
         assert!(setup.confirm().await.is_err());
         assert_eq!(setup.records().await, first);
 
+        // So does an install that fails, or stops, after the new record is saved.
+        write_plugin(&setup.directory.0.join("plugins/Taken"), "Taken", "");
+        setup.publish_in("Taken", 2, SHA2, &[]);
+        setup.request(2, SHA2).await.unwrap();
+        let error = setup.confirm().await.unwrap_err();
+        assert!(error.message().contains("already occupied"), "{error:?}");
+        assert_eq!(setup.records().await["Example"]["pr"], 2);
+        let list = setup.list(true).await;
+        assert_eq!(list["groups"][0]["installed"], first["Example"]);
+
         // Another PR build of a disabled plugin replaces the record.
         let name = vec![json!("Example")];
         setup.call("disable_plugin", name).await.unwrap();
         setup.publish(2, SHA2, &[]);
         setup.request(2, SHA2).await.unwrap();
         setup.confirm().await.unwrap();
-        assert_eq!(setup.records().await["Example"]["pr"], 2);
+        let list = setup.list(true).await;
+        assert_eq!(list["groups"][0]["installed"]["pr"], 2);
 
         // Any other install removes the record, but it cannot change the root flag either.
         for flags in [&["root"][..], &[]] {
@@ -878,7 +902,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_root_build_that_is_not_confirmed_keeps_the_earlier_record() {
+    async fn a_root_build_that_is_not_installed_keeps_the_earlier_record() {
         let mut setup = setup("decky-testing-root").await;
         let plugin = json!({"name": "Example", "author": "Test", "flags": ["root"]});
         let path = setup.directory.0.join("plugins/Example/plugin.json");
@@ -893,7 +917,7 @@ mod tests {
         setup.request(1, SHA1).await.unwrap();
         let id = setup.window("loader/add_plugin_install_prompt")[2].clone();
         let mut events = setup.events.resubscribe();
-        let cancel = async {
+        let mut cancel = async || {
             loop {
                 let event = events.recv().await.unwrap();
                 if event["event"] == "loader/root_plugin_install_prompt" {
@@ -906,9 +930,31 @@ mod tests {
             }
         };
         let confirm = setup.call("confirm_plugin_install", vec![id]);
-        let (result, _) = tokio::join!(confirm, cancel);
+        let (result, _) = tokio::join!(confirm, cancel());
         assert!(result.unwrap_err().message().contains("was cancelled"));
         assert_eq!(setup.records().await, earlier);
+
+        // With a password, the new record is saved, then the root install is refused: the test
+        // server has no https. The earlier build is still the installed one.
+        setup.request(1, SHA1).await.unwrap();
+        let id = setup.window("loader/add_plugin_install_prompt")[2].clone();
+        let mut events = setup.events.resubscribe();
+        let answer = async {
+            loop {
+                let event = events.recv().await.unwrap();
+                if event["event"] == "loader/root_plugin_install_prompt" {
+                    let args = vec![event["args"][2].clone(), json!("password")];
+                    let answer = setup.call("confirm_root_plugin_install", args).await;
+                    break answer.unwrap();
+                }
+            }
+        };
+        let confirm = setup.call("confirm_plugin_install", vec![id]);
+        let (result, _) = tokio::join!(confirm, answer);
+        assert!(result.unwrap_err().message().contains("https://"));
+        assert_eq!(setup.records().await["Example"]["pr"], 1);
+        let list = setup.list(true).await;
+        assert_eq!(list["groups"][0]["installed"], earlier["Example"]);
         setup.backend.registry.shutdown().await;
     }
 

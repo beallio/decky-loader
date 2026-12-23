@@ -14,6 +14,15 @@ test('a test build record applies only to the version it was saved for', () => {
   assert.equal(activeTestingRecord(records, { name: 'constructor' }), undefined);
 });
 
+test('an install that did not finish leaves the record of the earlier test build active', () => {
+  const next = { ...record, pr: 2, version: '1.0.1-dev.pr2.gbbbbbbb', previous: record };
+  const active = (version?: string) => activeTestingRecord({ Example: next }, { name: 'Example', version });
+  assert.equal(active(record.version), record);
+  assert.equal(active(next.version), next);
+  assert.equal(active('1.0.1'), undefined);
+  assert.equal(active(), undefined);
+});
+
 test('an installed test build loses its update, other plugins keep theirs', () => {
   const updates = new Map([['Example', '1.1.0'], ['Other', '2.0.0']]);
   const plugins = (version: string) => [{ name: 'Example', version }, { name: 'Other', version: '1.0.0' }];

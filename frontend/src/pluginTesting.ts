@@ -9,6 +9,8 @@ export interface TestingRecord {
   author: string;
   headSha: string;
   version: string;
+  /** The build before this one. It is still installed if the install of this one did not finish. */
+  previous?: TestingRecord;
 }
 
 /** The loader setting `pluginTestingBuilds`, by plugin name. */
@@ -53,5 +55,5 @@ export function activeTestingRecord(
   plugin: { name: string; version?: string },
 ): TestingRecord | undefined {
   const record = Object.prototype.hasOwnProperty.call(records, plugin.name) ? records[plugin.name] : undefined;
-  return record && record.version === plugin.version ? record : undefined;
+  return [record, record?.previous].find((record) => record && record.version === plugin.version);
 }

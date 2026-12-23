@@ -287,9 +287,9 @@ export function providerVersion(
 }
 
 /**
- * The version that replaces a plugin's pull request build: the latest version of the store that provides it.
+ * The version that replaces a plugin's pull request build: the latest version of the highest store that has one.
  * No version is returned if that store or one before it in `order` did not answer now.
- * `complete` is false if any store did not answer now.
+ * `complete` is false if any store did not answer now, or if `order` does not have the store.
  */
 export function returnVersion(
   { plugins, failed, stale }: { plugins: MergedStorePlugin[]; failed: string[]; stale: { url: string }[] },
@@ -298,8 +298,11 @@ export function returnVersion(
 ): { version: StorePluginVersion | undefined; complete: boolean } {
   const plugin = plugins.find((plugin) => plugin.name === name);
   const missing = [...failed, ...stale.map(({ url }) => url)];
-  const uncertain = plugin && missing.some((url) => order.indexOf(url) <= order.indexOf(plugin.store));
-  return { version: uncertain ? undefined : plugin?.versions[0], complete: missing.length === 0 };
+  const version = plugin?.versions[0];
+  // A store that lists the plugin without versions provides the entry, but not this version.
+  const position = order.indexOf(version?.store ?? plugin?.store ?? '');
+  const uncertain = version && (position < 0 || missing.some((url) => order.indexOf(url) <= position));
+  return { version: uncertain ? undefined : version, complete: !uncertain && missing.length === 0 };
 }
 
 /** Sort the merged list ('date' is the creation date, 'updated' the date of the last update). */
