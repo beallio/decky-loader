@@ -1,0 +1,63 @@
+# Publishes pull request builds for the Testing page in Decky Loader.
+# Template: https://github.com/beallio/decky-loader/tree/main/templates/plugin-pr-builds
+#
+# This workflow can write releases, so it must never check out or run pull request code.
+name: Publish PR Build
+
+on:
+  workflow_run:
+    workflows: ["CI"] # The `name:` of your CI workflow
+    types: [completed]
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: "23 5 * * *" # Removes the builds of closed fork pull requests
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Fork pull request to approve (leave empty to repair the list)"
+        required: false
+        type: string
+      head_sha:
+        description: "The full commit that you reviewed"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+  pull-requests: read
+
+jobs:
+  publish:
+    # Also after a failed CI run, to remove the build of the previous commit. GitHub gives no write
+    # access to pull request events from forks and Dependabot; the daily run covers those.
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' ||
+      github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # On the job, so that a run which the line above skips cannot take the place of a waiting run.
+    concurrency:
+      group: pr-builds-release
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Publish builds and index.json
+        env:
+          PLUGIN_NAME: "My Plugin" # The `name` in plugin.json
+          ASSET_PREFIX: "My-Plugin" # The CI artifact must hold <ASSET_PREFIX>.zip
+          ARTIFACT_NAME: "plugin-pr-build" # The artifact that your CI uploads
+          CI_WORKFLOW: "ci.yml" # The file name of your CI workflow
+          # Do not change the lines below.
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          APPROVE_PR: ${{ inputs.pr_number }}
+          APPROVE_SHA: ${{ inputs.head_sha }}
+        run: python3 .github/scripts/publish_pr_build.py

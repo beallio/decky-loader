@@ -87,6 +87,8 @@ export function githubRepoPlugins(pluginJson: unknown, releases: unknown): Store
   let downloads = 0;
   for (const release of releases as GithubRelease[]) {
     if (release.draft !== false || typeof release.tag_name !== 'string') continue;
+    // Pull request builds are not versions; only the Testing page offers them.
+    if (release.tag_name === 'pr-builds') continue;
     // Only a release with exactly one .zip is used: with several, the plugin download is not known.
     const zips = (release.assets ?? []).filter(
       (asset) => typeof asset.name === 'string' && asset.name.toLowerCase().endsWith('.zip'),
@@ -282,6 +284,25 @@ export function providerVersion(
     return { name: version, hash, artifact, store: source.url, prerelease: source.prerelease };
   }
   return null;
+}
+
+/**
+ * The version that replaces a plugin's pull request build: the latest version of the highest store that has one.
+ * No version is returned if that store or one before it in `order` did not answer now.
+ * `complete` is false if any store did not answer now, or if `order` does not have the store.
+ */
+export function returnVersion(
+  { plugins, failed, stale }: { plugins: MergedStorePlugin[]; failed: string[]; stale: { url: string }[] },
+  order: string[],
+  name: string,
+): { version: StorePluginVersion | undefined; complete: boolean } {
+  const plugin = plugins.find((plugin) => plugin.name === name);
+  const missing = [...failed, ...stale.map(({ url }) => url)];
+  const version = plugin?.versions[0];
+  // A store that lists the plugin without versions provides the entry, but not this version.
+  const position = order.indexOf(version?.store ?? plugin?.store ?? '');
+  const uncertain = version && (position < 0 || missing.some((url) => order.indexOf(url) <= position));
+  return { version: uncertain ? undefined : version, complete: !uncertain && missing.length === 0 };
 }
 
 /** Sort the merged list ('date' is the creation date, 'updated' the date of the last update). */

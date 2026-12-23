@@ -5,6 +5,7 @@ mod cef;
 mod launcher;
 mod platform;
 mod plugin_manager;
+mod plugin_testing;
 mod right_stick;
 mod root_host;
 mod service_manager;
@@ -124,6 +125,7 @@ async fn main() -> anyhow::Result<()> {
         github_api: options
             .remove("--github-api")
             .unwrap_or(defaults.github_api),
+        github_web: defaults.github_web,
         release_repository: options
             .remove("--release-repository")
             .unwrap_or(defaults.release_repository),

@@ -3,6 +3,7 @@ import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { InstallType, InstallTypeTranslationMapping } from '../../plugin';
+import { TestingRecord } from '../../pluginTesting';
 import { UI_COLORS } from '../../utils/uiStyles';
 import PluginInstallProgress from './PluginInstallProgress';
 
@@ -12,6 +13,10 @@ interface PluginInstallModalProps {
   hash: string;
   installType: InstallType;
   disabled?: boolean;
+  /** Fork: the pull request, when this is a plugin's test build. */
+  testing: TestingRecord | null;
+  /** Fork: this install replaces a pull request build with a normal version. */
+  leavesTesting: boolean;
   onOK(): void;
   onCancel(): void;
   closeModal?(): void;
@@ -23,6 +28,8 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
   hash,
   installType,
   disabled,
+  testing,
+  leavesTesting,
   onOK,
   onCancel,
   closeModal,
@@ -130,6 +137,22 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
           disabled ? `${description} ${t('PluginInstallModal.disabled')}` : description
         }
       </div>
+      {testing && (
+        <div style={{ marginTop: '8px' }}>
+          {t('PluginInstallModal.testing_build', {
+            id: testing.pr,
+            title: testing.title,
+            author: testing.author,
+            commit: testing.headSha.slice(0, 7),
+            repository: testing.repository,
+            interpolation: { escapeValue: false },
+          })}
+          <div style={{ marginTop: '8px', color: UI_COLORS.warning }}>{t('PluginInstallModal.testing_warning')}</div>
+        </div>
+      )}
+      {leavesTesting && (
+        <div style={{ marginTop: '8px', color: UI_COLORS.warning }}>{t('PluginInstallModal.leaves_testing')}</div>
+      )}
       {hash == 'False' && <span style={{ color: UI_COLORS.danger }}>{t('PluginInstallModal.no_hash')}</span>}
       {loading && <PluginInstallProgress percentage={percentage} operationText={downloadInfo} />}
     </ConfirmModal>

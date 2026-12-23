@@ -19,6 +19,7 @@ import {
   mergePluginLists,
   migrateStoreSettings,
   providerVersion,
+  returnVersion,
   restoreStoreView,
   sortStorePlugins,
   tagGroups,
@@ -115,6 +116,11 @@ test('a release with several .zip files is left out, in any asset order', () => 
   ]) {
     assert.deepEqual(githubRepoPlugins({ name: 'Plugin' }, [ghRelease('v1.0.0', '2026-01-01T00:00:00Z', assets)]), []);
   }
+});
+
+test('the pr-builds release is not a version, also when it has one .zip', () => {
+  const release = ghRelease('pr-builds', '2026-05-01T00:00:00Z', [ghZip('a')], { prerelease: true });
+  assert.deepEqual(githubRepoPlugins({ name: 'Plugin' }, [release]), []);
 });
 
 test('a repository store without an installable release lists nothing, and a bad plugin.json fails', () => {
@@ -233,6 +239,33 @@ test('plugins below a failed store are marked, plugins above it are not', () => 
   assert.deepEqual(failed, [OFFICIAL_STORE]);
   assert.equal(plugins.find((p) => p.name === 'Top')!.shadowedByFailedStore, false);
   assert.equal(plugins.find((p) => p.name === 'Below')!.shadowedByFailedStore, true);
+});
+
+test('a pull request build returns to its own store, and only a complete answer says it is in no store', () => {
+  const extended = { url: EXTENDED_STORE, prerelease: false };
+  const order = [EXTENDED_STORE, OFFICIAL_STORE];
+  const returnFrom = (first: ReturnType<typeof plugin>[] | null, ...stale: string[]) => {
+    const lists = [{ source: extended, value: first }, { source: official, value: [plugin('P', '1.0.0')] }];
+    return returnVersion({ ...mergePluginLists(lists), stale: stale.map((url) => ({ url })) }, order, 'P');
+  };
+  const unknown = { version: undefined, complete: false };
+  assert.equal(returnFrom([plugin('P', '2.0.0')]).version?.name, '2.0.0');
+  assert.equal(returnFrom([]).version?.name, '1.0.0');
+  assert.deepEqual(returnFrom(null), unknown);
+  // An old saved list is no answer: not from the provider, and not from a store before it.
+  assert.deepEqual(returnFrom([plugin('P', '2.0.0')], EXTENDED_STORE), unknown);
+  assert.deepEqual(returnFrom([], EXTENDED_STORE), unknown);
+  assert.equal(returnFrom([plugin('P', '2.0.0')], OFFICIAL_STORE).version?.name, '2.0.0');
+  // The first store lists the plugin without versions, so the version is from the second store.
+  const empty = { ...plugin('P', '2.0.0'), versions: [] };
+  assert.equal(returnFrom([empty]).version?.name, '1.0.0');
+  assert.deepEqual(returnFrom([empty], OFFICIAL_STORE), unknown);
+  // The user added a store after `order` was read.
+  const added = mergePluginLists([{ source: official, value: [plugin('P', '1.0.0')] }]);
+  assert.deepEqual(returnVersion({ ...added, stale: [] }, [EXTENDED_STORE], 'P'), unknown);
+  const nowhere = { plugins: [], failed: [] };
+  assert.deepEqual(returnVersion({ ...nowhere, stale: [] }, order, 'P'), { version: undefined, complete: true });
+  assert.deepEqual(returnVersion({ ...nowhere, stale: [{ url: OFFICIAL_STORE }] }, order, 'P'), unknown);
 });
 
 test('old single-store settings keep their store', () => {

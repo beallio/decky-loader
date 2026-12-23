@@ -10,9 +10,11 @@ interface PluginListLabelProps {
   disabled: boolean;
   name: string;
   version?: string;
+  /** Fork: the pull request number of an installed test build. */
+  testingPr?: number;
 }
 
-const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, version, disabled }) => {
+const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, version, disabled, testingPr }) => {
   const { t } = useTranslation();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -30,6 +32,9 @@ const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, versi
               {version}
             </span>
           </>
+        )}
+        {testingPr !== undefined && (
+          <span style={{ marginLeft: '8px', fontSize: '0.8rem', color: UI_COLORS.accentBlueHi }}>PR #{testingPr}</span>
         )}
       </div>
       {hidden && (

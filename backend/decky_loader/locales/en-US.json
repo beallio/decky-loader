@@ -112,6 +112,7 @@
             "desc": "Are you sure you want to install {{artifact}} {{version}}?",
             "title": "Install {{artifact}}"
         },
+        "leaves_testing": "This replaces the pull request build. It does not undo changes that the build made to the plugin's saved data.",
         "no_hash": "This plugin does not have a hash, you are installing it at your own risk.",
         "not_installed": "(not installed)",
         "overwrite": {
@@ -126,6 +127,8 @@
             "desc": "Are you sure you want to reinstall {{artifact}} {{version}}?",
             "title": "Reinstall {{artifact}}"
         },
+        "testing_build": "Pull request #{{id}} from {{repository}}: {{title}} (by {{author}}, commit {{commit}})",
+        "testing_warning": "Decky did not review this test build. It can contain errors or harmful code, and it can change the plugin's saved data so that the store version cannot read it.",
         "update": {
             "button_idle": "Update",
             "button_processing": "Updating",
@@ -384,17 +387,30 @@
     },
     "Testing": {
         "author": "by {{author}}",
+        "draft": "Draft",
         "error": "Error Installing PR",
+        "fork": "Fork",
         "header": "The following versions of Decky Loader are built from open third-party Pull Requests. They are not verified for functionality or security, and they may be outdated.",
         "info": "View pull request",
         "install": "Install",
+        "installed": "Installed",
+        "installed_build": "Installed: PR #{{id}} - {{title}}",
         "installing": "Installing...",
         "items": "Pull requests",
         "load_error": "Unable to load open Pull Requests",
         "loading": "Loading open Pull Requests...",
+        "no_longer_published": "This build is no longer published.",
         "no_prs": "No open PRs found",
+        "not_in_store": "Your stores do not have this plugin",
         "opened": "Opened {{date}}",
+        "plugins_failed": "Could not check: {{names}}",
+        "plugins_header": "Plugin pull requests: test builds that the authors of your installed plugins publish.",
+        "plugins_loading": "Looking for plugin test builds...",
+        "plugins_none": "None of your installed plugins publishes test builds now.",
+        "refresh": "Refresh",
         "reloading": "Reloading Decky Loader...",
+        "return_to_store": "Return to store version",
+        "root": "Root",
         "sort": {
             "author": "Author",
             "number": "PR number",
@@ -405,6 +421,7 @@
         "sort_ascending": "Sort ascending",
         "sort_descending": "Sort descending",
         "start_download_toast": "Downloading PR #{{id}}",
+        "store_unavailable": "A plugin store did not answer. Connect to the internet and try again.",
         "updated": "Updated {{date}}"
     },
     "TitleView": {

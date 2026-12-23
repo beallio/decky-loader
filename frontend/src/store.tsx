@@ -12,6 +12,7 @@ import {
   mergePluginLists,
   migrateStoreSettings,
   providerVersion,
+  returnVersion,
   storeSources,
   versionsFromPluginList,
   withoutPrereleases,
@@ -209,6 +210,21 @@ export async function getPluginList(
     onPreview && ((lists) => onPreview(merge(lists).plugins)),
   );
   return { ...merge(results), stale, fetchedAt, updateRequired };
+}
+
+/** Fork: the GitHub repository of each plugin in the saved store lists. Does not ask the stores. */
+export async function savedStoreRepositories(): Promise<Record<string, string>> {
+  const sources = storeSources(await getStoreSettings());
+  const lists = sources.map((source) => ({ source, value: savedLists.get(source.url)?.plugins ?? null }));
+  return Object.fromEntries(
+    mergePluginLists(lists).plugins.flatMap(({ name, repoUrl }) => (repoUrl ? [[name, repoUrl]] : [])),
+  );
+}
+
+/** Fork: the store version that replaces a plugin's pull request build. */
+export async function latestStoreVersion(name: string) {
+  const order = storeSources(await getStoreSettings()).map(({ url }) => url);
+  return returnVersion(await getPluginList(), order, name);
 }
 
 async function fetchVersionList(storeURL: string, signal: AbortSignal): Promise<UpdateEndpointVersions> {

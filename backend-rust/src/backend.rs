@@ -6,8 +6,8 @@ use tokio::sync::Mutex;
 
 use crate::workers::{PluginRegistry, WorkerError};
 use crate::{
-    cef::Cef, plugin_manager::PluginManager, right_stick::RightStickController, updater::Updater,
-    utilities::Utilities,
+    cef::Cef, plugin_manager::PluginManager, plugin_testing::PluginTesting,
+    right_stick::RightStickController, updater::Updater, utilities::Utilities,
 };
 
 #[derive(Debug)]
@@ -62,6 +62,7 @@ pub(crate) struct RuntimeConfig {
     pub listen: String,
     pub worker_mode: String,
     pub github_api: String,
+    pub github_web: String,
     pub release_repository: String,
     pub testing_download_url: String,
     pub chown_plugin_path: bool,
@@ -77,6 +78,7 @@ impl Default for RuntimeConfig {
             listen: "127.0.0.1:1339".into(),
             worker_mode: "fork".into(),
             github_api: "https://api.github.com".into(),
+            github_web: "https://github.com".into(),
             release_repository: "beallio/decky-loader".into(),
             testing_download_url: "https://nightly.link".into(),
             chown_plugin_path: true,
@@ -99,6 +101,7 @@ pub struct Backend {
     pub(crate) cef: Cef,
     pub(crate) updater: Arc<Updater>,
     plugin_manager: PluginManager,
+    plugin_testing: PluginTesting,
     utilities: Utilities,
     right_stick: RightStickController,
 }
@@ -190,6 +193,7 @@ impl Backend {
             cef,
             updater: Arc::new(Updater::new()),
             plugin_manager: PluginManager::new(),
+            plugin_testing: PluginTesting::new(),
             utilities: Utilities::new(),
             right_stick,
         })
@@ -300,6 +304,19 @@ impl Backend {
         self.right_stick.shutdown();
     }
 
+    pub(crate) async fn request_testing_install(
+        &self,
+        name: &str,
+        version: &str,
+        artifact: &str,
+        sha256: &str,
+        testing: Value,
+    ) {
+        self.plugin_manager
+            .request_testing(self, name, version, artifact, sha256, testing)
+            .await;
+    }
+
     pub fn loader_version(&self) -> &str {
         &self.version
     }
@@ -368,6 +385,8 @@ impl Backend {
                 self.set_setting(key, value).await?;
                 Ok(Value::Null)
             }
+            "utilities/plugin_testing/list" => self.plugin_testing.list(self, &args).await,
+            "utilities/plugin_testing/install" => self.plugin_testing.install(self, &args).await,
             "utilities/get_user_info" => {
                 exact(&args, 0)?;
                 Ok(json!({"username": self.user, "path": self.user_home}))
