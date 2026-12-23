@@ -77,7 +77,8 @@ export default function PluginPullRequests() {
   const messages = [
     loading && groups.length === 0 && t('Testing.plugins_loading'),
     error && `${t('Testing.load_error')}: ${error}`,
-    failed.length > 0 && t('Testing.plugins_failed', { names: failed.join(', ') }),
+    failed.length > 0 &&
+      t('Testing.plugins_failed', { names: failed.join(', '), interpolation: { escapeValue: false } }),
     !loading && !error && failed.length === 0 && groups.length === 0 && t('Testing.plugins_none'),
   ].filter(Boolean);
 
@@ -114,7 +115,13 @@ export default function PluginPullRequests() {
                 navEntryPreferPosition={NavEntryPositionPreferences.MAINTAIN_X}
               >
                 <div style={{ flexGrow: 1, minWidth: 0, color: UI_COLORS.textBody, fontSize: '14px' }}>
-                  <div>{t('Testing.installed_build', { id: installed.pr, title: installed.title })}</div>
+                  <div>
+                    {t('Testing.installed_build', {
+                      id: installed.pr,
+                      title: installed.title,
+                      interpolation: { escapeValue: false },
+                    })}
+                  </div>
                   {!loading && !failed.includes(group.name) && !group.builds.some(isInstalled) && (
                     <div style={{ color: UI_COLORS.textSub }}>{t('Testing.no_longer_published')}</div>
                   )}

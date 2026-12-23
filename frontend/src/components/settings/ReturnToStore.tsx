@@ -1,7 +1,6 @@
 import { DialogButton } from '@decky/ui';
 import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaUndo } from 'react-icons/fa';
 
 import { InstallType } from '../../plugin';
 import { latestStoreVersion, requestPluginInstall } from '../../store';
@@ -46,11 +45,12 @@ const ReturnToStore: FC<{ name: string }> = ({ name }) => {
     return <span style={{ color: UI_COLORS.textSub, fontSize: '12px' }}>{t('Testing.not_in_store')}</span>;
   }
   return (
-    <DialogButton style={{ height: '40px', minWidth: '60px', width: 'auto' }} disabled={busy} onClick={onClick}>
-      <div style={{ display: 'flex', minWidth: '180px', justifyContent: 'space-between', alignItems: 'center' }}>
-        {t('Testing.return_to_store')}
-        <FaUndo style={{ paddingLeft: '1rem' }} />
-      </div>
+    <DialogButton
+      style={{ height: 'auto', minHeight: '40px', minWidth: '180px', width: 'auto' }}
+      disabled={busy}
+      onClick={onClick}
+    >
+      {t('Testing.return_to_store')}
     </DialogButton>
   );
 };

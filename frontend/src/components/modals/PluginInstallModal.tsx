@@ -145,6 +145,7 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
             author: testing.author,
             commit: testing.headSha.slice(0, 7),
             repository: testing.repository,
+            interpolation: { escapeValue: false },
           })}
           <div style={{ marginTop: '8px', color: UI_COLORS.warning }}>{t('PluginInstallModal.testing_warning')}</div>
         </div>
