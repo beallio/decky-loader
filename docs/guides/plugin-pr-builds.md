@@ -6,7 +6,7 @@ You copy two files into your repository. GitHub Actions then does the rest:
 
 - Each PR from your own repository gets a test build when your CI passes.
 - A PR from a fork gets a test build only after you approve its exact commit.
-- A build is removed when its PR closes or gets a new commit. For a closed PR from a fork, this can take a day, but the loader refuses to install it from the moment the PR closes.
+- A build is removed when its PR closes or gets a new commit. For a closed PR from a fork, or one that you opened before you added the workflow, this can take a day, but the loader refuses to install it from the moment the PR closes.
 
 The builds are in a prerelease named `pr-builds`. They do not appear as normal versions of your plugin in this loader.
 

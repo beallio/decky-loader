@@ -142,7 +142,7 @@ Decky-Metadata is the first end-to-end test. Its CI already makes a correct buil
 
 - `workflow_run`, when the CI event is `pull_request`. A failed CI run counts too, because the build of the previous commit must go away.
 - `pull_request` with type `closed`, for branches in the same repository. GitHub blocks `pull_request_target` in public repositories by default since 2026-12-02, and gives `pull_request` runs from forks no write access.
-- `schedule`, once a day, to remove the builds of closed fork PRs.
+- `schedule`, once a day, to remove the builds of closed fork PRs, and of PRs whose merge commit is older than the workflow.
 - `workflow_dispatch`, with **optional** PR number and commit. Without them, the run only repairs the release and index.
 
 The checkout must set `ref` to `github.event.repository.default_branch`. Without it, `pull_request` uses the PR's merge commit. Never check out or run PR code. All publishing jobs share one concurrency group with `cancel-in-progress: false`. The group is on the job, not the workflow, so that a skipped run cannot take the place of a waiting one. The release target is the default branch.
