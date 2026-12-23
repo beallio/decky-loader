@@ -133,10 +133,10 @@ The template makes this file. You need this section only if you make it with you
 }
 ```
 
-- All fields are required. The loader ignores fields that it does not know.
+- All fields are required. The loader does not use `generatedAt`, and it ignores fields that it does not know.
 - The ZIP must be in the `pr-builds` release of the same repository.
 - One wrong build makes the loader ignore the whole file.
-- The limits are 100 builds, 300 characters for each text and 1 MiB for the file.
+- The limits are 100 builds, 1 MiB for the file, and 300 characters for each title, author, version and date.
 
 ## Template versions
 

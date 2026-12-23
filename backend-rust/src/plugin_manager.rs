@@ -436,6 +436,12 @@ impl PluginManager {
             PendingInstall::Single(request) => self.install_one(backend, request).await?,
             PendingInstall::Batch(requests) => {
                 for request in requests {
+                    // A batch can wait here while a PR build is installed. Only a single request,
+                    // which shows a warning, may replace that build.
+                    if is_testing_build(backend, &request.name).await {
+                        eprintln!("Not updating {}: a PR build is installed", request.name);
+                        continue;
+                    }
                     self.install_one(backend, request).await?;
                 }
             }
@@ -481,33 +487,24 @@ impl PluginManager {
         );
         download_info(backend, 5, "Store.download_progress_info.start");
         let _pause = backend.registry.pause_live_reload();
-        // Save the record first: if the write fails, no PR build may stay installed without one.
-        let previous = match &request.testing {
-            Some(record) => {
-                plugin_testing::set_record(backend, &request.name, Some(record.clone())).await?
+        let previous = plugin_testing::record(backend, &request.name).await;
+        let result = self.perform_install(backend, &request).await;
+        if request.testing.is_none() {
+            if let Ok(name) = &result {
+                forget_testing_record(backend, name).await;
             }
-            None => None,
-        };
-        let installed_name = match self.perform_install(backend, &request).await {
-            Ok(name) => name,
-            Err(error) => {
-                if request.testing.is_some()
-                    && let Err(error) =
-                        plugin_testing::set_record(backend, &request.name, previous).await
-                {
-                    eprintln!(
-                        "Could not restore the PR build record of {}: {error:?}",
-                        request.name
-                    );
-                }
-                return Err(error);
-            }
-        };
-        if request.testing.is_some() {
+        } else if result.is_ok() || is_testing_build(backend, &request.name).await {
+            // An install can fail after the new files are in place; the record is right then too.
             plugin_testing::announce_records(backend).await;
-        } else {
-            forget_testing_record(backend, &installed_name).await;
+        } else if let Err(error) =
+            plugin_testing::set_record(backend, &request.name, previous).await
+        {
+            eprintln!(
+                "Could not restore the PR build record of {}: {error:?}",
+                request.name
+            );
         }
+        let installed_name = result?;
         backend.emit(
             "loader/plugin_download_finish",
             vec![Value::String(installed_name)],
@@ -577,7 +574,7 @@ impl PluginManager {
         }
         if request.testing.is_some() {
             check_testing_candidate(&plugin_root, request, &candidate)?;
-        } else if plugin_testing::has_record(backend, &candidate.name).await {
+        } else if is_testing_build(backend, &candidate.name).await {
             check_root_flag(&plugin_root, &candidate)?;
         }
         let installed_name = candidate.name.clone();
@@ -611,6 +608,7 @@ impl PluginManager {
                         "Installation of {installed_name} was cancelled: it needs root and was not confirmed"
                     ))
                 })?;
+            save_testing_record(backend, request).await?;
             self.install_root_plugin(
                 backend,
                 request,
@@ -630,6 +628,7 @@ impl PluginManager {
             .validate_directory(&stage_name)
             .await
             .map_err(worker_error)?;
+        save_testing_record(backend, request).await?;
         self.commit_staged_plugin(backend, &installed_name, &archive_directory, &stage)
             .await?;
         Ok(installed_name)
@@ -1571,12 +1570,37 @@ fn extract_archive_file(
     Ok(())
 }
 
+/// Whether the installed version of a plugin is the PR build that its record names.
+async fn is_testing_build(backend: &Backend, name: &str) -> bool {
+    let Some(record) = plugin_testing::record(backend, name).await else {
+        return false;
+    };
+    find_plugin_directory(backend.registry.plugin_root(), name)
+        .ok()
+        .flatten()
+        .and_then(|directory| read_plugin_candidate(&directory).ok()?.version)
+        .is_some_and(|version| record["version"] == version)
+}
+
+/// Saves the record just before the files change: if the write fails, no PR build is installed
+/// without a record, and a stop during the download keeps the record of the earlier build.
+async fn save_testing_record(backend: &Backend, request: &InstallRequest) -> Result<(), RpcError> {
+    match &request.testing {
+        Some(record) => {
+            plugin_testing::set_record(backend, &request.name, Some(record.clone())).await
+        }
+        None => Ok(()),
+    }
+}
+
 /// Removes the record of a PR build that is no longer installed. A record that stays behind is
 /// ignored, because its version is not installed, so a failure only goes to the log.
 async fn forget_testing_record(backend: &Backend, name: &str) {
+    if plugin_testing::record(backend, name).await.is_none() {
+        return;
+    }
     match plugin_testing::set_record(backend, name, None).await {
-        Ok(None) => {}
-        Ok(Some(_)) => plugin_testing::announce_records(backend).await,
+        Ok(()) => plugin_testing::announce_records(backend).await,
         Err(error) => eprintln!("Could not remove the PR build record of {name}: {error:?}"),
     }
 }

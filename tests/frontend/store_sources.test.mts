@@ -243,17 +243,22 @@ test('plugins below a failed store are marked, plugins above it are not', () => 
 
 test('a pull request build returns to its own store, and only a complete answer says it is in no store', () => {
   const extended = { url: EXTENDED_STORE, prerelease: false };
-  const returnFrom = (first: ReturnType<typeof plugin>[] | null, stale: string[] = []) =>
-    returnVersion(
-      { ...mergePluginLists([{ source: extended, value: first }, { source: official, value: [plugin('P', '1.0.0')] }]), stale },
-      'P',
-    );
+  const order = [EXTENDED_STORE, OFFICIAL_STORE];
+  const returnFrom = (first: ReturnType<typeof plugin>[] | null, ...stale: string[]) => {
+    const lists = [{ source: extended, value: first }, { source: official, value: [plugin('P', '1.0.0')] }];
+    return returnVersion({ ...mergePluginLists(lists), stale: stale.map((url) => ({ url })) }, order, 'P');
+  };
+  const unknown = { version: undefined, complete: false };
   assert.equal(returnFrom([plugin('P', '2.0.0')]).version?.name, '2.0.0');
   assert.equal(returnFrom([]).version?.name, '1.0.0');
-  assert.deepEqual(returnFrom(null), { version: undefined, complete: false });
+  assert.deepEqual(returnFrom(null), unknown);
+  // An old saved list is no answer: not from the provider, and not from a store before it.
+  assert.deepEqual(returnFrom([plugin('P', '2.0.0')], EXTENDED_STORE), unknown);
+  assert.deepEqual(returnFrom([], EXTENDED_STORE), unknown);
+  assert.equal(returnFrom([plugin('P', '2.0.0')], OFFICIAL_STORE).version?.name, '2.0.0');
   const nowhere = { plugins: [], failed: [] };
-  assert.deepEqual(returnVersion({ ...nowhere, stale: [] }, 'P'), { version: undefined, complete: true });
-  assert.deepEqual(returnVersion({ ...nowhere, stale: [OFFICIAL_STORE] }, 'P'), { version: undefined, complete: false });
+  assert.deepEqual(returnVersion({ ...nowhere, stale: [] }, order, 'P'), { version: undefined, complete: true });
+  assert.deepEqual(returnVersion({ ...nowhere, stale: [{ url: OFFICIAL_STORE }] }, order, 'P'), unknown);
 });
 
 test('old single-store settings keep their store', () => {

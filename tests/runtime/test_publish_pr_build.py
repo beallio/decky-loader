@@ -250,6 +250,11 @@ class PublishTests(unittest.TestCase):
                                   + [('Test/package.json', '{}')]),
             'colon in the folder name': plugin_zip(1, SHA1).replace(b'Test/', b'Te:t/'),
             'damaged data': damaged_zip(),
+            'damaged file name': make_zip([('Té/plugin.json', '{}')]).replace('é'.encode(), b'\xff\xff'),
+            'wrong api_version': make_zip([
+                ('Test/plugin.json', '{"name": "Test Plugin", "author": "", "flags": [], "api_version": "1"}'),
+                ('Test/package.json', '{}'),
+            ]),
             'not a ZIP': b'text',
         }
         for reason, build in invalid.items():

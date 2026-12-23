@@ -239,25 +239,23 @@ impl PluginTesting {
     }
 }
 
-/// Saves or removes the record of a plugin's pull request build, and returns the earlier record.
-/// A record counts only while its version is installed.
+/// The saved pull request build of a plugin. It counts only while its version is installed.
+pub(crate) async fn record(backend: &Backend, name: &str) -> Option<Value> {
+    records(backend).await.remove(name)
+}
+
+/// Saves or removes the record of a plugin's pull request build. No change writes nothing.
 pub(crate) async fn set_record(
     backend: &Backend,
     name: &str,
     record: Option<Value>,
-) -> Result<Option<Value>, RpcError> {
+) -> Result<(), RpcError> {
     let mut records = records(backend).await;
-    let previous = match record {
+    match record {
         Some(record) => records.insert(name.to_owned(), record),
         None => records.remove(name),
     };
-    // Writes nothing if the records did not change.
-    backend.set_setting(RECORDS, Value::Object(records)).await?;
-    Ok(previous)
-}
-
-pub(crate) async fn has_record(backend: &Backend, name: &str) -> bool {
-    records(backend).await.contains_key(name)
+    backend.set_setting(RECORDS, Value::Object(records)).await
 }
 
 /// Sends the records to the frontend.
@@ -634,15 +632,24 @@ mod tests {
             self.call("plugin_testing/install", args).await
         }
 
-        /// Confirms the install window that the last request opened.
-        async fn confirm(&mut self) -> Result<Value, RpcError> {
+        /// The values of the install window that the last request opened.
+        fn window(&mut self, name: &str) -> Value {
             loop {
                 let event = self.events.try_recv().expect("an install window");
-                if event["event"] == "loader/add_plugin_install_prompt" {
-                    let id = event["args"][2].clone();
-                    return self.call("confirm_plugin_install", vec![id]).await;
+                if event["event"] == name {
+                    return event["args"].clone();
                 }
             }
+        }
+
+        async fn confirm(&mut self) -> Result<Value, RpcError> {
+            let id = self.window("loader/add_plugin_install_prompt")[2].clone();
+            self.call("confirm_plugin_install", vec![id]).await
+        }
+
+        fn version(&self) -> Value {
+            let package = self.directory.0.join("plugins/Example/package.json");
+            read_json_file(&package).unwrap()["version"].clone()
         }
 
         async fn records(&self) -> Value {
@@ -850,6 +857,62 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_batch_confirmed_earlier_does_not_replace_a_build() {
+        let mut setup = setup("decky-testing-batch").await;
+        let store = setup.publish(2, SHA2, &[]);
+        let update = json!({
+            "name": "Example", "version": "1.0.1", "install_type": 2,
+            "artifact": store["artifactUrl"], "hash": store["sha256"],
+        });
+        let batch = vec![json!([update])];
+        setup.call("install_plugins", batch).await.unwrap();
+        let id = setup.window("loader/add_multiple_plugins_install_prompt")[0].clone();
+        setup.publish(1, SHA1, &[]);
+        setup.request(1, SHA1).await.unwrap();
+        setup.confirm().await.unwrap();
+        let confirm = vec![id];
+        setup.call("confirm_plugin_install", confirm).await.unwrap();
+        assert_eq!(setup.version(), "1.0.1-dev.pr1.gaaaaaaa");
+        assert_eq!(setup.records().await["Example"]["pr"], 1);
+        setup.backend.registry.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_root_build_that_is_not_confirmed_keeps_the_earlier_record() {
+        let mut setup = setup("decky-testing-root").await;
+        let plugin = json!({"name": "Example", "author": "Test", "flags": ["root"]});
+        let path = setup.directory.0.join("plugins/Example/plugin.json");
+        std::fs::write(path, plugin.to_string()).unwrap();
+        let earlier = json!({"Example": {"pr": 9, "version": "1.0.0"}});
+        setup
+            .backend
+            .set_setting(RECORDS, earlier.clone())
+            .await
+            .unwrap();
+        setup.publish(1, SHA1, &["root"]);
+        setup.request(1, SHA1).await.unwrap();
+        let id = setup.window("loader/add_plugin_install_prompt")[2].clone();
+        let mut events = setup.events.resubscribe();
+        let cancel = async {
+            loop {
+                let event = events.recv().await.unwrap();
+                if event["event"] == "loader/root_plugin_install_prompt" {
+                    // A stop of the loader here must not lose the earlier record.
+                    assert_eq!(setup.records().await, earlier);
+                    let id = vec![event["args"][2].clone()];
+                    let answer = setup.call("cancel_root_plugin_install", id).await;
+                    break answer.unwrap();
+                }
+            }
+        };
+        let confirm = setup.call("confirm_plugin_install", vec![id]);
+        let (result, _) = tokio::join!(confirm, cancel);
+        assert!(result.unwrap_err().message().contains("was cancelled"));
+        assert_eq!(setup.records().await, earlier);
+        setup.backend.registry.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn a_build_is_not_installed_when_its_record_cannot_be_saved() {
         let mut setup = setup("decky-testing-write").await;
         setup.publish(1, SHA1, &[]);
@@ -858,8 +921,7 @@ mod tests {
         let blocked = setup.directory.0.join("settings/loader.json.new");
         std::fs::create_dir_all(&blocked).unwrap();
         assert!(setup.confirm().await.is_err());
-        let package = setup.directory.0.join("plugins/Example/package.json");
-        assert_eq!(read_json_file(&package).unwrap()["version"], "1.0.0");
+        assert_eq!(setup.version(), "1.0.0");
         setup.backend.registry.shutdown().await;
     }
 

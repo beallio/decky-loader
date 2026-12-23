@@ -223,7 +223,8 @@ export async function savedStoreRepositories(): Promise<Record<string, string>> 
 
 /** Fork: the store version that replaces a plugin's pull request build. */
 export async function latestStoreVersion(name: string) {
-  return returnVersion(await getPluginList(), name);
+  const order = storeSources(await getStoreSettings()).map(({ url }) => url);
+  return returnVersion(await getPluginList(), order, name);
 }
 
 async function fetchVersionList(storeURL: string, signal: AbortSignal): Promise<UpdateEndpointVersions> {

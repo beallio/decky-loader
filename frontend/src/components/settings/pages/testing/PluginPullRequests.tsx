@@ -138,7 +138,7 @@ export default function PluginPullRequests() {
                     isInstalled(build) && t('Testing.installed'),
                   ].filter((label): label is string => !!label)}
                   value={'#' + build.pr}
-                  installDisabled={installing || isInstalled(build)}
+                  installDisabled={loading || installing || isInstalled(build)}
                   onInstall={() => install(group, build)}
                 />
               ))}

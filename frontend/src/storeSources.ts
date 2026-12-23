@@ -288,17 +288,18 @@ export function providerVersion(
 
 /**
  * The version that replaces a plugin's pull request build: the latest version of the store that provides it.
- * `complete` is false if a store did not answer now; a store that might come first then also hides the version.
+ * No version is returned if that store or one before it in `order` did not answer now.
+ * `complete` is false if any store did not answer now.
  */
 export function returnVersion(
-  { plugins, failed, stale }: { plugins: MergedStorePlugin[]; failed: string[]; stale: unknown[] },
+  { plugins, failed, stale }: { plugins: MergedStorePlugin[]; failed: string[]; stale: { url: string }[] },
+  order: string[],
   name: string,
 ): { version: StorePluginVersion | undefined; complete: boolean } {
   const plugin = plugins.find((plugin) => plugin.name === name);
-  return {
-    version: plugin?.shadowedByFailedStore ? undefined : plugin?.versions[0],
-    complete: failed.length === 0 && stale.length === 0,
-  };
+  const missing = [...failed, ...stale.map(({ url }) => url)];
+  const uncertain = plugin && missing.some((url) => order.indexOf(url) <= order.indexOf(plugin.store));
+  return { version: uncertain ? undefined : plugin?.versions[0], complete: missing.length === 0 };
 }
 
 /** Sort the merged list ('date' is the creation date, 'updated' the date of the last update). */
