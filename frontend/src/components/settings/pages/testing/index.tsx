@@ -1,34 +1,22 @@
 import {
   DialogBody,
-  DialogButton,
   DialogControlsSection,
   DialogControlsSectionHeader,
   Focusable,
-  IconsModule,
   Menu,
   MenuItem,
-  NavEntryPositionPreferences,
-  Navigation,
-  SteamSpinner,
   showContextMenu,
   showModal,
 } from '@decky/ui';
-import { ComponentType, ExoticComponent, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  FaCaretDown,
-  FaClock,
-  FaDownload,
-  FaInfo,
-  FaSortAmountDownAlt,
-  FaSortAmountUpAlt,
-  FaSyncAlt,
-  FaUser,
-} from 'react-icons/fa';
+import { FaCaretDown, FaSortAmountDownAlt, FaSortAmountUpAlt } from 'react-icons/fa';
 
-import { ICON_BUTTON_STYLE, UI_COLORS } from '../../../../utils/uiStyles';
+import { UI_COLORS } from '../../../../utils/uiStyles';
 import { useDeckyState } from '../../../DeckyState';
 import TestingInstallModal from '../../../modals/TestingInstallModal';
+import PluginPullRequests from './PluginPullRequests';
+import PullRequestRow, { formatDate } from './PullRequestRow';
 
 interface TestingVersion {
   id: number;
@@ -42,23 +30,10 @@ interface TestingVersion {
 
 type SortField = 'updated' | 'opened' | 'number' | 'author' | 'title';
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-
-// Fork: Steam's own icons from @decky/ui's IconsModule, validated before rendering.
-const steamIcons = IconsModule as Record<string, unknown> | undefined;
-const getRenderableIcon = (icon: unknown): ComponentType | ExoticComponent | undefined =>
-  typeof icon === 'function' || (typeof icon === 'object' && icon !== null && '$$typeof' in icon)
-    ? (icon as ComponentType | ExoticComponent)
-    : undefined;
-const SteamAuthorIcon = getRenderableIcon(steamIcons?.User);
-const SteamClockIcon = getRenderableIcon(steamIcons?.Clock);
-const SteamUpdatedIcon = getRenderableIcon(steamIcons?.Reload);
-
 const getTestingVersions = DeckyBackend.callable<[], TestingVersion[]>('updater/get_testing_versions');
 const downloadTestingVersion = DeckyBackend.callable<[pr_id: number, sha: string]>('updater/download_testing_version');
 
-export default function TestingVersionList() {
+function LoaderPullRequests() {
   const { t } = useTranslation();
   const { isLoaderUpdating, setIsLoaderUpdating } = useDeckyState();
 
@@ -172,192 +147,121 @@ export default function TestingVersionList() {
     );
   };
 
-  if (loading) {
+  if (loading || loadingError || testingVersions.length === 0) {
     return (
-      <>
-        <SteamSpinner background="transparent">{t('Testing.loading')}</SteamSpinner>
-      </>
-    );
-  }
-
-  if (loadingError) {
-    return (
-      <DialogBody>
-        <p>
-          {t('Testing.load_error')}: {loadingError}
+      <DialogControlsSection>
+        <DialogControlsSectionHeader>{t('Testing.header')}</DialogControlsSectionHeader>
+        <p style={{ padding: '0 8px' }}>
+          {loading
+            ? t('Testing.loading')
+            : loadingError
+              ? `${t('Testing.load_error')}: ${loadingError}`
+              : t('Testing.no_prs', { defaultValue: 'No open PRs found' })}
         </p>
-      </DialogBody>
-    );
-  }
-
-  if (testingVersions.length === 0) {
-    return (
-      <DialogBody>
-        <p>{t('Testing.no_prs', { defaultValue: 'No open PRs found' })}</p>
-      </DialogBody>
+      </DialogControlsSection>
     );
   }
 
   return (
-    <DialogBody>
-      <DialogControlsSection>
-        <DialogControlsSectionHeader>{t('Testing.header')}</DialogControlsSectionHeader>
-        <Focusable style={{ display: 'flex', alignItems: 'center', padding: '8px 8px 0' }}>
-          <span
-            style={{
-              color: UI_COLORS.textPrimary,
-              fontSize: '16px',
-              fontWeight: 500,
-              lineHeight: '20px',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {t('Testing.items')}
-          </span>
-          <span
-            style={{
-              color: UI_COLORS.textSub,
-              fontSize: '16px',
-              fontWeight: 500,
-              lineHeight: '20px',
-              marginLeft: '8px',
-            }}
-          >
-            {testingVersions.length}
-          </span>
-          <div
-            aria-hidden="true"
-            style={{
-              flexGrow: 1,
-              height: '2px',
-              margin: '0 10px',
-              backgroundColor: 'rgba(103, 112, 123, 0.3)',
-            }}
-          />
-          <Focusable
-            role="button"
-            aria-label={sortLabel}
-            aria-haspopup="menu"
-            onActivate={(e) => openSortMenu(e.currentTarget)}
-            focusClassName="decky-testing-focus"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              height: '28px',
-              padding: '4px 0',
-              marginTop: '1px',
-              cursor: 'pointer',
-            }}
-          >
-            <FaCaretDown size={16} style={{ margin: '2px 8px 2px 0', flexShrink: 0 }} />
-            <span style={{ fontSize: '16px', lineHeight: '20px', whiteSpace: 'nowrap' }}>{sortLabel}</span>
-          </Focusable>
-          <Focusable
-            role="button"
-            aria-label={sortDescending ? t('Testing.sort_ascending') : t('Testing.sort_descending')}
-            onActivate={() => setSortDescending((descending) => !descending)}
-            focusClassName="decky-testing-focus"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '28px',
-              height: '28px',
-              marginLeft: '13px',
-              flexShrink: 0,
-              cursor: 'pointer',
-            }}
-          >
-            {sortDescending ? (
-              <FaSortAmountDownAlt aria-hidden="true" size={16} />
-            ) : (
-              <FaSortAmountUpAlt aria-hidden="true" size={16} />
-            )}
-          </Focusable>
+    <DialogControlsSection>
+      <DialogControlsSectionHeader>{t('Testing.header')}</DialogControlsSectionHeader>
+      <Focusable style={{ display: 'flex', alignItems: 'center', padding: '8px 8px 0' }}>
+        <span
+          style={{
+            color: UI_COLORS.textPrimary,
+            fontSize: '16px',
+            fontWeight: 500,
+            lineHeight: '20px',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {t('Testing.items')}
+        </span>
+        <span
+          style={{
+            color: UI_COLORS.textSub,
+            fontSize: '16px',
+            fontWeight: 500,
+            lineHeight: '20px',
+            marginLeft: '8px',
+          }}
+        >
+          {testingVersions.length}
+        </span>
+        <div
+          aria-hidden="true"
+          style={{
+            flexGrow: 1,
+            height: '2px',
+            margin: '0 10px',
+            backgroundColor: 'rgba(103, 112, 123, 0.3)',
+          }}
+        />
+        <Focusable
+          role="button"
+          aria-label={sortLabel}
+          aria-haspopup="menu"
+          onActivate={(e) => openSortMenu(e.currentTarget)}
+          focusClassName="decky-testing-focus"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            height: '28px',
+            padding: '4px 0',
+            marginTop: '1px',
+            cursor: 'pointer',
+          }}
+        >
+          <FaCaretDown size={16} style={{ margin: '2px 8px 2px 0', flexShrink: 0 }} />
+          <span style={{ fontSize: '16px', lineHeight: '20px', whiteSpace: 'nowrap' }}>{sortLabel}</span>
         </Focusable>
-        <ul style={{ listStyleType: 'none', padding: '0', margin: '0' }}>
-          {sortedVersions.map((version) => {
-            return (
-              <li key={`${version.id}_${version.name}`}>
-                <div style={{ display: 'flex', alignItems: 'center', minHeight: '58px', padding: '6px 8px' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
-                    <div
-                      style={{
-                        color: UI_COLORS.textPrimary,
-                        fontSize: '16px',
-                        fontWeight: 500,
-                        lineHeight: '20px',
-                        marginBottom: '4px',
-                      }}
-                    >
-                      {version.name}
-                    </div>
-                    <div
-                      style={{
-                        color: UI_COLORS.textSub,
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        lineHeight: '22px',
-                        letterSpacing: '0.5px',
-                        textTransform: 'uppercase',
-                      }}
-                    >
-                      <span className="decky-testing-icon">{SteamAuthorIcon ? <SteamAuthorIcon /> : <FaUser />}</span>
-                      {t('Testing.author', { author: version.author ?? '' })}
-                      {' · '}
-                      <span className="decky-testing-icon">{SteamClockIcon ? <SteamClockIcon /> : <FaClock />}</span>
-                      {t('Testing.opened', { date: formatDate(version.created_at) })}
-                      {' · '}
-                      <span className="decky-testing-icon">
-                        {SteamUpdatedIcon ? <SteamUpdatedIcon /> : <FaSyncAlt />}
-                      </span>
-                      {t('Testing.updated', { date: formatDate(version.updated_at) })}
-                    </div>
-                  </div>
-                  <span
-                    style={{
-                      color: UI_COLORS.textPrimary,
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      lineHeight: '22px',
-                      letterSpacing: '0.5px',
-                      textTransform: 'uppercase',
-                      whiteSpace: 'nowrap',
-                      maxWidth: '35%',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      margin: '0 8px',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {sortValue(version)}
-                  </span>
-                  <Focusable
-                    style={{ display: 'flex', gap: '8px', height: '40px', flexShrink: 0 }}
-                    navEntryPreferPosition={NavEntryPositionPreferences.MAINTAIN_X}
-                  >
-                    <DialogButton
-                      style={ICON_BUTTON_STYLE}
-                      aria-label={t('Testing.install')}
-                      disabled={isLoaderUpdating}
-                      onClick={() => openInstallModal(version)}
-                    >
-                      <FaDownload aria-hidden="true" style={{ display: 'block' }} />
-                    </DialogButton>
-                    <DialogButton
-                      style={ICON_BUTTON_STYLE}
-                      aria-label={t('Testing.info')}
-                      onClick={() => Navigation.NavigateToExternalWeb(version.link)}
-                    >
-                      <FaInfo aria-hidden="true" style={{ display: 'block' }} />
-                    </DialogButton>
-                  </Focusable>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </DialogControlsSection>
+        <Focusable
+          role="button"
+          aria-label={sortDescending ? t('Testing.sort_ascending') : t('Testing.sort_descending')}
+          onActivate={() => setSortDescending((descending) => !descending)}
+          focusClassName="decky-testing-focus"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '28px',
+            height: '28px',
+            marginLeft: '13px',
+            flexShrink: 0,
+            cursor: 'pointer',
+          }}
+        >
+          {sortDescending ? (
+            <FaSortAmountDownAlt aria-hidden="true" size={16} />
+          ) : (
+            <FaSortAmountUpAlt aria-hidden="true" size={16} />
+          )}
+        </Focusable>
+      </Focusable>
+      <ul style={{ listStyleType: 'none', padding: '0', margin: '0' }}>
+        {sortedVersions.map((version) => (
+          <PullRequestRow
+            key={`${version.id}_${version.name}`}
+            title={version.name}
+            link={version.link}
+            author={version.author ?? ''}
+            createdAt={version.created_at}
+            updatedAt={version.updated_at}
+            value={sortValue(version)}
+            installDisabled={isLoaderUpdating}
+            onInstall={() => openInstallModal(version)}
+          />
+        ))}
+      </ul>
+    </DialogControlsSection>
+  );
+}
+
+export default function TestingPage() {
+  return (
+    <DialogBody>
+      <LoaderPullRequests />
+      <PluginPullRequests />
       <style>{`
 .decky-testing-focus {
   outline: 2px solid rgba(255, 255, 255, 0.8);

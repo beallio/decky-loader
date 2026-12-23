@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { FaDownload, FaEllipsisH, FaRecycle } from 'react-icons/fa';
 
 import { InstallType, disablePlugin, enablePlugin } from '../../../../plugin';
+import { activeTestingRecord } from '../../../../pluginTesting';
 import {
   StorePluginVersion,
   getPluginList,
@@ -26,6 +27,7 @@ import { useSetting } from '../../../../utils/hooks/useSetting';
 import { getPluginDisplayName } from '../../../../utils/pluginHelpers';
 import { ICON_BUTTON_STYLE } from '../../../../utils/uiStyles';
 import { useDeckyState } from '../../../DeckyState';
+import ReturnToStore from '../../ReturnToStore';
 import PluginListLabel from './PluginListLabel';
 
 async function reinstallPlugin(pluginName: string, currentVersion?: string) {
@@ -41,6 +43,7 @@ type PluginTableData = PluginData & {
   name: string;
   disabled: boolean;
   frozen: boolean;
+  testing: boolean;
   onFreeze(): void;
   onUnfreeze(): void;
   hidden: boolean;
@@ -61,8 +64,20 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
     return null;
   }
 
-  const { name, update, version, onHide, onShow, hidden, onFreeze, onUnfreeze, frozen, isDeveloper, disabled } =
-    props.entry.data;
+  const {
+    name,
+    update,
+    version,
+    onHide,
+    onShow,
+    hidden,
+    onFreeze,
+    onUnfreeze,
+    frozen,
+    isDeveloper,
+    disabled,
+    testing,
+  } = props.entry.data;
 
   const showCtxMenu = (e: MouseEvent | GamepadEvent) => {
     showContextMenu(
@@ -126,7 +141,9 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
 
   return (
     <Focusable navEntryPreferPosition={NavEntryPositionPreferences.MAINTAIN_X} style={{ display: 'flex', gap: '8px' }}>
-      {update ? (
+      {testing ? (
+        <ReturnToStore name={name} />
+      ) : update ? (
         <DialogButton
           style={{ height: '40px', minWidth: '60px' }}
           onClick={() => requestPluginInstall(name, update, InstallType.UPDATE)}
@@ -171,6 +188,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
     setPluginOrder,
     frozenPlugins,
     hiddenPlugins,
+    testingBuilds,
     sortPlugins,
   } = useDeckyState();
   const [_, setPluginOrderSetting] = useSetting<string[]>(
@@ -199,6 +217,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
       installedPlugins.map(({ name, version }) => {
         const frozen = frozenPlugins.includes(name);
         const hidden = hiddenPlugins.includes(name);
+        const testing = activeTestingRecord(testingBuilds, { name, version });
 
         return {
           label: (
@@ -207,6 +226,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
               frozen={frozen}
               hidden={hidden}
               version={version}
+              testingPr={testing?.pr}
               disabled={disabledPlugins.find((p) => p.name == name) !== undefined}
             />
           ),
@@ -216,6 +236,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
             disabled: disabledPlugins.some((disabledPlugin) => disabledPlugin.name === name),
             frozen,
             hidden,
+            testing: testing !== undefined,
             isDeveloper,
             version,
             update: updates?.get(name),
@@ -227,7 +248,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
         };
       }),
     );
-  }, [installedPlugins, updates, hiddenPlugins, disabledPlugins, sortPlugins, sortedPlugins]);
+  }, [installedPlugins, updates, hiddenPlugins, disabledPlugins, testingBuilds, sortPlugins, sortedPlugins]);
 
   if (installedPlugins.length === 0) {
     return (

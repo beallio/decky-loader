@@ -41,6 +41,7 @@ import VRDashboardBarHook from './hooks/vr-dashboard-bar';
 import Logger from './logger';
 import { NotificationService } from './notification-service';
 import { DisabledPlugin, InstallType, Plugin, PluginLoadType } from './plugin';
+import { TestingRecord, TestingRecords, activeTestingRecord } from './pluginTesting';
 import { RightStickNavigationService } from './right-stick-navigation';
 import { PluginUpdateMapping, checkForPluginUpdatesWithStatus } from './store';
 import { createUpdateCheckDeduplicator } from './storeSources';
@@ -107,6 +108,11 @@ class PluginLoader extends Logger {
       const { updates, complete } = await checkForPluginUpdatesWithStatus(
         this.deckyState.publicState().installedPlugins.filter((p) => !frozenPlugins.includes(p.name)),
       );
+      // Fork: no updates for a pull request build. Checked last, because one may be installed meanwhile.
+      const { installedPlugins, testingBuilds } = this.deckyState.publicState();
+      for (const plugin of installedPlugins) {
+        if (activeTestingRecord(testingBuilds, plugin)) updates.delete(plugin.name);
+      }
       this.deckyState.setUpdates(updates);
       return { value: updates, complete };
     } catch (error) {
@@ -128,6 +134,10 @@ class PluginLoader extends Logger {
       this.addMultiplePluginsInstallPrompt.bind(this),
     );
     DeckyBackend.addEventListener('loader/root_plugin_install_prompt', this.addRootPluginInstallPrompt.bind(this));
+    DeckyBackend.addEventListener('loader/plugin_testing_changed', (records: TestingRecords) => {
+      this.deckyState.setTestingBuilds(records);
+      this.checkPluginUpdates();
+    });
     DeckyBackend.addEventListener('updater/update_download_percentage', () => {
       this.deckyState.setIsLoaderUpdating(true);
     });
@@ -216,7 +226,14 @@ class PluginLoader extends Logger {
 
     this.initPluginBackendAPI();
 
-    Promise.all([this.getUserInfo(), this.updateVersion()])
+    Promise.all([
+      this.getUserInfo(),
+      this.updateVersion(),
+      // Before the first update check, which must know the pull request builds.
+      getSetting<TestingRecords>('pluginTestingBuilds', {}).then((records) =>
+        this.deckyState.setTestingBuilds(records),
+      ),
+    ])
       .then(() => this.loadPlugins())
       .then(() => this.log('Initialized'))
       .then(() => {
@@ -390,6 +407,7 @@ class PluginLoader extends Logger {
     request_id: string,
     hash: string,
     install_type: number,
+    testing: TestingRecord | null = null,
   ) {
     if (this.pendingDirectInstall) {
       const resolve = this.pendingDirectInstall;
@@ -397,8 +415,13 @@ class PluginLoader extends Logger {
       resolve(request_id);
       return;
     }
+    const { installedPlugins, testingBuilds } = this.deckyState.publicState();
     showModal(
       <PluginInstallModal
+        testing={testing}
+        leavesTesting={
+          !testing && installedPlugins.some((p) => p.name === artifact && activeTestingRecord(testingBuilds, p))
+        }
         artifact={artifact}
         version={version}
         hash={hash}

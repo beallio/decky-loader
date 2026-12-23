@@ -17,7 +17,7 @@ use zip::ZipArchive;
 
 use crate::{
     backend::{Backend, RpcError, dedupe_names},
-    platform,
+    platform, plugin_testing,
     workers::WorkerError,
 };
 
@@ -37,6 +37,8 @@ struct InstallRequest {
     install_type: u64,
     /// The store that lists this plugin; it gets the install count. None for URL or file installs.
     store_url: Option<String>,
+    /// The pull request of a testing build: shown in the install window, then saved as the record.
+    testing: Option<Value>,
 }
 
 impl InstallRequest {
@@ -226,6 +228,7 @@ impl Drop for FilesystemReplacement {
 #[derive(Clone)]
 struct PluginCandidate {
     name: String,
+    version: Option<String>,
     requires_root: bool,
 }
 
@@ -341,7 +344,35 @@ impl PluginManager {
                         .ok_or_else(|| RpcError::invalid("argument 5 must be a string"))
                 })
                 .transpose()?,
+            testing: None,
         };
+        self.prompt_install(backend, request).await;
+        Ok(())
+    }
+
+    /// Opens the install window for a plugin's pull request build.
+    pub async fn request_testing(
+        &self,
+        backend: &Backend,
+        name: &str,
+        version: &str,
+        artifact: &str,
+        sha256: &str,
+        testing: Value,
+    ) {
+        let request = InstallRequest {
+            artifact: artifact.to_owned(),
+            name: name.to_owned(),
+            version: version.to_owned(),
+            hash: Value::String(sha256.to_owned()),
+            install_type: INSTALL_TYPE_OVERWRITE,
+            store_url: None,
+            testing: Some(testing),
+        };
+        self.prompt_install(backend, request).await;
+    }
+
+    async fn prompt_install(&self, backend: &Backend, request: InstallRequest) {
         let request_id = Uuid::new_v4().to_string();
         self.install_requests
             .lock()
@@ -355,9 +386,9 @@ impl PluginManager {
                 Value::String(request_id),
                 request.hash,
                 Value::from(request.install_type),
+                request.testing.unwrap_or(Value::Null),
             ],
         );
-        Ok(())
     }
 
     async fn request_batch(&self, backend: &Backend, args: &[Value]) -> Result<(), RpcError> {
@@ -450,14 +481,13 @@ impl PluginManager {
         );
         download_info(backend, 5, "Store.download_progress_info.start");
         let _pause = backend.registry.pause_live_reload();
-        let result = self.perform_install(backend, &request).await;
-        if let Ok(installed_name) = &result {
-            backend.emit(
-                "loader/plugin_download_finish",
-                vec![Value::String(installed_name.clone())],
-            );
-        }
-        result.map(|_| ())
+        let installed_name = self.perform_install(backend, &request).await?;
+        let recorded = plugin_testing::set_record(backend, &installed_name, request.testing).await;
+        backend.emit(
+            "loader/plugin_download_finish",
+            vec![Value::String(installed_name)],
+        );
+        recorded
     }
 
     async fn perform_install(
@@ -519,6 +549,9 @@ impl PluginManager {
                 "Plugin archive contains {}, expected {}",
                 candidate.name, request.name
             )));
+        }
+        if request.testing.is_some() {
+            check_testing_candidate(&plugin_root, request, &candidate)?;
         }
         let installed_name = candidate.name.clone();
         if candidate.requires_root && platform::effective_user_ids().0 != 0 {
@@ -990,6 +1023,10 @@ impl PluginManager {
                 (!rollback_error.is_empty()).then(|| rollback_error.join("; ")),
             )));
         }
+        // The plugin is gone; a record that stays behind is ignored, so do not fail the uninstall.
+        if let Err(error) = plugin_testing::set_record(backend, name, None).await {
+            eprintln!("Could not remove the PR build record of {name}: {error:?}");
+        }
         Ok(Value::Null)
     }
 
@@ -1124,6 +1161,9 @@ fn optional_install_type(args: &[Value], index: usize, default: u64) -> Result<u
     }
 }
 
+/// `InstallType.OVERWRITE` in `frontend/src/plugin.ts`.
+const INSTALL_TYPE_OVERWRITE: u64 = 4;
+
 fn parse_install_type(value: &Value) -> Result<u64, RpcError> {
     value
         .as_u64()
@@ -1169,6 +1209,7 @@ fn parse_batch_request(value: &Value) -> Result<InstallRequest, RpcError> {
                 })
             })
             .transpose()?,
+        testing: None,
     })
 }
 
@@ -1506,6 +1547,30 @@ fn extract_archive_file(
     Ok(())
 }
 
+/// A testing build must replace an installed plugin, have the version that its record will name,
+/// and keep the root flag: `FilesystemReplacement::finish` cannot delete a root-owned old folder.
+fn check_testing_candidate(
+    plugin_root: &Path,
+    request: &InstallRequest,
+    candidate: &PluginCandidate,
+) -> Result<(), RpcError> {
+    let name = &request.name;
+    let installed = find_plugin_directory(plugin_root, name)?
+        .ok_or_else(|| RpcError::failure(format!("Plugin {name} is not installed")))?;
+    if candidate.version.as_ref() != Some(&request.version) {
+        return Err(RpcError::failure(format!(
+            "The PR build of {name} does not have the version {}",
+            request.version
+        )));
+    }
+    if candidate.requires_root != read_plugin_candidate(&installed)?.requires_root {
+        return Err(RpcError::failure(format!(
+            "This PR build changes whether {name} needs root. Uninstall {name} first, then install the build from its ZIP file."
+        )));
+    }
+    Ok(())
+}
+
 fn read_plugin_candidate(directory: &Path) -> Result<PluginCandidate, RpcError> {
     let plugin_json = read_json_file(&directory.join("plugin.json"))?;
     let object = plugin_json
@@ -1536,9 +1601,14 @@ fn read_plugin_candidate(directory: &Path) -> Result<PluginCandidate, RpcError> 
             "plugin.json api_version must be a non-negative integer",
         ));
     }
+    let mut version = None;
     if directory.join("package.json").is_file() {
         let package = read_json_file(&directory.join("package.json"))?;
-        if package.get("version").and_then(Value::as_str).is_none() {
+        version = package
+            .get("version")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        if version.is_none() {
             return Err(RpcError::failure(
                 "package.json must contain a string version",
             ));
@@ -1547,6 +1617,7 @@ fn read_plugin_candidate(directory: &Path) -> Result<PluginCandidate, RpcError> 
     let requires_root = flags.iter().any(|flag| flag.as_str() == Some("root"));
     Ok(PluginCandidate {
         name: name.to_owned(),
+        version,
         requires_root,
     })
 }
@@ -1579,7 +1650,7 @@ async fn remove_plugin_directory(backend: &Backend, directory: &Path) -> Result<
         .map_err(|error| error.to_string())
 }
 
-fn read_json_file(path: &Path) -> Result<Value, RpcError> {
+pub(crate) fn read_json_file(path: &Path) -> Result<Value, RpcError> {
     let bytes = fs::read(path).map_err(|error| {
         RpcError::failure(format!("Could not read {}: {error}", path.display()))
     })?;

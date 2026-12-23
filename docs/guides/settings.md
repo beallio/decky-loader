@@ -24,7 +24,11 @@ The **IP** setting for React DevTools accepts an IPv4 address. Enter four number
 
 ## Testing
 
-The **Testing** page lists pull request builds. They are not verified for functionality or security, and they may be outdated. You can sort the list by updated date, opened date, pull request number, author, or title.
+The **Testing** page lists pull request builds of Decky and of your installed plugins. They are not verified for functionality or security, and they may be outdated.
+
+### Decky builds
+
+You can sort the list by updated date, opened date, pull request number, author, or title.
 
 ![Testing page with pull request builds](../images/screenshots/settings-testing.png)
 
@@ -33,3 +37,16 @@ Select the sort label (for example **Updated**) to choose a sort field. Select t
 ![Sort menu on the Testing page](../images/screenshots/testing-sort-menu.png)
 
 To install a build and return to a regular update channel, see [Trying a Pull Request Build](./installation.md#trying-a-pull-request-build).
+
+### Plugin builds
+
+**Plugin pull requests** shows test builds of plugins that you have installed. A plugin appears only if its author publishes test builds. Select **Refresh** to look for new builds.
+
+1. Select the download button next to a pull request.
+2. Read the warning, then confirm. A test build can contain errors, and it can change the plugin's saved data.
+
+While a test build is installed, the **Plugins** page shows `PR #` and its number next to the plugin. Decky does not offer updates for the plugin until you leave the test build.
+
+To leave it, select **Return to store version** on the **Testing** or **Plugins** page. This installs the latest version from your stores, also if it is older. It does not undo changes to the plugin's saved data.
+
+Plugin authors: see [Publish Pull Request Builds of Your Plugin](./plugin-pr-builds.md).

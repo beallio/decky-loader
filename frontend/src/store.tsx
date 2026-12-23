@@ -211,6 +211,23 @@ export async function getPluginList(
   return { ...merge(results), stale, fetchedAt, updateRequired };
 }
 
+/** Fork: the GitHub repository of each plugin in the saved store lists. Does not ask the stores. */
+export async function savedStoreRepositories(): Promise<Record<string, string>> {
+  const sources = storeSources(await getStoreSettings());
+  const lists = sources.map((source) => ({ source, value: savedLists.get(source.url)?.plugins ?? null }));
+  return Object.fromEntries(
+    mergePluginLists(lists).plugins.flatMap(({ name, repoUrl }) => (repoUrl ? [[name, repoUrl]] : [])),
+  );
+}
+
+/** Fork: the latest version from the store that provides a plugin; `complete` is false if a store did not answer. */
+export async function latestStoreVersion(
+  name: string,
+): Promise<{ version: StorePluginVersion | undefined; complete: boolean }> {
+  const { plugins, failed } = await getPluginList();
+  return { version: plugins.find((plugin) => plugin.name === name)?.versions[0], complete: failed.length === 0 };
+}
+
 async function fetchVersionList(storeURL: string, signal: AbortSignal): Promise<UpdateEndpointVersions> {
   // A GitHub repository has no /versions; its plugin list is small.
   if (!githubRepo(storeURL)) {

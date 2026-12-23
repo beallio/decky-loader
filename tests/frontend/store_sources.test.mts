@@ -117,6 +117,11 @@ test('a release with several .zip files is left out, in any asset order', () => 
   }
 });
 
+test('the pr-builds release is not a version, also when it has one .zip', () => {
+  const release = ghRelease('pr-builds', '2026-05-01T00:00:00Z', [ghZip('a')], { prerelease: true });
+  assert.deepEqual(githubRepoPlugins({ name: 'Plugin' }, [release]), []);
+});
+
 test('a repository store without an installable release lists nothing, and a bad plugin.json fails', () => {
   assert.deepEqual(githubRepoPlugins({ name: 'Plugin' }, [ghRelease('v1', '2026-01-01T00:00:00Z', [])]), []);
   assert.throws(() => githubRepoPlugins({ author: 'me' }, []));

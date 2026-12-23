@@ -36,6 +36,12 @@ dumps = decky.native.dumps if hasattr(decky, "native") else json.dumps
 
 ---
 
+## Pull Request Test Builds
+
+Users can install test builds of your pull requests from Decky's **Testing** page. Copy two files into your repository to publish them: see [Publish Pull Request Builds of Your Plugin](./plugin-pr-builds.md).
+
+---
+
 ## Native Rust / Compiled Backends
 
 You can ship a native compiled backend (such as Rust) instead of `main.py`, eliminating Python runtime startup and per-plugin Python memory overhead (see [Speed & Memory Benchmarks](./benchmarks.md#python-plugins-vs-native-rust-plugins)):

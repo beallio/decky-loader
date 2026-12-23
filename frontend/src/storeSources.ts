@@ -87,6 +87,8 @@ export function githubRepoPlugins(pluginJson: unknown, releases: unknown): Store
   let downloads = 0;
   for (const release of releases as GithubRelease[]) {
     if (release.draft !== false || typeof release.tag_name !== 'string') continue;
+    // Pull request builds are not versions; only the Testing page offers them.
+    if (release.tag_name === 'pr-builds') continue;
     // Only a release with exactly one .zip is used: with several, the plugin download is not known.
     const zips = (release.assets ?? []).filter(
       (asset) => typeof asset.name === 'string' && asset.name.toLowerCase().endsWith('.zip'),

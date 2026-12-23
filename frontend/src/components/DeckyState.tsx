@@ -2,6 +2,7 @@ import { FC, ReactNode, createContext, useContext, useEffect, useState } from 'r
 
 import { DEFAULT_NOTIFICATION_SETTINGS, NotificationSettings } from '../notification-service';
 import { DisabledPlugin, Plugin } from '../plugin';
+import { TestingRecords } from '../pluginTesting';
 import { PluginUpdateMapping } from '../store';
 import { VerInfo } from '../updater';
 
@@ -14,6 +15,7 @@ interface PublicDeckyState {
   rightStickNavigation: boolean;
   frozenPlugins: string[];
   hiddenPlugins: string[];
+  testingBuilds: TestingRecords;
   activePlugin: Plugin | null;
   updates: PluginUpdateMapping | null;
   hasLoaderUpdate?: boolean;
@@ -37,6 +39,7 @@ export class DeckyState {
   private _rightStickNavigation: boolean = false;
   private _frozenPlugins: string[] = [];
   private _hiddenPlugins: string[] = [];
+  private _testingBuilds: TestingRecords = {};
   private _activePlugin: Plugin | null = null;
   private _updates: PluginUpdateMapping | null = null;
   private _hasLoaderUpdate: boolean = false;
@@ -57,6 +60,7 @@ export class DeckyState {
       rightStickNavigation: this._rightStickNavigation,
       frozenPlugins: this._frozenPlugins,
       hiddenPlugins: this._hiddenPlugins,
+      testingBuilds: this._testingBuilds,
       activePlugin: this._activePlugin,
       updates: this._updates,
       hasLoaderUpdate: this._hasLoaderUpdate,
@@ -111,6 +115,11 @@ export class DeckyState {
 
   setHiddenPlugins(hiddenPlugins: string[]) {
     this._hiddenPlugins = hiddenPlugins;
+    this.notifyUpdate();
+  }
+
+  setTestingBuilds(testingBuilds: TestingRecords) {
+    this._testingBuilds = testingBuilds;
     this.notifyUpdate();
   }
 
