@@ -140,7 +140,10 @@ Decky, without following symlinks.
 
 - **Opt-in:** `bash install-to-deck.sh --enable-root-plugins`. It uses sudo once. It copies the
   verified runtime to the root location, writes the units and the config, and enables the
-  socket unit. Approving an installed root plugin copies it into new root-owned files and swaps
+  socket unit. It then connects to the socket as the user and needs an answer from the host; without
+  one it puts the previous files back and fails. The service starts the worker through
+  `/usr/bin/env`, because SELinux (Bazzite, Fedora) does not let systemd run a program that is stored
+  under `/home`. Approving an installed root plugin copies it into new root-owned files and swaps
   the folders, so a user process that held a plugin file open for writing cannot change the
   approved code. `--disable-root-plugins` first checks that every root-owned item in the user's
   homebrew folder (outside `services/`) can be handed back safely, then stops everything, removes
@@ -167,7 +170,10 @@ Decky, without following symlinks.
   `bash install-to-deck.sh --enable-root-plugins`. That script first backs up homebrew as the user and
   stops at a folder it cannot read. Root hosts before `v4.0.0-rust.6` can leave
   `settings/<plugin>` as `root:root 0700`; give it back first with
-  `sudo chown -R "$USER": ~/homebrew/settings/<plugin>`. Keep the `update-root-host` options and JSON reply
+  `sudo chown -R "$USER": ~/homebrew/settings/<plugin>`. On Bazzite and Fedora, SELinux can block the
+  host of releases up to `v4.0.0-rust.7`, so it cannot update itself, and on btrfs those releases store
+  a wrong tree hash, so the plugin does not start. The same installer command repairs both; an update
+  inside Decky does not approve a plugin again. Keep the `update-root-host` options and JSON reply
   compatible, because older root hosts call them. The enable, disable and update commands take one
   lock in `/run`, so only one of them changes the root host at a time. The update changes only files. The running host
   keeps serving; when a new connection arrives and it has no connection and no plugins, it exits

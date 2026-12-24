@@ -6054,7 +6054,9 @@ def _root_host_units(user: pwd.struct_passwd, group: str, runtime: Path, config:
             f'After={name}.socket\n\n'
             '[Service]\n'
             'Type=simple\n'
-            f'ExecStart={runtime / WORKER_EXECUTABLE} --root-host --config {config}\n'
+            # SELinux does not let systemd run a program that is stored under /home.
+            # It lets systemd run env, and env may run the worker.
+            f'ExecStart=/usr/bin/env {runtime / WORKER_EXECUTABLE} --root-host --config {config}\n'
             'KillMode=control-group\n'
             'Restart=no\n'
         ),
@@ -6365,6 +6367,35 @@ def _write_root_host_files(user: pwd.struct_passwd, homebrew: Path, state: Path,
     _systemctl({'unit': Path(f'{_root_host_unit_name(user)}.socket'), 'scope': 'system'}, 'daemon-reload')
 
 
+def _check_root_host_answers(user: pwd.struct_passwd, paths: dict[str, Any], timeout: float = 30) -> None:
+    """Fail unless the root host runs. Its socket unit starts even when the host cannot."""
+    name = _root_host_unit_name(user)
+    answered = False
+    try:
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.settimeout(timeout)
+            # The host accepts only this user.
+            previous = os.geteuid()
+            os.seteuid(user.pw_uid)
+            try:
+                connection.connect(str(ROOT_HOST_RUN / str(user.pw_uid) / 'root-host.sock'))
+            finally:
+                os.seteuid(previous)
+            connection.sendall(b'{"op":"list"}\n')
+            # Any reply will do; the host refuses requests before `hello`.
+            answered = bool(connection.recv(4096))
+    except (ConnectionResetError, BrokenPipeError):
+        pass
+    except OSError as error:
+        _fail(f'the root plugin service does not answer ({error}); see: journalctl -b -u {name}.service')
+    if not answered:
+        # The host serves one connection and closes others, so Decky may already be
+        # connected. Wait first, so that systemd has seen a host that stopped.
+        time.sleep(1)
+        if _systemctl(paths, 'is-active', f'{name}.service', check=False).returncode:
+            _fail(f'the root plugin service did not start; see: journalctl -b -u {name}.service')
+
+
 def _prune_root_runtimes(state: Path, keep: set[str]) -> None:
     for runtime in (state / 'runtimes').iterdir():
         if runtime.name not in keep and not runtime.is_symlink():
@@ -6403,6 +6434,8 @@ def _run_enable_root_plugins(args: argparse.Namespace) -> dict[str, object]:
     adopted: list[str] = []
     taken_from_user: list[str] = []
     snapshots: dict[Path, tuple[bytes, int] | None] | None = None
+    service = f'{_root_host_unit_name(user)}.service'
+    stopped = False
     try:
         runtime, manifest = _install_root_runtime(Path(args.bundle), user, state, created)
         plugins: dict[str, Any] = dict((_read_root_host_json(state / 'state.json') or {}).get('plugins') or {})
@@ -6416,13 +6449,22 @@ def _run_enable_root_plugins(args: argparse.Namespace) -> dict[str, object]:
         _write_json(state / 'state.json', {'plugins': plugins}, 0o644)
         _write_root_host_files(user, homebrew, state, runtime, manifest)
         # A running host keeps its old runtime until it stops; it holds no state.
-        _systemctl(paths, 'stop', f'{_root_host_unit_name(user)}.service', check=False)
+        stopped = True
+        _systemctl(paths, 'stop', service, check=False)
+        # Earlier failed starts must not count against this one.
+        _systemctl(paths, 'reset-failed', service, paths['unit'].name, check=False)
         _systemctl(paths, 'enable', '--now', paths['unit'].name)
+        _check_root_host_answers(user, paths)
         _prune_root_runtimes(state, {runtime.name})
     except BaseException:
         if snapshots is not None:
             try:
                 _restore_root_host(user, snapshots)
+                if stopped and snapshots[_root_host_unit_paths(user)[0]] is not None:
+                    # Go back to the old runtime; failed starts can also have stopped the socket.
+                    _systemctl(paths, 'stop', service, check=False)
+                    _systemctl(paths, 'reset-failed', service, paths['unit'].name, check=False)
+                    _systemctl(paths, 'restart', paths['unit'].name, check=False)
             except (OSError, InstallerError) as error:
                 print(f'install.py: could not restore the root plugin service files: {error}', file=sys.stderr)
         # Give back only what the user owned before; the host refuses approved plugins that root does not own.
