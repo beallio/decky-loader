@@ -1,10 +1,13 @@
 """Security checks of the root plugin host that run without root."""
 
+import fcntl
 import json
 import os
+import signal
 import socket
 import sys
 import tempfile
+import threading
 import types
 import unittest
 from pathlib import Path
@@ -62,6 +65,33 @@ class TreeHashTest(unittest.TestCase):
             current = self.hash()
             self.assertNotIn(current, seen)
             seen.add(current)
+
+    def test_hashes_files_added_after_the_folder_was_opened(self) -> None:
+        # btrfs: a descriptor opened while the folder was empty lists nothing.
+        expected = self.hash()
+        real_scandir = os.scandir
+        directory_fd = os.open(self.plugin, os.O_RDONLY | os.O_DIRECTORY)
+        # This flag marks the descriptor and its duplicates, but not a new open of the folder.
+        fcntl.fcntl(directory_fd, fcntl.F_SETFL, os.O_NONBLOCK)
+        try:
+            with tempfile.TemporaryDirectory() as empty:
+                def scandir(target: int) -> Any:
+                    stale = fcntl.fcntl(target, fcntl.F_GETFL) & os.O_NONBLOCK
+                    return real_scandir(empty if stale else target)
+
+                with mock.patch.object(root_host.os, "scandir", side_effect=scandir):
+                    self.assertEqual(root_host.plugin_tree_sha256(directory_fd, owner_uid=self.owner), expected)
+        finally:
+            os.close(directory_fd)
+
+    def test_refuses_an_empty_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as empty:
+            directory_fd = os.open(empty, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                with self.assertRaisesRegex(root_host.RootHostError, "empty"):
+                    root_host.plugin_tree_sha256(directory_fd, owner_uid=self.owner)
+            finally:
+                os.close(directory_fd)
 
     def test_refuses_what_another_user_could_change(self) -> None:
         cases = [
@@ -154,6 +184,29 @@ class ProtocolTest(unittest.TestCase):
         host.drop_connection()
         first.close()
         second.close()
+
+    def test_a_new_connection_replaces_one_that_closed_at_the_same_time(self) -> None:
+        host = self.host(os.getuid(), {})
+        self.connect(host).close()
+        second = socket.socket(socket.AF_UNIX)
+        self.addCleanup(second.close)
+        second.settimeout(5)
+        second.connect(str(self.homebrew / "host.sock"))
+        second.sendall(b'{"op":"list"}\n')
+        replies: list[bytes] = []
+
+        def read_reply() -> None:
+            replies.append(second.recv(4096))
+            second.close()
+
+        for number in (signal.SIGTERM, signal.SIGINT, signal.SIGCHLD):
+            self.addCleanup(signal.signal, number, signal.getsignal(number))
+        reader = threading.Thread(target=read_reply)
+        reader.start()
+        with mock.patch.object(root_host, "IDLE_EXIT_SECONDS", 0.2):
+            host.run()
+        reader.join()
+        self.assertIn(b"hello", replies[0])
 
     def test_requests_before_hello_are_refused(self) -> None:
         host = self.host(os.getuid(), {})

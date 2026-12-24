@@ -1436,7 +1436,11 @@ PY
         fi
     fi
     "${sudo_args[@]}" python3 -B "$kit/install.py" enable-root-plugins --bundle "$stage/bundle" \
-        --homebrew "$homebrew" --user "$user" "${adopt_args[@]}"
+        --homebrew "$homebrew" --user "$user" "${adopt_args[@]}" || {
+        # The attempt stopped the root plugins that ran before; Decky starts them again.
+        systemctl --user restart -- "$unit" || true
+        fail 'Decky is installed, but root plugin support could not be turned on. See the message above.'
+    }
     systemctl --user restart -- "$unit" || fail "Could not restart $unit"
     printf 'Root plugin support is on.\n'
 }

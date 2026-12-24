@@ -9,6 +9,7 @@ import json
 import os
 import pwd
 import shlex
+import socket
 import subprocess
 import sys
 import tempfile
@@ -1793,6 +1794,97 @@ class UserServiceInstallerTests(unittest.TestCase):
                 self.assertFalse(new_runtime.exists())
                 # The socket did not exist before, so a socket this command enabled is disabled again.
                 self.assertIn(("disable", "--now", socket.name), calls)
+
+    def test_root_host_check_needs_a_running_host(self):
+        user = pwd.getpwuid(os.geteuid())
+        paths = {"unit": Path("root.socket"), "scope": "system"}
+        for case, active, error in (
+            ("replies", False, None),
+            ("closes", True, None),
+            ("closes", False, "did not start"),
+            ("silent", True, "does not answer"),
+            ("missing", True, "does not answer"),
+            ("refused", True, "does not answer"),
+        ):
+            with self.subTest(case=case, active=active), tempfile.TemporaryDirectory() as temporary:
+                run = Path(temporary)
+                (run / str(user.pw_uid)).mkdir()
+                finished = threading.Event()
+
+                def serve(listener):
+                    connection, _ = listener.accept()
+                    with connection:
+                        if case == "replies":
+                            connection.recv(100)
+                            connection.sendall(b'{"ok":false}\n')
+                        elif case == "silent":
+                            finished.wait(5)
+
+                with socket.socket(socket.AF_UNIX) as listener:
+                    thread = threading.Thread(target=serve, args=(listener,))
+                    if case != "missing":
+                        listener.bind(str(run / str(user.pw_uid) / "root-host.sock"))
+                    if case not in ("missing", "refused"):
+                        listener.listen()
+                        listener.settimeout(5)
+                        thread.start()
+                    result = subprocess.CompletedProcess([], 0 if active else 3, "", "")
+                    with (
+                        patch.object(installer, "ROOT_HOST_RUN", run),
+                        patch.object(installer, "_systemctl", return_value=result),
+                    ):
+                        try:
+                            if error:
+                                with self.assertRaisesRegex(installer.InstallerError, error):
+                                    installer._check_root_host_answers(user, paths, timeout=0.5)
+                            else:
+                                installer._check_root_host_answers(user, paths, timeout=5)
+                        finally:
+                            finished.set()
+                            if thread.ident:
+                                thread.join()
+
+    def test_root_host_unit_starts_a_system_program_for_selinux(self):
+        user = pwd.getpwuid(os.geteuid())
+        units = installer._root_host_units(user, "deck", Path("/home/x/runtimes/new"), Path("/home/x/config.json"))
+        command = next(line for line in units[f"{installer._root_host_unit_name(user)}.service"].splitlines()
+                       if line.startswith("ExecStart="))
+        self.assertTrue(command.startswith("ExecStart=/usr/bin/"), command)
+        self.assertIn("/home/x/runtimes/new/DeckyPluginWorker --root-host", command)
+
+    def test_root_host_that_does_not_start_puts_the_old_one_back(self):
+        user = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            state = root / "root-host" / str(user.pw_uid)
+            (state / "runtimes" / "old").mkdir(parents=True)
+            units = root / "systemd"
+            units.mkdir()
+            name = installer._root_host_unit_name(user)
+            for suffix in ("socket", "service"):
+                (units / f"{name}.{suffix}").write_text("old unit\n", encoding="utf-8")
+            calls = []
+
+            def systemctl(paths, *arguments, **options):
+                calls.append((arguments, (units / f"{name}.service").read_text(encoding="utf-8") == "old unit\n"))
+                return subprocess.CompletedProcess(arguments, 0, "", "")
+
+            args = argparse.Namespace(user=user.pw_name, homebrew=str(root), bundle="/bundle", adopt=None)
+            with (
+                patch.object(installer, "_require_root"),
+                patch.object(installer, "_homebrew_path", return_value=root),
+                patch.object(installer, "ROOT_HOST_STATE", root / "root-host"),
+                patch.object(installer, "ROOT_HOST_UNIT_DIRECTORY", units),
+                patch.object(installer, "_install_root_runtime", return_value=(state / "runtimes" / "new", {})),
+                patch.object(installer, "_read_root_host_json", return_value=None),
+                patch.object(installer, "_systemctl", side_effect=systemctl),
+                patch.object(installer, "_check_root_host_answers", side_effect=installer.InstallerError("did not start")),
+            ):
+                with self.assertRaisesRegex(installer.InstallerError, "did not start"):
+                    installer._run_enable_root_plugins(args)
+            self.assertTrue((state / "runtimes" / "old").is_dir())
+            # The old socket starts again only after the old units are back.
+            self.assertEqual(calls[-1], (("restart", f"{name}.socket"), True))
 
     def test_failed_root_enable_gives_back_only_plugins_the_user_owned(self):
         user = pwd.getpwuid(os.geteuid())

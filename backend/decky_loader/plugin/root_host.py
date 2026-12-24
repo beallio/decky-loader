@@ -117,7 +117,14 @@ def plugin_tree_sha256(directory_fd: int, *, owner_uid: int = 0) -> str:
     """
     _check_entry(os.fstat(directory_fd), owner_uid, "")
     records: list[bytes] = []
-    _walk(directory_fd, "", owner_uid, records)
+    # On btrfs an open folder does not list files that were added after it was opened.
+    fresh_fd = os.open(".", _DIRECTORY_FLAGS, dir_fd=directory_fd)
+    try:
+        _walk(fresh_fd, "", owner_uid, records)
+    finally:
+        os.close(fresh_fd)
+    if not records:
+        raise RootHostError("the plugin folder is empty")
     digest = hashlib.sha256()
     for record in sorted(records):
         digest.update(record)
@@ -943,7 +950,10 @@ class Host:
             if metadata["name"] != approved.get("name"):
                 raise RootHostError(f"{directory} is not the plugin that was approved")
             if plugin_tree_sha256(directory_fd) != approved.get("tree_sha256"):
-                raise RootHostError(f"{directory} changed after it was approved; approve it again")
+                raise RootHostError(
+                    f"{directory} does not match its approval; reinstall it, or run "
+                    "`bash install-to-deck.sh --enable-root-plugins` to approve it again"
+                )
             _ensure_root_directory(self.config.mount_root, 0o755)
             target = self.config.mount_root / directory
             _ensure_root_directory(target, 0o755)
@@ -1085,6 +1095,9 @@ class Host:
                             break
                 if self.stopping:
                     break
+                # First see that the old connection closed, or its replacement is refused.
+                if self.connection is not None and self.connection in readable:
+                    self.read_connection()
                 if self.listener in readable:
                     if self.should_restart():
                         # Leave the waiting connection to the next start, which
@@ -1092,8 +1105,6 @@ class Host:
                         print("DeckyRootHost: restarting into the updated root runtime", file=sys.stderr, flush=True)
                         break
                     self.accept()
-                if self.connection is not None and self.connection in readable:
-                    self.read_connection()
             return 0
         finally:
             signal.set_wakeup_fd(-1)
