@@ -99,15 +99,19 @@ def main():
         archive_directory = Path(os.environ['FAKE_BACKUP_DIR']).resolve()
         if homebrew in archive_directory.parents or archive_directory == homebrew:
             raise RuntimeError('backup is inside homebrew')
-        archives = list(archive_directory.glob('homebrew-*.tar'))
-        if not archives:
-            raise RuntimeError('backup was not completed before activation')
-        with tarfile.open(archives[0], 'r') as archive:
-            members = set(archive.getnames())
-        if 'homebrew/plugins/Demo/main.py' not in members:
-            raise RuntimeError('plugin data was omitted from the archive')
-        if 'homebrew/settings/loader.json' not in members:
-            raise RuntimeError('settings data was omitted from the archive')
+        if os.environ.get('FAKE_EXPECT_NO_BACKUP') == '1':
+            if archive_directory.exists() and list(archive_directory.glob('homebrew-*.tar*')):
+                raise RuntimeError('backup should have been skipped')
+        else:
+            archives = list(archive_directory.glob('homebrew-*.tar.gz'))
+            if not archives:
+                raise RuntimeError('backup was not completed before activation')
+            with tarfile.open(archives[0], 'r:gz') as archive:
+                members = set(archive.getnames())
+            if 'homebrew/plugins/Demo/main.py' not in members:
+                raise RuntimeError('plugin data was omitted from the archive')
+            if 'homebrew/settings/loader.json' not in members:
+                raise RuntimeError('settings data was omitted from the archive')
         event('install')
         if os.environ.get('FAKE_INSTALL_FAIL') == '1':
             print('synthetic install transaction failure', file=sys.stderr)
@@ -213,12 +217,13 @@ class InstallToDeckWrapperTests(unittest.TestCase):
         environment.update({key: str(value) for key, value in extra.items()})
         return environment
 
-    def run_target(self, *, action='install', migrate='false', backup=None, extra_env=None):
+    def run_target(self, *, action='install', migrate='false', backup=None, no_backup='false', extra_env=None):
+        backup_arg = str(self.backup) if backup is None else str(backup)
         arguments = [
             'bash', str(self.stage / 'deploy.sh'), '--_target', action,
             str(self.homebrew), self.account, 'plugin_loader', self.bundle_hash, 'dev',
             '127.0.0.1:1337', 'http://127.0.0.1:8080', 'true', migrate, 'true',
-            str(backup or self.backup),
+            backup_arg, 'none', no_backup,
         ]
         return subprocess.run(
             arguments, cwd=REPOSITORY, env=self.environment(**(extra_env or {})),
@@ -233,7 +238,7 @@ class InstallToDeckWrapperTests(unittest.TestCase):
     def test_explicit_backup_dir_archives_plugin_data_before_install_activation(self):
         result = self.run_target()
         self.assertEqual(result.returncode, 0, result.stdout)
-        archives = list(self.backup.glob('homebrew-*.tar'))
+        archives = list(self.backup.glob('homebrew-*.tar.gz'))
         self.assertEqual(len(archives), 1)
         self.assertNotEqual(archives[0].parent, self.homebrew)
         events = self.event_list()
@@ -279,7 +284,7 @@ class InstallToDeckWrapperTests(unittest.TestCase):
         self.assertIn('check-migrate', self.event_list())
         self.assertNotIn('stop', self.event_list())
         self.assertNotIn('start', self.event_list())
-        self.assertFalse(list(self.backup.glob('homebrew-*.tar')))
+        self.assertFalse(list(self.backup.glob('homebrew-*.tar*')))
         self.assertFalse(self.sudo_log.exists(), 'migration preflight must not invoke sudo')
 
     def test_account_defaults_to_the_current_user_locally_and_to_deck_remotely(self):
@@ -307,7 +312,7 @@ class InstallToDeckWrapperTests(unittest.TestCase):
         self.assertIn('stop', self.event_list())
         self.assertNotIn('start', self.event_list())
         self.assertNotIn('install', self.event_list())
-        self.assertFalse(list(self.backup.glob('homebrew-*.tar')))
+        self.assertFalse(list(self.backup.glob('homebrew-*.tar*')))
 
     def failing_archive_environment(self, **extra):
         module_directory = self.root / 'failing-python-modules'
@@ -327,7 +332,7 @@ class InstallToDeckWrapperTests(unittest.TestCase):
         self.assertIn('stop', events)
         self.assertIn('start', events)
         self.assertNotIn('install', events)
-        self.assertFalse(list(self.backup.glob('homebrew-*.tar')))
+        self.assertFalse(list(self.backup.glob('homebrew-*.tar*')))
         self.assertFalse(list(self.backup.glob('.decky-homebrew-backup.*')))
         self.assertFalse(self.stage.exists(), 'owned staging directory should be removed')
 
@@ -356,11 +361,11 @@ class InstallToDeckWrapperTests(unittest.TestCase):
         expected_acl = os.getxattr(data, 'system.posix_acl_access')
         result = self.run_target()
         self.assertEqual(result.returncode, 0, result.stdout)
-        archive = next(self.backup.glob('homebrew-*.tar'))
+        archive = next(self.backup.glob('homebrew-*.tar.gz'))
         destination = self.root / 'restored'
         destination.mkdir()
         extracted = subprocess.run(
-            ['tar', '--xattrs', '--xattrs-include=user.*', '--acls', '-xpf', str(archive), '-C', str(destination)],
+            ['tar', '-xz', '--xattrs', '--xattrs-include=user.*', '--acls', '-pf', str(archive), '-C', str(destination)],
             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
         )
         self.assertEqual(extracted.returncode, 0, extracted.stdout)
@@ -430,7 +435,7 @@ class InstallToDeckWrapperTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn('Not in the homebrew archive', result.stdout)
         self.assertIn('install', self.event_list())
-        with tarfile.open(next(self.backup.glob('homebrew-*.tar')), 'r') as archive:
+        with tarfile.open(next(self.backup.glob('homebrew-*.tar.gz')), 'r:gz') as archive:
             self.assertNotIn('homebrew/.plugin.lock', archive.getnames())
 
     def assert_unreadable_root_file_blocks_install(self, relative, contents):
@@ -450,10 +455,124 @@ class InstallToDeckWrapperTests(unittest.TestCase):
         (self.homebrew / 'services' / '.decky-installer').mkdir()
         result = self.run_target()
         self.assertEqual(result.returncode, 0, result.stdout)
-        archives = list(self.backup.glob('homebrew-*.tar'))
+        archives = list(self.backup.glob('homebrew-*.tar.gz'))
         self.assertEqual(len(archives), 1)
-        with tarfile.open(archives[0], 'r') as archive:
+        with tarfile.open(archives[0], 'r:gz') as archive:
             self.assertIn('homebrew/services/.decky-installer', archive.getnames())
+
+    def test_archive_is_gzip_compressed_and_excludes_runtime_deploy_and_logs(self):
+        runtime_file = self.homebrew / 'services' / '.decky-user-installer' / 'plugin_loader.service' / 'runtimes' / 'abc' / 'big'
+        runtime_file.parent.mkdir(parents=True)
+        runtime_file.write_bytes(b'x' * 4096)
+        deploy_file = self.homebrew / 'services' / '.decky-user-deploy' / 'plugin_loader.service' / 'install.py'
+        deploy_file.parent.mkdir(parents=True)
+        deploy_file.write_text('# deploy kit\n', encoding='utf-8')
+        log_file = self.homebrew / 'logs' / 'decky.log'
+        log_file.parent.mkdir(parents=True)
+        log_file.write_text('log entry\n', encoding='utf-8')
+        data_file = self.homebrew / 'data' / 'Demo' / 'state.json'
+        data_file.parent.mkdir(parents=True)
+        data_file.write_text('{"ok":true}\n', encoding='utf-8')
+
+        result = self.run_target()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        archives = list(self.backup.glob('homebrew-*.tar.gz'))
+        self.assertEqual(len(archives), 1)
+        with tarfile.open(archives[0], 'r:gz') as archive:
+            members = set(archive.getnames())
+        self.assertIn('homebrew/plugins/Demo/main.py', members)
+        self.assertIn('homebrew/settings/loader.json', members)
+        self.assertIn('homebrew/data/Demo/state.json', members)
+        self.assertFalse(any(name.startswith('homebrew/services/.decky-user-installer') for name in members))
+        self.assertFalse(any(name.startswith('homebrew/services/.decky-user-deploy') for name in members))
+        self.assertFalse(any(name == 'homebrew/logs' or name.startswith('homebrew/logs/') for name in members))
+
+    def test_backup_pruning_removes_old_uncompressed_tar_and_gz_archives(self):
+        self.backup.mkdir(parents=True)
+        old_names = [
+            'homebrew-plugin_loader.service-20260101T000001Z-1.tar',
+            'homebrew-plugin_loader.service-20260101T000002Z-1.tar',
+            'homebrew-plugin_loader.service-20260101T000003Z-1.tar',
+        ]
+        for index, name in enumerate(old_names, start=1):
+            path = self.backup / name
+            path.write_bytes(b'old')
+            os.utime(path, (1_700_000_000 + index, 1_700_000_000 + index))
+
+        result = self.run_target()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        remaining = sorted(entry.name for entry in self.backup.iterdir())
+        self.assertEqual(len(remaining), 3)
+        self.assertNotIn(old_names[0], remaining)
+        self.assertIn(old_names[1], remaining)
+        self.assertIn(old_names[2], remaining)
+        self.assertEqual(len(list(self.backup.glob('homebrew-*.tar.gz'))), 1)
+
+    def test_disable_backups_setting_skips_archive_on_install(self):
+        (self.homebrew / 'settings' / 'loader.json').write_text(
+            json.dumps({'developer.disable_backups': True}),
+            encoding='utf-8',
+        )
+        default_backup = self.root / 'decky-user-backups'
+        result = self.run_target(
+            backup='',
+            extra_env={'FAKE_BACKUP_DIR': str(default_backup), 'FAKE_EXPECT_NO_BACKUP': '1'},
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('Skipping homebrew archive', result.stdout)
+        self.assertFalse(default_backup.exists())
+        events = self.event_list()
+        self.assertNotIn('stop', events)
+        self.assertNotIn('start', events)
+        self.assertIn('install', events)
+
+    def test_explicit_backup_dir_overrides_disable_backups_setting(self):
+        (self.homebrew / 'settings' / 'loader.json').write_text(
+            json.dumps({'developer.disable_backups': True}),
+            encoding='utf-8',
+        )
+        result = self.run_target(backup=self.backup)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(len(list(self.backup.glob('homebrew-*.tar.gz'))), 1)
+
+    def test_cli_no_backup_skips_archive_and_rejects_backup_dir_combination(self):
+        conflict = subprocess.run(
+            [
+                'bash', str(WRAPPER), '--check', '--no-backup', '--backup-dir', str(self.backup),
+                '--bundle', str(self.bundle), '--sha256', self.bundle_hash,
+                '--version', 'dev', '--homebrew', str(self.homebrew),
+            ],
+            cwd=REPOSITORY, env=self.environment(), text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
+        )
+        self.assertNotEqual(conflict.returncode, 0)
+        self.assertIn('--no-backup cannot be combined with --backup-dir', conflict.stdout)
+
+        default_backup = self.root / 'decky-user-backups'
+        result = self.run_target(
+            backup='',
+            no_backup='true',
+            extra_env={'FAKE_BACKUP_DIR': str(default_backup), 'FAKE_EXPECT_NO_BACKUP': '1'},
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('Skipping homebrew archive', result.stdout)
+        self.assertFalse(default_backup.exists())
+        self.assertIn('install', self.event_list())
+
+    def test_migrate_legacy_still_requires_backup_when_setting_disabled(self):
+        (self.homebrew / 'settings' / 'loader.json').write_text(
+            json.dumps({'developer.disable_backups': True}),
+            encoding='utf-8',
+        )
+        # With migrate_legacy=true and no explicit --no-backup, default backup dir is still validated
+        # and checked (so a symlinked default backup dir must be rejected before preflight finishes).
+        default_backup = self.root / 'decky-user-backups'
+        outside = self.root / 'outside'
+        outside.mkdir()
+        default_backup.symlink_to(outside)
+        result = self.run_target(action='check', migrate='true', backup='')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--backup-dir must not be a symlink', result.stdout)
 
 
 if __name__ == '__main__':

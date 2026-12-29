@@ -13,7 +13,7 @@ import {
 } from '@decky/ui';
 import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaFileArchive, FaLink, FaReact, FaSteamSymbol, FaTerminal } from 'react-icons/fa';
+import { FaArchive, FaFileArchive, FaLink, FaReact, FaSteamSymbol, FaTerminal } from 'react-icons/fa';
 
 import { setShouldConnectToReactDevTools, setShowValveInternal } from '../../../../developer';
 import { installFromURL } from '../../../../store';
@@ -107,6 +107,7 @@ export default function DeveloperSettings() {
   const [enableValveInternal, setEnableValveInternal] = useSetting<boolean>('developer.valve_internal', false);
   const [reactDevtoolsEnabled, setReactDevtoolsEnabled] = useSetting<boolean>('developer.rdt.enabled', false);
   const [reactDevtoolsIP, setReactDevtoolsIP] = useSetting<string>('developer.rdt.ip', '');
+  const [disableBackups, setDisableBackups] = useSetting<boolean>('developer.disable_backups', false);
   const { t } = useTranslation();
 
   const installFromZip = async () => {
@@ -217,6 +218,20 @@ export default function DeveloperSettings() {
             }}
           />
         </Field>
+        <ToggleField
+          label={t('SettingsDeveloperIndex.disable_backups.label')}
+          description={
+            <span style={{ whiteSpace: 'pre-line' }}>
+              {t('SettingsDeveloperIndex.disable_backups.desc1')}{' '}
+              <span style={{ color: UI_COLORS.danger }}>{t('SettingsDeveloperIndex.disable_backups.desc2')}</span>
+            </span>
+          }
+          icon={<FaArchive style={{ display: 'block' }} />}
+          checked={disableBackups}
+          onChange={(toggleValue) => {
+            setDisableBackups(toggleValue);
+          }}
+        />
       </DialogControlsSection>
     </DialogBody>
   );

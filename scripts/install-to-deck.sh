@@ -31,6 +31,7 @@ are needed. --bundle is for a saved ZIP and requires --sha256 and --version.
   --disable-root-plugins   Remove that root service; root plugins stop working
   --homebrew DIR           Homebrew directory (default: /home/DECK_USER/homebrew)
   --backup-dir DIR         Homebrew archive directory (default: sibling decky-user-backups)
+  --no-backup              Skip creating a homebrew archive before changes
   --service NAME           Service name (default: plugin_loader)
   --listen ADDRESS         Backend listener (default: 127.0.0.1:1337)
   --cef-url URL            Steam debugger endpoint (default: http://127.0.0.1:8080)
@@ -38,10 +39,12 @@ are needed. --bundle is for a saved ZIP and requires --sha256 and --version.
   --non-interactive        Do not prompt for SSH or migration sudo
   --help                   Show this help
 
-Install, rollback, and legacy restoration archive homebrew outside the homebrew
-tree before service activation. Only with an explicit migration selection or a
-matching protected root snapshot, the user archive excludes root-owned
-services/.decky-installer, services/.decky-deploy, and
+Install, rollback, and legacy restoration archive homebrew plugins, settings,
+and data as a compressed .tar.gz outside the homebrew tree before service
+activation (excluding runtimes, deploy kits, and logs), unless disabled with
+--no-backup or the Developer settings toggle. Only with an explicit migration
+selection or a matching protected root snapshot, the user archive excludes
+root-owned services/.decky-installer, services/.decky-deploy, and
 services/.decky-legacy-system-migration.
 
 DECK_USER defaults to the current account, or to deck with --remote. Normal install, update, status, rollback, and
@@ -62,12 +65,18 @@ import sys
 import zipfile
 
 MARGIN = 64 * 1024 * 1024
+ALWAYS_EXCLUDED = {
+    Path('services/.decky-user-installer'),
+    Path('services/.decky-user-deploy'),
+    Path('logs'),
+}
 EXCLUDED = {
     Path('services/.decky-installer'),
     Path('services/.decky-deploy'),
     Path('services/.decky-legacy-system-migration'),
 }
-archive, expected_version, destination, homebrew, backup_directory, services, mode, root_controls, migrate_legacy = sys.argv[1:]
+archive, expected_version, destination, homebrew, backup_directory, services, mode, root_controls, migrate_legacy = sys.argv[1:10]
+skip_backup = len(sys.argv) > 10 and sys.argv[10] == 'true'
 allow_root_exclusions = root_controls == 'true'
 LEGACY_STORE = Path('/var/lib/decky-loader-runtime/legacy-migrations')
 
@@ -169,6 +178,8 @@ def inspect_homebrew(root, allow_root_exclusions):
                         f'Homebrew path {directory} is owned by uid {owner}, not {os.geteuid()}, and cannot be read'
                     ) from error
                 raise SystemExit(f'Cannot inspect homebrew item {path}: {error}') from error
+            if rel in ALWAYS_EXCLUDED:
+                continue
             if rel in EXCLUDED and allow_root_exclusions:
                 if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
                     raise SystemExit(f'Refusing to exclude non-root legacy control data: {path}')
@@ -263,7 +274,7 @@ def check_space(source, unpacked, homebrew_bytes, homebrew_archive_overhead, hb,
         helpers = sum(source.getinfo(name).file_size for name in ('install.py', 'process_observer.py'))
         add(LEGACY_STORE, binary_size + helpers + MARGIN,
             'protected legacy snapshot and restore helper')
-    if not extracted and Path(hb).exists():
+    if not extracted and backup is not None and Path(hb).exists():
         add(backup, homebrew_bytes + homebrew_archive_overhead + homebrew_bytes // 10 + MARGIN,
             'homebrew archive')
     archive_device = os.stat(source.filename).st_dev
@@ -283,11 +294,15 @@ def check_space(source, unpacked, homebrew_bytes, homebrew_archive_overhead, hb,
 with zipfile.ZipFile(archive) as source:
     infos, hashes, unpacked = inspect_bundle(source)
     homebrew_path = Path(homebrew).resolve(strict=False)
-    backup_path = backup_destination(backup_directory, homebrew_path)
-    homebrew_bytes, homebrew_archive_overhead = inspect_homebrew(homebrew_path, allow_root_exclusions)
+    if skip_backup:
+        backup_path = None
+        homebrew_bytes, homebrew_archive_overhead = 0, 0
+    else:
+        backup_path = backup_destination(backup_directory, homebrew_path)
+        homebrew_bytes, homebrew_archive_overhead = inspect_homebrew(homebrew_path, allow_root_exclusions)
     if mode == 'inspect':
         check_space(source, unpacked, homebrew_bytes, homebrew_archive_overhead, homebrew_path, backup_path, services, False)
-        if homebrew_path.exists() and allow_root_exclusions:
+        if not skip_backup and homebrew_path.exists() and allow_root_exclusions:
             print('Homebrew archive preflight excludes root-owned legacy controls only for an explicit migration or matching protected root snapshot: services/.decky-installer, services/.decky-deploy, services/.decky-legacy-system-migration.')
         print(json.dumps({'archive_bytes': os.stat(archive).st_size, 'unpacked_bytes': unpacked, 'homebrew_bytes': homebrew_bytes}))
     else:
@@ -570,6 +585,11 @@ import stat
 import sys
 
 MARGIN = 64 * 1024 * 1024
+ALWAYS_EXCLUDED = {
+    Path('services/.decky-user-installer'),
+    Path('services/.decky-user-deploy'),
+    Path('logs'),
+}
 EXCLUDED = {
     Path('services/.decky-installer'),
     Path('services/.decky-deploy'),
@@ -641,6 +661,8 @@ if present:
                         f'Homebrew path {directory} is owned by uid {owner}, not {os.geteuid()}, and cannot be read'
                     ) from error
                 raise SystemExit(f'Cannot inspect homebrew item {path}: {error}') from error
+            if rel in ALWAYS_EXCLUDED:
+                continue
             if rel in EXCLUDED and allow_root_exclusions:
                 if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
                     raise SystemExit(f'Refusing to exclude non-root legacy control data: {path}')
@@ -740,6 +762,11 @@ backup_directory = temporary.parent
 backup_real = backup_directory.resolve(strict=True)
 if backup_real == homebrew or homebrew in backup_real.parents:
     raise SystemExit('--backup-dir must remain outside the homebrew directory')
+ALWAYS_EXCLUDED = {
+    Path('services/.decky-user-installer'),
+    Path('services/.decky-user-deploy'),
+    Path('logs'),
+}
 EXCLUDED = {
     Path('services/.decky-installer'),
     Path('services/.decky-deploy'),
@@ -810,6 +837,8 @@ def tar_info(name, info, kind, headers):
     return item
 
 def add_tree(archive, path, relative, info):
+    if relative in ALWAYS_EXCLUDED:
+        return
     if relative in EXCLUDED and root_controls:
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
             raise SystemExit(f'Refusing to exclude non-root legacy control data: {path}')
@@ -856,7 +885,7 @@ def add_tree(archive, path, relative, info):
 
 descriptor = os.open(temporary, os.O_WRONLY | os.O_TRUNC | os.O_CLOEXEC | getattr(os, 'O_NOFOLLOW', 0))
 with os.fdopen(descriptor, 'wb') as output:
-    with tarfile.open(fileobj=output, mode='w', format=tarfile.PAX_FORMAT) as archive:
+    with tarfile.open(fileobj=output, mode='w:gz', format=tarfile.PAX_FORMAT) as archive:
         root_info = homebrew.lstat()
         if not stat.S_ISDIR(root_info.st_mode):
             raise SystemExit(f'Homebrew destination is not a real directory: {homebrew}')
@@ -868,16 +897,16 @@ stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
 stem = f'homebrew-{service}-{stamp}-{os.getpid()}'
 for suffix in range(1000):
     final = backup_directory / (stem if suffix == 0 else f'{stem}-{suffix}')
-    final = final.with_name(final.name + '.tar')
+    final = final.with_name(final.name + '.tar.gz')
     try:
         os.link(temporary, final, follow_symlinks=False)
     except FileExistsError:
         continue
     os.chmod(final, 0o600, follow_symlinks=False)
     os.unlink(temporary)
-    # Keep the newest KEEP archives of this service; each one holds the whole homebrew folder.
+    # Keep the newest KEEP archives of this service (including older uncompressed .tar files).
     KEEP = 3
-    pattern = re.compile(rf'homebrew-{re.escape(service)}-\d{{8}}T\d{{6}}Z-\d+(-\d+)?\.tar')
+    pattern = re.compile(rf'homebrew-{re.escape(service)}-\d{{8}}T\d{{6}}Z-\d+(-\d+)?\.tar(?:\.gz)?')
     archives = []
     for entry in os.scandir(backup_directory):
         info = entry.stat(follow_symlinks=False)
@@ -1105,8 +1134,9 @@ target_action() {
     inject=$9
     migrate_legacy=${10}
     non_interactive=${11}
-    backup_directory=${12}
+    backup_dir_arg=${12}
     root_plugins=${13:-none}
+    no_backup=${14:-false}
     need realpath
     stage=$(realpath -- "$(dirname -- "${BASH_SOURCE[0]}")")
     need id
@@ -1117,8 +1147,32 @@ target_action() {
     target_uid=$(id -u "$user") || fail "Unix account not found: $user"
     [[ $target_uid == "$EUID" && $target_uid != 0 ]] || fail "Run this operation as the selected non-root account: $user"
     [[ $homebrew == /* && $homebrew != / && $homebrew != /home ]] || fail 'Use an absolute homebrew directory, not / or /home'
-    [[ -n $backup_directory ]] || backup_directory="$(dirname -- "$homebrew")/decky-user-backups"
-    [[ $backup_directory == /* ]] || fail '--backup-dir must be an absolute path'
+    [[ $no_backup == true || $no_backup == false ]] || fail 'Invalid --no-backup selection'
+    backup_directory=$backup_dir_arg
+    backup_dir_explicit=false
+    [[ -z $backup_directory ]] || backup_dir_explicit=true
+    skip_backup=false
+    if [[ $no_backup == true ]]; then
+        skip_backup=true
+    elif [[ $backup_dir_explicit == false && $migrate_legacy != true && $action != restore-legacy ]]; then
+        if python3 - "$homebrew/settings/loader.json" <<'PY'
+import json
+import sys
+try:
+    with open(sys.argv[1], encoding='utf-8') as source:
+        data = json.load(source)
+    sys.exit(0 if isinstance(data, dict) and data.get('developer.disable_backups') is True else 1)
+except (OSError, ValueError):
+    sys.exit(1)
+PY
+        then
+            skip_backup=true
+        fi
+    fi
+    if [[ $skip_backup != true ]]; then
+        [[ -n $backup_directory ]] || backup_directory="$(dirname -- "$homebrew")/decky-user-backups"
+        [[ $backup_directory == /* ]] || fail '--backup-dir must be an absolute path'
+    fi
     unit="${service%.service}.service"
     [[ $unit =~ ^[a-zA-Z0-9][a-zA-Z0-9_.@-]*\.service$ ]] || fail 'Invalid service name'
     [[ $inject == true || $inject == false ]] || fail 'inject-frontend must be true or false'
@@ -1188,13 +1242,17 @@ PY
         [[ -f $kit/install.py && -f $kit/process_observer.py ]] || fail "No retained user installer kit at $kit"
         use_unit_directory "$kit/install.py" || fail 'Could not select the user unit directory'
         restart_installer=$kit/install.py
-        backup_preflight
-        capture_and_stop_user "$restart_installer" || fail 'Selected user service did not drain; rollback cancelled'
-        backup_preflight
-        create_homebrew_archive
-        if (( prior_user_running )); then
-            restart_prior_user "$restart_installer" || fail 'Previously active user backend could not be restarted after its backup'
-            user_stop_confirmed=0
+        if [[ $skip_backup == true ]]; then
+            printf 'Skipping homebrew archive (backups disabled).\n'
+        else
+            backup_preflight
+            capture_and_stop_user "$restart_installer" || fail 'Selected user service did not drain; rollback cancelled'
+            backup_preflight
+            create_homebrew_archive
+            if (( prior_user_running )); then
+                restart_prior_user "$restart_installer" || fail 'Previously active user backend could not be restarted after its backup'
+                user_stop_confirmed=0
+            fi
         fi
         failure_log=$(mktemp -- "$kit/failure.XXXXXXXXXX")
         chmod 0600 -- "$failure_log"
@@ -1220,10 +1278,15 @@ PY
         root_archive_exclusions=true
         use_unit_directory "$legacy_helper" || fail 'Could not select the user unit directory'
         restart_installer=$legacy_helper
-        backup_preflight
-        capture_and_stop_user "$restart_installer" || fail 'Selected user service did not drain; legacy restore cancelled'
-        backup_preflight
-        create_homebrew_archive
+        if [[ $skip_backup == true ]]; then
+            capture_and_stop_user "$restart_installer" || fail 'Selected user service did not drain; legacy restore cancelled'
+            printf 'Skipping homebrew archive (backups disabled).\n'
+        else
+            backup_preflight
+            capture_and_stop_user "$restart_installer" || fail 'Selected user service did not drain; legacy restore cancelled'
+            backup_preflight
+            create_homebrew_archive
+        fi
         if [[ -f $kit/install.py && -f $kit/process_observer.py ]]; then
             run_target_installer "$kit/install.py" status --homebrew "$homebrew" --service-name "$unit"
         fi
@@ -1278,11 +1341,11 @@ PY
     read -r actual _ < <(sha256sum -- "$stage/runtime.zip")
     [[ $actual == "$expected" ]] || fail 'Runtime ZIP checksum mismatch'
     inspection=$(unpack_bundle "$stage/runtime.zip" "$version" "$stage/bundle" \
-        "$homebrew" "$backup_directory" "$homebrew/services" inspect "$root_archive_exclusions" "$migrate_legacy")
+        "$homebrew" "$backup_directory" "$homebrew/services" inspect "$root_archive_exclusions" "$migrate_legacy" "$skip_backup")
     unpacked=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1].splitlines()[-1])["unpacked_bytes"])' "$inspection")
     printf 'Verified ZIP metadata for %s (%s extracted bytes).\n' "$version" "$unpacked"
     unpack_bundle "$stage/runtime.zip" "$version" "$stage/bundle" \
-        "$homebrew" "$backup_directory" "$homebrew/services" extract "$root_archive_exclusions" "$migrate_legacy" >/dev/null
+        "$homebrew" "$backup_directory" "$homebrew/services" extract "$root_archive_exclusions" "$migrate_legacy" "$skip_backup" >/dev/null
     printf 'Runtime bundle extracted and payload checksums verified.\n'
     run_target_installer "$stage/bundle/install.py" verify-bundle --bundle "$stage/bundle" \
         --version "$version" --homebrew "$homebrew" --service-name "$unit" --user "$user"
@@ -1333,13 +1396,17 @@ PY
     fi
 
     restart_installer=$stage/bundle/install.py
-    backup_preflight
-    capture_and_stop_user "$restart_installer" || fail 'Selected user service did not drain; installation cancelled'
-    backup_preflight
-    create_homebrew_archive
-    if (( prior_user_running )); then
-        restart_prior_user "$restart_installer" || fail 'Previously active user backend could not be restarted after its backup'
-        user_stop_confirmed=0
+    if [[ $skip_backup == true ]]; then
+        printf 'Skipping homebrew archive (backups disabled).\n'
+    else
+        backup_preflight
+        capture_and_stop_user "$restart_installer" || fail 'Selected user service did not drain; installation cancelled'
+        backup_preflight
+        create_homebrew_archive
+        if (( prior_user_running )); then
+            restart_prior_user "$restart_installer" || fail 'Previously active user backend could not be restarted after its backup'
+            user_stop_confirmed=0
+        fi
     fi
     run_target_installer "$stage/bundle/install.py" check-bundle --bundle "$stage/bundle" \
         --version "$version" --homebrew "$homebrew" --service-name "$unit" --user "$user"
@@ -1447,7 +1514,7 @@ PY
 
 if [[ ${1:-} == --_target ]]; then
     shift
-    [[ $# == 12 || $# == 13 ]] || fail 'Invalid internal deployment arguments'
+    [[ $# == 12 || $# == 13 || $# == 14 ]] || fail 'Invalid internal deployment arguments'
     stage='' legacy_migration_attempted=0
     legacy_restore_command=()
     target_action "$@"
@@ -1464,6 +1531,7 @@ channel_set=false
 user=${DECK_USER:-}
 homebrew=''
 backup_directory=''
+no_backup=false
 service=plugin_loader
 listen=127.0.0.1:1337
 cef=http://127.0.0.1:8080
@@ -1487,6 +1555,7 @@ while (( $# )); do
             [[ $action == install ]] || fail 'Choose only one operation'
             action=disable-root-plugins; root_plugins=disable; shift ;;
         --non-interactive) non_interactive=true; shift ;;
+        --no-backup) no_backup=true; shift ;;
         --remote|--bundle|--sha256|--version|--channel|--homebrew|--backup-dir|--service|--listen|--cef-url|--inject-frontend)
             (( $# >= 2 )) || fail "Missing value for $1"
             case $1 in
@@ -1534,9 +1603,12 @@ if [[ $action == status || $action == undo || $action == restore-legacy || $acti
         || $action == disable-root-plugins ]]; then
     [[ -z $bundle_archive && -z $expected && -z $version ]] || fail 'Status, undo, restore, and disable operations do not use bundle or release options'
 fi
-if [[ -n $backup_directory && $action != install && $action != check
+if [[ $no_backup == true && -n $backup_directory ]]; then
+    fail '--no-backup cannot be combined with --backup-dir'
+fi
+if [[ ( -n $backup_directory || $no_backup == true ) && $action != install && $action != check
         && $action != undo && $action != restore-legacy ]]; then
-    fail '--backup-dir is only valid for installation, preflight, rollback, or legacy restoration'
+    fail '--backup-dir and --no-backup are only valid for installation, preflight, rollback, or legacy restoration'
 fi
 if [[ $remote_host != '' ]]; then
     [[ $remote_host != -* && $remote_host != *[[:space:]]* && $remote_host != *@* ]] || fail 'Invalid --remote host'
@@ -1695,7 +1767,7 @@ if [[ -n $remote_host ]]; then
     if [[ $action == install || $action == check ]]; then
         scp "${scp_opts[@]}" -- "$bundle_archive" "$scp_target:$remote_stage/runtime.zip"
     fi
-    target_args=(--_target "$action" "$homebrew" "$user" "$service" "$expected" "$version" "$listen" "$cef" "$inject" "$migrate_legacy" "$non_interactive" "$backup_directory" "$root_plugins")
+    target_args=(--_target "$action" "$homebrew" "$user" "$service" "$expected" "$version" "$listen" "$cef" "$inject" "$migrate_legacy" "$non_interactive" "$backup_directory" "$root_plugins" "$no_backup")
     printf -v command '%q ' bash "$remote_stage/deploy.sh" "${target_args[@]}"
     ssh "${ssh_opts[@]}" "${tty_args[@]}" "$target" "$command"
     exit 0
@@ -1707,5 +1779,5 @@ cp -- "$(realpath -- "${BASH_SOURCE[0]}")" "$local_stage/deploy.sh"
 if [[ $action == install || $action == check ]]; then
     cp -- "$bundle_archive" "$local_stage/runtime.zip"
 fi
-target_args=(--_target "$action" "$homebrew" "$user" "$service" "$expected" "$version" "$listen" "$cef" "$inject" "$migrate_legacy" "$non_interactive" "$backup_directory" "$root_plugins")
+target_args=(--_target "$action" "$homebrew" "$user" "$service" "$expected" "$version" "$listen" "$cef" "$inject" "$migrate_legacy" "$non_interactive" "$backup_directory" "$root_plugins" "$no_backup")
 bash "$local_stage/deploy.sh" "${target_args[@]}"

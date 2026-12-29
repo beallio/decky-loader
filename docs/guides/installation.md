@@ -73,7 +73,7 @@ To return to regular releases, open Decky settings -> **General** -> **Updates**
 
 ## Undoing an Update & Restoring Official Decky
 
-Every change saves a backup of your `homebrew` folder (your plugins and settings) in `~/decky-user-backups`, keeping the **3 newest copies** and deleting older ones to save disk space. You can change the backup location with `--backup-dir FOLDER`.
+Each desktop or command-line install saves a compressed `.tar.gz` backup of your `homebrew` plugins, settings, and data (excluding runtimes, deploy kits, and logs) in `~/decky-user-backups`, keeping the **3 newest copies** and deleting older ones (including older uncompressed `.tar` archives) to save disk space. You can change the backup location with `--backup-dir FOLDER`, or skip creating backups with `--no-backup` (or **Developer** -> **Disable Installer Backups**). Gaming Mode updates do not write to `~/decky-user-backups`; they rely on the built-in 3-step rollback.
 
 ### Roll back to a previous version of this fork
 
