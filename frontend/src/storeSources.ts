@@ -15,10 +15,13 @@ const KNOWN_STORES: Record<string, string> = {
   [EXTENDED_TESTING_STORE]: 'Decky Extended testing',
 };
 
+export const MAX_STORE_NAME_LENGTH = 60;
+
 export interface StoreSettings {
   stores: string[];
   prereleaseStores: string[];
   includePrereleases: boolean;
+  storeNames: Record<string, string>;
 }
 
 export interface StoreSource {
@@ -43,8 +46,42 @@ export interface MergedStorePlugin extends StorePlugin {
   stores: string[];
 }
 
-export function storeLabel(url: string): string {
-  if (KNOWN_STORES[url]) return KNOWN_STORES[url];
+const UNSAFE_STORE_NAME_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export function sanitizeStoreNames(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const result: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (UNSAFE_STORE_NAME_KEYS.has(key) || typeof raw !== 'string') continue;
+    const cleaned = raw.trim().slice(0, MAX_STORE_NAME_LENGTH);
+    if (cleaned) result[key] = cleaned;
+  }
+  return result;
+}
+
+export function updateStoreNames(
+  names: Record<string, string>,
+  oldURL: string | null,
+  newURL: string | null,
+  name = '',
+): Record<string, string> {
+  const next = sanitizeStoreNames(names);
+  if (oldURL && oldURL !== newURL) delete next[oldURL];
+  if (newURL) {
+    const cleaned = name.trim().slice(0, MAX_STORE_NAME_LENGTH);
+    if (cleaned) next[newURL] = cleaned;
+    else delete next[newURL];
+  }
+  return next;
+}
+
+export function storeLabel(url: string, names?: Record<string, string>): string {
+  const custom =
+    names && Object.prototype.hasOwnProperty.call(names, url) && typeof names[url] === 'string'
+      ? names[url].trim()
+      : '';
+  if (custom) return custom;
+  if (Object.prototype.hasOwnProperty.call(KNOWN_STORES, url)) return KNOWN_STORES[url];
   const repo = githubRepo(url);
   if (repo) return repo;
   try {
@@ -181,6 +218,7 @@ export function migrateStoreSettings(oldStore: unknown, oldURL: unknown): StoreS
     stores: [EXTENDED_STORE, OFFICIAL_STORE],
     prereleaseStores: [OFFICIAL_TESTING_STORE, EXTENDED_TESTING_STORE],
     includePrereleases: false,
+    storeNames: {},
   };
   const store = Number(oldStore);
   const url = typeof oldURL === 'string' ? oldURL.trim() : '';

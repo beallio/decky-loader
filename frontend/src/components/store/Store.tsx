@@ -102,7 +102,11 @@ const relativeTime = (ms: number) => {
   return Math.abs(minutes) < 60 ? format.format(minutes, 'minute') : format.format(Math.round(ms / 3600000), 'hour');
 };
 
-const CacheAge: FC<{ fetchedAt: number; staleUrl?: string }> = ({ fetchedAt, staleUrl }) => {
+const CacheAge: FC<{ fetchedAt: number; staleUrl?: string; storeNames?: Record<string, string> }> = ({
+  fetchedAt,
+  staleUrl,
+  storeNames,
+}) => {
   const { t } = useTranslation();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -112,7 +116,15 @@ const CacheAge: FC<{ fetchedAt: number; staleUrl?: string }> = ({ fetchedAt, sta
 
   const when = relativeTime(fetchedAt - now);
   if (staleUrl) {
-    return <>{t('Store.store_stale', { url: storeLabel(staleUrl), when, interpolation: { escapeValue: false } })}</>;
+    return (
+      <>
+        {t('Store.store_stale', {
+          url: storeLabel(staleUrl, storeNames),
+          when,
+          interpolation: { escapeValue: false },
+        })}
+      </>
+    );
   }
   return (
     <span style={{ marginTop: '-6px', textAlign: 'right', fontSize: '12px', color: UI_COLORS.textSub }}>
@@ -155,13 +167,19 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [storeError, setStoreError] = useState<'load_failed' | 'update_required' | null>(null);
   const [isTesting, setIsTesting] = useState<boolean>(false);
+  const [storeNames, setStoreNames] = useState<Record<string, string>>({});
   const searchField = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async (force: boolean, preview?: (plugins: MergedStorePlugin[]) => void) => {
     setRefreshing(true);
     try {
-      const { plugins, failed, stale, fetchedAt, updateRequired } = await getPluginList(force, preview);
+      const [settings, { plugins, failed, stale, fetchedAt, updateRequired }] = await Promise.all([
+        getStoreSettings(),
+        getPluginList(force, preview),
+      ]);
       logger.debug('got data!', plugins, failed, stale);
+      setIsTesting(settings.includePrereleases);
+      setStoreNames(settings.storeNames);
       setPluginList(plugins);
       setFailedStores(failed);
       setStaleStores(stale);
@@ -210,9 +228,10 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
   useEffect(() => {
     (async () => {
       try {
-        const { includePrereleases } = await getStoreSettings();
+        const { includePrereleases, storeNames } = await getStoreSettings();
         logger.debug(`includePrereleases is ${includePrereleases}`);
         setIsTesting(includePrereleases);
+        setStoreNames(storeNames);
       } catch (e) {
         logger.error('Failed to read the store settings', e);
       }
@@ -231,8 +250,11 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
     for (const plugin of pluginList ?? []) {
       for (const store of plugin.stores) counts.set(store, (counts.get(store) ?? 0) + 1);
     }
-    return [...counts].map(([store, count]) => ({ data: store, label: `${storeLabel(store)} (${count})` }));
-  }, [pluginList]);
+    return [...counts].map(([store, count]) => ({
+      data: store,
+      label: `${storeLabel(store, storeNames)} (${count})`,
+    }));
+  }, [pluginList, storeNames]);
   const tagOptions = useMemo(
     () => tagGroups(pluginList ?? []).map(({ key, label, count }) => ({ data: key, label: `${label} (${count})` })),
     [pluginList],
@@ -408,7 +430,7 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
             borderRadius: '4px',
           }}
         >
-          <CacheAge fetchedAt={savedAt} staleUrl={url} />
+          <CacheAge fetchedAt={savedAt} staleUrl={url} storeNames={storeNames} />
         </div>
       ))}
       {/* No retry button: a button that disappears loses the controller focus; Refresh retries. */}
@@ -420,7 +442,10 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
       {failedStores.map((url) => (
         <div key={url} style={ERROR_BANNER}>
           {/* React escapes the text; i18next escaping would show "/" as "&#x2F;". */}
-          {t('Store.store_unavailable', { url, interpolation: { escapeValue: false } })}
+          {t('Store.store_unavailable', {
+            url: storeLabel(url, storeNames),
+            interpolation: { escapeValue: false },
+          })}
         </div>
       ))}
       <div>
@@ -441,6 +466,7 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
               initial={index < 8}
               storePlugin={plugin}
               installedPlugin={installedByName.get(plugin.name)}
+              storeNames={storeNames}
             />
           ))
         )}

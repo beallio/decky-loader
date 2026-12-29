@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   EXTENDED_STORE,
   EXTENDED_TESTING_STORE,
+  MAX_STORE_NAME_LENGTH,
   NO_STORE_FILTERS,
   OFFICIAL_STORE,
   OFFICIAL_TESTING_STORE,
@@ -19,10 +20,13 @@ import {
   mergePluginLists,
   migrateStoreSettings,
   providerVersion,
-  returnVersion,
   restoreStoreView,
+  returnVersion,
+  sanitizeStoreNames,
   sortStorePlugins,
+  storeLabel,
   tagGroups,
+  updateStoreNames,
   versionsFromPluginList,
   withoutPrereleases,
 } from '../../frontend/src/storeSources.ts';
@@ -274,6 +278,7 @@ test('old single-store settings keep their store', () => {
     stores: defaults,
     prereleaseStores: [OFFICIAL_TESTING_STORE, EXTENDED_TESTING_STORE],
     includePrereleases: false,
+    storeNames: {},
   });
   assert.equal(migrateStoreSettings('1', null).includePrereleases, true);
   assert.deepEqual(migrateStoreSettings(2, ' https://example.com/plugins ').stores, [
@@ -500,4 +505,53 @@ test('plugin-list versions include names that collide with object prototype keys
   for (const name of ['__proto__', 'constructor', 'toString', 'normal']) {
     assert.deepEqual(versions[name], ['2.0.0', `${name}-2.0.0`]);
   }
+});
+
+test('storeLabel uses custom names with fallback and ignores prototype keys', () => {
+  const custom = 'https://www.example.com/plugins.json';
+  const repo = 'https://github.com/owner/repo';
+  assert.equal(storeLabel(custom), 'www.example.com');
+  assert.equal(storeLabel(custom, { [custom]: '  Example  ' }), 'Example');
+  assert.equal(storeLabel(custom, { [custom]: '   ' }), 'www.example.com');
+  assert.equal(storeLabel(OFFICIAL_STORE, { [OFFICIAL_STORE]: 'My Official' }), 'My Official');
+  assert.equal(storeLabel(repo, { [repo]: 'My Repo' }), 'My Repo');
+  assert.equal(storeLabel('constructor', {}), 'constructor');
+  assert.equal(storeLabel('toString', {}), 'toString');
+  assert.equal(storeLabel('__proto__', {}), '__proto__');
+});
+
+test('sanitizeStoreNames trims values, enforces length limit, and drops invalid or prototype entries', () => {
+  const longName = 'A'.repeat(MAX_STORE_NAME_LENGTH + 20);
+  const input = JSON.parse(
+    `{"https://a.example":"  Alpha  ","https://b.example":"   ","https://c.example":123,"https://d.example":"${longName}","__proto__":"bad","constructor":"bad","prototype":"bad"}`,
+  );
+  assert.deepEqual(sanitizeStoreNames(input), {
+    'https://a.example': 'Alpha',
+    'https://d.example': 'A'.repeat(MAX_STORE_NAME_LENGTH),
+  });
+  for (const invalid of [null, undefined, 'str', 42, ['a']]) {
+    assert.deepEqual(sanitizeStoreNames(invalid), {});
+  }
+});
+
+test('updateStoreNames handles add, rename, clear, URL change, and remove without mutating input', () => {
+  const initial = { 'https://a.example': 'Alpha' };
+  const added = updateStoreNames(initial, null, 'https://b.example', '  Beta  ');
+  assert.deepEqual(added, { 'https://a.example': 'Alpha', 'https://b.example': 'Beta' });
+  assert.deepEqual(initial, { 'https://a.example': 'Alpha' });
+
+  const addedBlank = updateStoreNames(added, null, 'https://c.example', '   ');
+  assert.deepEqual(addedBlank, added);
+
+  const renamed = updateStoreNames(added, 'https://a.example', 'https://a.example', 'Alpha 2');
+  assert.deepEqual(renamed, { 'https://a.example': 'Alpha 2', 'https://b.example': 'Beta' });
+
+  const cleared = updateStoreNames(renamed, 'https://a.example', 'https://a.example', '');
+  assert.deepEqual(cleared, { 'https://b.example': 'Beta' });
+
+  const moved = updateStoreNames(cleared, 'https://b.example', 'https://b2.example', 'Beta 2');
+  assert.deepEqual(moved, { 'https://b2.example': 'Beta 2' });
+
+  const removed = updateStoreNames(moved, 'https://b2.example', null);
+  assert.deepEqual(removed, {});
 });

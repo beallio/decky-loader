@@ -376,6 +376,7 @@
     "StoreSelect": {
         "add_store": "Add store",
         "edit_store": "Edit store",
+        "name_label": "Display Name (optional)",
         "prerelease_stores": {
             "desc": "Their versions show after the stable versions. Press X to change the order.",
             "label": "Pre-release stores"

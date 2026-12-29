@@ -14,7 +14,7 @@ Open Decky settings -> **General** and scroll past **Beta participation** to **P
 - **Change store priority:** Press **X** on the store list, move a store up or down, and press **X** again to save.
   - When two stores carry the same plugin, the store **higher in the list** is the primary store for that plugin and sends update notices for it.
   - Other versions from lower-priority stores remain available in that plugin's version dropdown.
-- **Add a custom store:** Select **Add store** and enter the store's `plugins.json` web address. Decky checks custom stores for plugin updates automatically too (including custom stores that Official Decky cannot check).
+- **Add a custom store:** Select **Add store** and enter the store's `plugins.json` web address. You can also set an optional **Display Name** (or edit any store later to rename or clear it back to its default label). Decky checks custom stores for plugin updates automatically too (including custom stores that Official Decky cannot check).
 - **Pre-release stores & builds:** Turn on **Include pre-releases** to include the testing stores (Official testing and Decky Extended testing) plus pre-release builds from any GitHub repositories you added. Pre-release versions are marked **Pre-release** and can appear as updates.
 
 > [!NOTE]

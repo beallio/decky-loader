@@ -13,6 +13,7 @@ import {
   migrateStoreSettings,
   providerVersion,
   returnVersion,
+  sanitizeStoreNames,
   storeSources,
   versionsFromPluginList,
   withoutPrereleases,
@@ -68,16 +69,18 @@ export type PluginUpdateMapping = Map<string, StorePluginVersion>;
 // Fork: an ordered list of stores replaces the single 'store' / 'store-url' choice. Those old
 // settings stay untouched, so going back to official Decky keeps the user's old store.
 export async function getStoreSettings(): Promise<StoreSettings> {
-  const [stores, prereleaseStores, includePrereleases] = await Promise.all([
+  const [stores, prereleaseStores, includePrereleases, storeNames] = await Promise.all([
     getSetting<string[] | null>('store_urls', null),
     getSetting<string[]>('prerelease_store_urls', []),
     getSetting<boolean>('include_prereleases', false),
+    getSetting<unknown>('store_names', {}),
   ]);
   if (Array.isArray(stores)) {
     return {
       stores,
       prereleaseStores,
       includePrereleases,
+      storeNames: sanitizeStoreNames(storeNames),
     };
   }
   const [oldStore, oldUrl] = await Promise.all([getSetting('store', null), getSetting('store-url', null)]);
@@ -90,6 +93,7 @@ export async function saveStoreSettings(settings: StoreSettings) {
   // store_urls last: it marks the migration as done.
   await setSetting('prerelease_store_urls', settings.prereleaseStores);
   await setSetting('include_prereleases', settings.includePrereleases);
+  await setSetting('store_names', sanitizeStoreNames(settings.storeNames));
   await setSetting('store_urls', settings.stores);
 }
 
