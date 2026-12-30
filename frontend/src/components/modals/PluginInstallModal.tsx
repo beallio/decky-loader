@@ -2,6 +2,7 @@ import { ConfirmModal, Navigation, QuickAccessTab } from '@decky/ui';
 import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { missingChecksum } from '../../installChecksum';
 import { InstallType, InstallTypeTranslationMapping } from '../../plugin';
 import { TestingRecord } from '../../pluginTesting';
 import { UI_COLORS } from '../../utils/uiStyles';
@@ -10,7 +11,8 @@ import PluginInstallProgress from './PluginInstallProgress';
 interface PluginInstallModalProps {
   artifact: string;
   version: string;
-  hash: string;
+  hash: string | false | null;
+  source: string | null;
   installType: InstallType;
   disabled?: boolean;
   /** Fork: the pull request, when this is a plugin's test build. */
@@ -26,6 +28,7 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
   artifact,
   version,
   hash,
+  source,
   installType,
   disabled,
   testing,
@@ -134,9 +137,14 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
           // t('PluginInstallModal.update.desc')
           // t('PluginInstallModal.downgrade.desc')
           // t('PluginInstallModal.overwrite.desc')
-          disabled ? `${description} ${t('PluginInstallModal.disabled')}` : description
+          disabled ? `${description} ${t('PluginInstallModal.stays_disabled')}` : description
         }
       </div>
+      {source && (
+        <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={source}>
+          {t('PluginInstallModal.source', { source, interpolation: { escapeValue: false } })}
+        </div>
+      )}
       {testing && (
         <div style={{ marginTop: '8px' }}>
           {t('PluginInstallModal.testing_build', {
@@ -153,7 +161,7 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
       {leavesTesting && (
         <div style={{ marginTop: '8px', color: UI_COLORS.warning }}>{t('PluginInstallModal.leaves_testing')}</div>
       )}
-      {hash == 'False' && <span style={{ color: UI_COLORS.danger }}>{t('PluginInstallModal.no_hash')}</span>}
+      {missingChecksum(hash) && <span style={{ color: UI_COLORS.danger }}>{t('PluginInstallModal.no_hash')}</span>}
       {loading && <PluginInstallProgress percentage={percentage} operationText={downloadInfo} />}
     </ConfirmModal>
   );

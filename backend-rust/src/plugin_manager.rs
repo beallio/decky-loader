@@ -1,7 +1,8 @@
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, File, OpenOptions},
-    io,
+    io::{self, Read, Write},
+    os::unix::fs::OpenOptionsExt,
     path::{Component, Path, PathBuf},
 };
 
@@ -34,6 +35,7 @@ struct InstallRequest {
     name: String,
     version: String,
     hash: Value,
+    inspected_sha256: Option<String>,
     install_type: u64,
     /// The store that lists this plugin; it gets the install count. None for URL or file installs.
     store_url: Option<String>,
@@ -325,7 +327,7 @@ impl PluginManager {
                 args.len()
             )));
         }
-        let request = InstallRequest {
+        let mut request = InstallRequest {
             artifact: optional_string(args, 0, "")?,
             name: optional_string(args, 1, "No name")?,
             version: optional_string(args, 2, "dev")?,
@@ -333,6 +335,7 @@ impl PluginManager {
                 .get(3)
                 .cloned()
                 .unwrap_or_else(|| Value::String(String::new())),
+            inspected_sha256: None,
             install_type: optional_install_type(args, 4, 0)?,
             store_url: args
                 .get(5)
@@ -346,7 +349,25 @@ impl PluginManager {
                 .transpose()?,
             testing: None,
         };
-        self.prompt_install(backend, request).await;
+        let mut source = None;
+        // A store entry names its plugin and version, and `perform_install` checks that name.
+        if request.version == "dev" && expected_digest(&request.hash)?.is_none() {
+            let root = canonical_plugin_root(backend.registry.plugin_root())?;
+            let archive = download_archive(backend, &request.artifact, &root).await?;
+            let (_, candidate) = archive.inspect().await?;
+            request.name = candidate.name;
+            request.version = candidate.version.unwrap_or_else(|| "dev".into());
+            request.install_type = if find_plugin_directory(&root, &request.name)?.is_some() {
+                INSTALL_TYPE_OVERWRITE
+            } else {
+                0
+            };
+            request.hash = Value::String(String::new());
+            // shortcut: download again on approval; cache only if pending requests gain expiry and cleanup.
+            request.inspected_sha256 = Some(archive.sha256.clone());
+            source = Some(install_source(&request.artifact)?);
+        }
+        self.prompt_install(backend, request, source).await;
         Ok(())
     }
 
@@ -365,14 +386,20 @@ impl PluginManager {
             name: name.to_owned(),
             version: version.to_owned(),
             hash: Value::String(sha256.to_owned()),
+            inspected_sha256: None,
             install_type: INSTALL_TYPE_OVERWRITE,
             store_url: None,
             testing: Some(testing),
         };
-        self.prompt_install(backend, request).await;
+        self.prompt_install(backend, request, None).await;
     }
 
-    async fn prompt_install(&self, backend: &Backend, request: InstallRequest) {
+    async fn prompt_install(
+        &self,
+        backend: &Backend,
+        request: InstallRequest,
+        source: Option<String>,
+    ) {
         let request_id = Uuid::new_v4().to_string();
         self.install_requests
             .lock()
@@ -387,6 +414,7 @@ impl PluginManager {
                 request.hash,
                 Value::from(request.install_type),
                 request.testing.unwrap_or(Value::Null),
+                Value::from(source),
             ],
         );
     }
@@ -491,13 +519,16 @@ impl PluginManager {
         if request.testing.is_some() {
             // Also after a failure, because that can come after the new files are in place.
             plugin_testing::announce_records(backend).await;
-        } else if let Ok(name) = &result {
-            forget_testing_record(backend, name).await;
+        } else if let Ok(installed) = &result {
+            forget_testing_record(backend, &installed.name).await;
         }
-        let installed_name = result?;
+        let installed = result?;
         backend.emit(
             "loader/plugin_download_finish",
-            vec![Value::String(installed_name)],
+            vec![
+                Value::String(installed.name),
+                Value::from(installed.version),
+            ],
         );
         Ok(())
     }
@@ -506,32 +537,34 @@ impl PluginManager {
         &self,
         backend: &Backend,
         request: &InstallRequest,
-    ) -> Result<String, RpcError> {
+    ) -> Result<PluginCandidate, RpcError> {
         let plugin_root = canonical_plugin_root(backend.registry.plugin_root())?;
-        let already_installed_by_request_name =
-            find_plugin_directory(&plugin_root, &request.name)?.is_some();
-        let archive = if let Some(local_path) = request.artifact.strip_prefix("file://") {
-            download_info(backend, 10, "Store.download_progress_info.open_zip");
-            hash_local_archive(PathBuf::from(local_path)).await?
+        let local = request.artifact.starts_with("file://");
+        let progress = if local {
+            "Store.download_progress_info.open_zip"
         } else {
-            download_info(backend, 10, "Store.download_progress_info.download_zip");
-            let downloaded =
-                stream_archive_to_file(&backend.download_client, &request.artifact, &plugin_root)
-                    .await?;
-            download_info(backend, 70, "Store.download_progress_info.increment_count");
-            increment_install_count(backend, request, already_installed_by_request_name);
-            downloaded
+            "Store.download_progress_info.download_zip"
         };
+        download_info(backend, 10, progress);
+        let archive = download_archive(backend, &request.artifact, &plugin_root).await?;
+        if request
+            .inspected_sha256
+            .as_ref()
+            .is_some_and(|pin| pin != &archive.sha256)
+        {
+            return Err(RpcError::failure(
+                "The plugin ZIP changed after inspection. Start the installation again.",
+            ));
+        }
+        verify_archive_digest(&archive.sha256, &request.hash)?;
+        if !local && request.store_url.is_some() {
+            download_info(backend, 70, "Store.download_progress_info.increment_count");
+            let is_update = find_plugin_directory(&plugin_root, &request.name)?.is_some();
+            increment_install_count(backend, request, is_update);
+        }
 
         download_info(backend, 75, "Store.download_progress_info.parse_zip");
-        verify_archive_digest(&archive.sha256, &request.hash)?;
-        let archive_path = archive.path.clone();
-        let archive_directory =
-            tokio::task::spawn_blocking(move || inspect_archive_file(&archive_path))
-                .await
-                .map_err(|error| {
-                    RpcError::failure(format!("Plugin ZIP inspection task failed: {error}"))
-                })??;
+        let (archive_directory, candidate) = archive.inspect().await?;
         download_info(
             backend,
             80,
@@ -555,8 +588,9 @@ impl PluginManager {
         })??;
         let sha256 = archive.sha256.clone();
         drop(archive);
-        let candidate = read_plugin_candidate(&stage.path)?;
-        if request.version != "dev" && candidate.name != request.name {
+        if (request.inspected_sha256.is_some() || request.version != "dev")
+            && candidate.name != request.name
+        {
             return Err(RpcError::failure(format!(
                 "Plugin archive contains {}, expected {}",
                 candidate.name, request.name
@@ -567,7 +601,7 @@ impl PluginManager {
         } else if is_testing_build(backend, &candidate.name).await {
             check_root_flag(&plugin_root, &candidate)?;
         }
-        let installed_name = candidate.name.clone();
+        let installed_name = &candidate.name;
         if candidate.requires_root && platform::effective_user_ids().0 != 0 {
             // Root plugin files must come from root, not from this account's download.
             drop(stage);
@@ -603,12 +637,12 @@ impl PluginManager {
                 backend,
                 request,
                 &archive_directory,
-                &installed_name,
+                installed_name,
                 &sha256,
                 &password,
             )
             .await?;
-            return Ok(installed_name);
+            return Ok(candidate);
         }
         download_info(backend, 95, "Store.download_progress_info.download_remote");
         download_remote_binaries(backend, &stage.path).await?;
@@ -619,9 +653,9 @@ impl PluginManager {
             .await
             .map_err(worker_error)?;
         save_testing_record(backend, request).await?;
-        self.commit_staged_plugin(backend, &installed_name, &archive_directory, &stage)
+        self.commit_staged_plugin(backend, installed_name, &archive_directory, &stage)
             .await?;
-        Ok(installed_name)
+        Ok(candidate)
     }
 
     /// Installs or updates a plugin that needs root through the root plugin host.
@@ -669,9 +703,7 @@ impl PluginManager {
             _ => {}
         }
         let was_installed = was_registered || old_directory.is_some();
-        let before_settings = if was_registered {
-            Some(read_settings_lists(backend, &SETTINGS_KEYS).await?)
-        } else if !was_installed {
+        let before_settings = if was_registered || !was_installed {
             Some(read_settings_lists(backend, &["pluginOrder"]).await?)
         } else {
             None
@@ -679,7 +711,7 @@ impl PluginManager {
         if was_registered {
             backend
                 .registry
-                .remove(name, true)
+                .remove(name, false)
                 .await
                 .map_err(worker_error)?;
         } else if was_installed {
@@ -713,7 +745,7 @@ impl PluginManager {
 
         if let Some(before) = &before_settings {
             let mut after = before.clone();
-            reconcile_install_settings(&mut after, name, was_registered, was_installed);
+            reconcile_install_settings(&mut after, name, was_installed);
             if let Err(error) = persist_settings_lists(backend, before, &after).await {
                 let Some(transaction) = &transaction else {
                     return Err(error);
@@ -843,9 +875,7 @@ impl PluginManager {
             )));
         }
 
-        let before_settings = if was_registered {
-            Some(read_settings_lists(backend, &SETTINGS_KEYS).await?)
-        } else if !was_installed {
+        let before_settings = if was_registered || !was_installed {
             Some(read_settings_lists(backend, &["pluginOrder"]).await?)
         } else {
             None
@@ -853,7 +883,7 @@ impl PluginManager {
         if was_registered {
             backend
                 .registry
-                .remove(name, true)
+                .remove(name, false)
                 .await
                 .map_err(worker_error)?;
         } else if was_installed {
@@ -885,7 +915,7 @@ impl PluginManager {
 
         if let Some(before) = &before_settings {
             let mut after = before.clone();
-            reconcile_install_settings(&mut after, name, was_registered, was_installed);
+            reconcile_install_settings(&mut after, name, was_installed);
             if let Err(error) = persist_settings_lists(backend, before, &after).await {
                 let rollback_error = self
                     .rollback_install(
@@ -1212,6 +1242,7 @@ fn parse_batch_request(value: &Value) -> Result<InstallRequest, RpcError> {
         name: required_string("name")?,
         version: required_string("version")?,
         hash,
+        inspected_sha256: None,
         install_type,
         store_url: object
             .get("store_url")
@@ -1294,41 +1325,111 @@ fn encode_path_segment(segment: &str) -> String {
     result
 }
 
+// Match the root host's archive and manifest limits.
+const MAX_ARCHIVE_BYTES: u64 = 512 << 20;
+const MAX_JSON_BYTES: u64 = 1 << 20;
+
+fn install_source(artifact: &str) -> Result<String, RpcError> {
+    if let Some(path) = artifact.strip_prefix("file://") {
+        return Path::new(path)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map(str::to_owned)
+            .ok_or_else(|| RpcError::invalid("Missing ZIP file name"));
+    }
+    let mut url =
+        reqwest::Url::parse(artifact).map_err(|_| RpcError::invalid("Invalid plugin URL"))?;
+    url.set_username("")
+        .map_err(|_| RpcError::invalid("Invalid plugin URL"))?;
+    url.set_password(None)
+        .map_err(|_| RpcError::invalid("Invalid plugin URL"))?;
+    url.set_query(None);
+    url.set_fragment(None);
+    Ok(url.into())
+}
+
 struct DownloadedArchive {
     path: PathBuf,
     sha256: String,
-    remove_on_drop: bool,
+}
+
+impl DownloadedArchive {
+    fn create(directory: &Path) -> io::Result<(Self, File)> {
+        let path = directory.join(format!(".decky-download-{}.zip", Uuid::new_v4().simple()));
+        let output = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&path)?;
+        Ok((
+            Self {
+                path,
+                sha256: String::new(),
+            },
+            output,
+        ))
+    }
+
+    async fn inspect(&self) -> Result<(String, PluginCandidate), RpcError> {
+        let path = self.path.clone();
+        tokio::task::spawn_blocking(move || inspect_archive_file(&path))
+            .await
+            .map_err(|error| {
+                RpcError::failure(format!("Plugin ZIP inspection task failed: {error}"))
+            })?
+    }
 }
 
 impl Drop for DownloadedArchive {
     fn drop(&mut self) {
-        if self.remove_on_drop {
-            let _ = fs::remove_file(&self.path);
-        }
+        let _ = fs::remove_file(&self.path);
     }
 }
 
-async fn hash_local_archive(path: PathBuf) -> Result<DownloadedArchive, RpcError> {
-    let display = path.display().to_string();
-    let hash_path = path.clone();
-    let sha256 = tokio::task::spawn_blocking(move || -> io::Result<String> {
-        let mut file = File::open(&hash_path)?;
+async fn download_archive(
+    backend: &Backend,
+    artifact: &str,
+    root: &Path,
+) -> Result<DownloadedArchive, RpcError> {
+    if let Some(path) = artifact.strip_prefix("file://") {
+        hash_local_archive(PathBuf::from(path), root.to_owned()).await
+    } else {
+        stream_archive_to_file(&backend.download_client, artifact, root).await
+    }
+}
+
+async fn hash_local_archive(path: PathBuf, root: PathBuf) -> Result<DownloadedArchive, RpcError> {
+    tokio::task::spawn_blocking(move || -> io::Result<DownloadedArchive> {
+        let mut file = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(path)?;
+        if !file.metadata()?.is_file() {
+            return Err(io::Error::other("Expected a regular ZIP file"));
+        }
+        // Snapshot as we hash so replacing the local file cannot change what we inspect or extract.
+        let (mut archive, mut output) = DownloadedArchive::create(&root)?;
         let mut hasher = Sha256::new();
-        io::copy(&mut file, &mut hasher)?;
-        Ok(format!("{:x}", hasher.finalize()))
+        let mut buffer = [0; 64 * 1024];
+        let mut size = 0;
+        loop {
+            let count = file.read(&mut buffer)?;
+            if count == 0 {
+                break;
+            }
+            size += count as u64;
+            if size > MAX_ARCHIVE_BYTES {
+                return Err(io::Error::other("Plugin ZIP exceeds 512 MiB"));
+            }
+            hasher.update(&buffer[..count]);
+            output.write_all(&buffer[..count])?;
+        }
+        archive.sha256 = format!("{:x}", hasher.finalize());
+        Ok(archive)
     })
     .await
     .map_err(|error| RpcError::failure(format!("Hashing local plugin archive failed: {error}")))?
-    .map_err(|error| {
-        RpcError::failure(format!(
-            "Could not open local plugin archive {display}: {error}"
-        ))
-    })?;
-    Ok(DownloadedArchive {
-        path,
-        sha256,
-        remove_on_drop: false,
-    })
+    .map_err(|error| RpcError::failure(format!("Could not read local plugin archive: {error}")))
 }
 
 async fn stream_archive_to_file(
@@ -1346,29 +1447,23 @@ async fn stream_archive_to_file(
             "Could not fetch plugin archive {url}: HTTP {status}: {detail}"
         )));
     }
-    let path = directory.join(format!(".decky-download-{}.zip", Uuid::new_v4().simple()));
-    let mut output = tokio::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .await
-        .map_err(|error| {
-            RpcError::failure(format!(
-                "Could not create temporary plugin archive {}: {error}",
-                path.display()
-            ))
-        })?;
-    let mut archive = DownloadedArchive {
-        path,
-        sha256: String::new(),
-        remove_on_drop: true,
-    };
+    let (mut archive, output) = DownloadedArchive::create(directory).map_err(|error| {
+        RpcError::failure(format!(
+            "Could not create temporary plugin archive: {error}"
+        ))
+    })?;
+    let mut output = tokio::fs::File::from_std(output);
+    let mut size = 0;
     let mut hasher = Sha256::new();
     let mut stream = response.bytes_stream();
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.map_err(|error| {
             RpcError::failure(format!("Could not read plugin archive {url}: {error}"))
         })?;
+        size += chunk.len() as u64;
+        if size > MAX_ARCHIVE_BYTES {
+            return Err(RpcError::failure("Plugin ZIP exceeds 512 MiB"));
+        }
         hasher.update(&chunk);
         output.write_all(&chunk).await.map_err(|error| {
             RpcError::failure(format!(
@@ -1387,18 +1482,18 @@ async fn stream_archive_to_file(
     Ok(archive)
 }
 
+fn expected_digest(hash: &Value) -> Result<Option<&str>, RpcError> {
+    match hash {
+        Value::String(value) if !value.is_empty() && value != "False" => Ok(Some(value)),
+        Value::Bool(false) | Value::Null | Value::String(_) => Ok(None),
+        _ => Err(RpcError::invalid(
+            "plugin archive hash must be a SHA-256 string or false",
+        )),
+    }
+}
+
 fn verify_archive_digest(actual: &str, expected: &Value) -> Result<(), RpcError> {
-    let expected = match expected {
-        Value::String(value) if !value.is_empty() => Some(value.as_str()),
-        Value::Bool(false) | Value::Null => None,
-        Value::String(_) => None,
-        _ => {
-            return Err(RpcError::invalid(
-                "plugin archive hash must be a SHA-256 string or false",
-            ));
-        }
-    };
-    if let Some(expected) = expected
+    if let Some(expected) = expected_digest(expected)?
         && actual != expected
     {
         return Err(RpcError::failure(format!(
@@ -1408,7 +1503,7 @@ fn verify_archive_digest(actual: &str, expected: &Value) -> Result<(), RpcError>
     Ok(())
 }
 
-fn inspect_archive_file(path: &Path) -> Result<String, RpcError> {
+fn inspect_archive_file(path: &Path) -> Result<(String, PluginCandidate), RpcError> {
     let file = File::open(path).map_err(|error| {
         RpcError::failure(format!(
             "Could not open plugin ZIP archive {}: {error}",
@@ -1418,7 +1513,10 @@ fn inspect_archive_file(path: &Path) -> Result<String, RpcError> {
     let mut archive = ZipArchive::new(file).map_err(|error| {
         RpcError::failure(format!("Could not read plugin ZIP archive: {error}"))
     })?;
-    let mut plugin_roots = HashSet::new();
+    let mut directory = None;
+    let mut plugin = None;
+    let mut package = None;
+    let mut paths = HashSet::new();
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|error| {
             RpcError::failure(format!("Could not inspect plugin ZIP entry: {error}"))
@@ -1427,18 +1525,64 @@ fn inspect_archive_file(path: &Path) -> Result<String, RpcError> {
             RpcError::failure(format!("Could not read plugin ZIP entry name: {error}"))
         })?;
         let path = safe_archive_path(entry_name.as_ref())?;
-        let components = path.components().collect::<Vec<_>>();
-        if components.len() == 2 && components[1].as_os_str() == "plugin.json" && !entry.is_dir() {
-            plugin_roots.insert(components[0].as_os_str().to_string_lossy().into_owned());
+        let mut components = path.components();
+        let root = components
+            .next()
+            .expect("safe path is non-empty")
+            .as_os_str();
+        let directory = directory.get_or_insert_with(|| root.to_string_lossy().into_owned());
+        if root != directory.as_str() {
+            return Err(RpcError::failure(
+                "Plugin ZIP contains multiple top-level directories",
+            ));
         }
+        let relative = components.as_path();
+        if relative.as_os_str().is_empty() && !entry.is_dir() {
+            return Err(RpcError::failure(
+                "Plugin ZIP root entry is not a directory",
+            ));
+        }
+        if entry
+            .unix_mode()
+            .is_some_and(|mode| mode & 0o170000 == 0o120000)
+        {
+            return Err(RpcError::failure(format!(
+                "Plugin ZIP contains a symbolic link: {entry_name}"
+            )));
+        }
+        if !paths.insert(relative.to_owned()) {
+            return Err(RpcError::failure(format!(
+                "Plugin ZIP contains duplicate entry: {entry_name}"
+            )));
+        }
+        let target = match relative.to_str() {
+            Some("plugin.json") => &mut plugin,
+            Some("package.json") => &mut package,
+            _ => continue,
+        };
+        let mut bytes = Vec::new();
+        entry
+            .take(MAX_JSON_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| {
+                RpcError::failure(format!("Could not read {}: {error}", relative.display()))
+            })?;
+        if bytes.len() as u64 > MAX_JSON_BYTES {
+            return Err(RpcError::failure(format!(
+                "{} exceeds 1 MiB",
+                relative.display()
+            )));
+        }
+        *target = Some(serde_json::from_slice(&bytes).map_err(|error| {
+            RpcError::failure(format!("Invalid JSON in {}: {error}", relative.display()))
+        })?);
     }
-    if plugin_roots.len() != 1 {
-        return Err(RpcError::failure(format!(
-            "Plugin ZIP must contain exactly one top-level plugin.json, found {}",
-            plugin_roots.len()
-        )));
-    }
-    Ok(plugin_roots.into_iter().next().expect("one plugin root"))
+    let plugin = plugin
+        .ok_or_else(|| RpcError::failure("Plugin ZIP must contain a top-level plugin.json"))?;
+    Ok((
+        directory.expect("plugin.json has a directory"),
+        plugin_candidate(&plugin, package.as_ref())?,
+    ))
 }
 
 fn safe_archive_path(name: &str) -> Result<PathBuf, RpcError> {
@@ -1636,6 +1780,15 @@ fn check_root_flag(plugin_root: &Path, candidate: &PluginCandidate) -> Result<()
 
 fn read_plugin_candidate(directory: &Path) -> Result<PluginCandidate, RpcError> {
     let plugin_json = read_json_file(&directory.join("plugin.json"))?;
+    let path = directory.join("package.json");
+    let package = path.is_file().then(|| read_json_file(&path)).transpose()?;
+    plugin_candidate(&plugin_json, package.as_ref())
+}
+
+fn plugin_candidate(
+    plugin_json: &Value,
+    package: Option<&Value>,
+) -> Result<PluginCandidate, RpcError> {
     let object = plugin_json
         .as_object()
         .ok_or_else(|| RpcError::failure("plugin.json must contain an object"))?;
@@ -1665,8 +1818,7 @@ fn read_plugin_candidate(directory: &Path) -> Result<PluginCandidate, RpcError> 
         ));
     }
     let mut version = None;
-    if directory.join("package.json").is_file() {
-        let package = read_json_file(&directory.join("package.json"))?;
+    if let Some(package) = package {
         version = package
             .get("version")
             .and_then(Value::as_str)
@@ -1999,28 +2151,11 @@ fn remove_first(values: &mut Vec<String>, needle: &str) {
     }
 }
 
-fn reconcile_install_settings(
-    settings: &mut SettingsLists,
-    name: &str,
-    was_registered: bool,
-    was_installed: bool,
-) {
-    // Any list read here can already hold duplicates; never persist them again.
-    dedupe_names(settings.get_mut("pluginOrder"));
-    if was_registered {
-        for key in SETTINGS_KEYS {
-            if key != "pluginOrder" {
-                remove_first(settings.get_mut(key), name);
-            }
-        }
-    } else if !was_installed {
-        let order = settings.get_mut("pluginOrder");
-        // The install may look fresh even though the name is already listed
-        // (for example when an earlier uninstall removed the files but not the
-        // name); appending again would duplicate it.
-        if !order.iter().any(|value| value == name) {
-            order.push(name.to_owned());
-        }
+fn reconcile_install_settings(settings: &mut SettingsLists, name: &str, was_installed: bool) {
+    let order = settings.get_mut("pluginOrder");
+    dedupe_names(order);
+    if !was_installed && !order.iter().any(|value| value == name) {
+        order.push(name.to_owned());
     }
 }
 
@@ -2064,8 +2199,229 @@ fn with_rollback_error(error: String, rollback_error: Option<String>) -> String 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Cursor;
-    use std::time::Duration;
+    use crate::{
+        test_support::TestDirectory,
+        workers::{PluginRegistry, WorkerConfiguration, WorkerMode},
+    };
+    use std::{io::Cursor, os::unix::fs::PermissionsExt, sync::Arc, time::Duration};
+    use tokio::sync::{broadcast, watch};
+
+    fn write_archive(path: &Path, version: &str, code: &str) {
+        let mut zip = zip::ZipWriter::new(File::create(path).unwrap());
+        let package = json!({"version": version}).to_string();
+        for (file, contents) in [
+            (
+                "plugin.json",
+                r#"{"name":"Demo","author":"Test","flags":[]}"#,
+            ),
+            ("package.json", package.as_str()),
+            ("main.py", code),
+        ] {
+            zip.start_file(
+                format!("DemoPlugin/{file}"),
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+            zip.write_all(contents.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    async fn install_backend(
+        home: &Path,
+        shutdown: watch::Receiver<bool>,
+    ) -> (Backend, broadcast::Receiver<Value>) {
+        let plugins = home.join("plugins");
+        fs::create_dir(&plugins).unwrap();
+        let executable = home.join("worker");
+        // Record the actual stop signal and uninstall message sent by the registry.
+        fs::write(
+            &executable,
+            r#"#!/usr/bin/env python3
+import json, pathlib, signal, socket, sys
+args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+version = json.loads(args["--approved-launch"])["metadata"]["version"]
+home = pathlib.Path(args["--homebrew"])
+if version == "broken":
+    sys.exit(1)
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+listener = socket.socket(socket.AF_UNIX)
+listener.bind(args["--socket"])
+listener.listen()
+client, _ = listener.accept()
+signal.sigwait({signal.SIGTERM})
+with (home / "stops").open("a") as log:
+    print(version, "unload", file=log)
+    try:
+        data = client.recv(1024, socket.MSG_DONTWAIT)
+    except BlockingIOError:
+        data = b""
+    if data and json.loads(data)["uninstall"]:
+        print(version, "uninstall", file=log)
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).unwrap();
+        let (events, receiver) = broadcast::channel(128);
+        let user = std::env::var("USER").unwrap();
+        let registry = PluginRegistry::start(
+            WorkerConfiguration {
+                executable,
+                mode: WorkerMode::Exec,
+                auth_token: "test".into(),
+                server_host: "127.0.0.1".into(),
+                server_port: 1339,
+                chown_plugin_path: false,
+                loader_version: "dev".into(),
+            },
+            plugins,
+            home.to_owned(),
+            user.clone(),
+            platform::effective_user_ids(),
+            events,
+            shutdown,
+        )
+        .await
+        .unwrap();
+        let backend = Backend::new(
+            Arc::new(registry),
+            home.to_owned(),
+            user,
+            home.to_string_lossy().into_owned(),
+            "dev".into(),
+            "v3.2.10".into(),
+        )
+        .await
+        .unwrap();
+        (backend, receiver)
+    }
+
+    fn event(events: &mut broadcast::Receiver<Value>, name: &str) -> Value {
+        loop {
+            let event = events.try_recv().expect("missing plugin event");
+            if event["event"] == name {
+                return event["args"].clone();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn direct_install_approves_only_the_inspected_bytes_and_identity() {
+        let home = TestDirectory::new("decky-consent");
+        let (_stop, shutdown) = watch::channel(false);
+        let (backend, mut events) = install_backend(&home.0, shutdown).await;
+        let manager = PluginManager::new();
+        let path = home.0.join("Other.zip");
+        let args = [json!(format!("file://{}", path.display())), json!("Other")];
+        fs::write(&path, "not a zip").unwrap();
+        assert!(manager.request_single(&backend, &args).await.is_err());
+        assert!(manager.install_requests.lock().await.is_empty());
+        assert!(events.try_recv().is_err());
+
+        write_archive(&path, "1.2.3", "first");
+        manager.request_single(&backend, &args).await.unwrap();
+        let prompt = event(&mut events, "loader/add_plugin_install_prompt");
+        assert_eq!(
+            prompt,
+            json!(["Demo", "1.2.3", prompt[2], "", 0, null, "Other.zip"])
+        );
+        assert_eq!(
+            fs::read_dir(backend.registry.plugin_root())
+                .unwrap()
+                .count(),
+            0
+        );
+        write_archive(&path, "1.2.3", "changed");
+        let error = manager
+            .confirm_install(&backend, &[prompt[2].clone()])
+            .await
+            .unwrap_err();
+        assert!(
+            error.message().contains("Start the installation again"),
+            "{error:?}"
+        );
+        assert!(backend.registry.directory("Demo").await.is_none());
+
+        assert_eq!(
+            install_source("https://name:secret@example.org:8443/p.zip?token=x#ref").unwrap(),
+            "https://example.org:8443/p.zip"
+        );
+        backend.registry.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn replacing_rolls_back_without_uninstall_and_disabled_import_stays_stopped() {
+        let home = TestDirectory::new("decky-replace");
+        let (_stop, shutdown) = watch::channel(false);
+        let (backend, mut events) = install_backend(&home.0, shutdown).await;
+        let manager = PluginManager::new();
+        let path = home.0.join("Unrelated.zip");
+        let args = [json!(format!("file://{}", path.display()))];
+        let name = [json!("Demo")];
+        for version in ["1", "broken", "2", "3"] {
+            if version == "3" {
+                manager.disable_plugin(&backend, &name).await.unwrap();
+            }
+            write_archive(&path, version, "worker");
+            manager.request_single(&backend, &args).await.unwrap();
+            let prompt = event(&mut events, "loader/add_plugin_install_prompt");
+            assert_eq!(
+                prompt[4],
+                if version == "1" {
+                    0
+                } else {
+                    INSTALL_TYPE_OVERWRITE
+                }
+            );
+            let result = manager
+                .confirm_install(&backend, &[prompt[2].clone()])
+                .await;
+            if version == "broken" {
+                assert!(
+                    result
+                        .unwrap_err()
+                        .message()
+                        .contains("Could not load installed plugin")
+                );
+                assert_eq!(backend.registry.list().await[0]["version"], "1");
+                let installed = backend.registry.directory("Demo").await.unwrap();
+                assert_eq!(
+                    read_plugin_candidate(&installed)
+                        .unwrap()
+                        .version
+                        .as_deref(),
+                    Some("1")
+                );
+            } else {
+                result.unwrap();
+                if version == "3" {
+                    assert_eq!(backend.registry.list().await[0]["disabled"], true);
+                    loop {
+                        let event = events.try_recv().expect("missing disabled plugin version");
+                        assert_ne!(event["event"], "loader/import_plugin");
+                        if event["event"] == "loader/plugin_download_finish" {
+                            assert_eq!(event["args"], json!(["Demo", "3"]));
+                            break;
+                        }
+                    }
+                } else {
+                    event(&mut events, "loader/plugin_download_finish");
+                }
+            }
+        }
+        let stops = home.0.join("stops");
+        assert_eq!(
+            fs::read_to_string(&stops).unwrap(),
+            "1 unload\n1 unload\n2 unload\n"
+        );
+        manager.enable_plugin(&backend, &name).await.unwrap();
+        manager.uninstall_plugin(&backend, &name).await.unwrap();
+        assert_eq!(
+            fs::read_to_string(stops).unwrap(),
+            "1 unload\n1 unload\n2 unload\n3 unload\n3 uninstall\n"
+        );
+        backend.registry.shutdown().await;
+    }
 
     #[tokio::test]
     async fn root_install_continues_only_with_a_password() {
@@ -2229,13 +2585,13 @@ mod tests {
                 .collect(),
         };
 
-        reconcile_install_settings(&mut settings, "Target", true, true);
+        reconcile_install_settings(&mut settings, "Target", true);
         assert_eq!(settings.get("pluginOrder"), ["before", "Target", "after"]);
-        assert_eq!(settings.get("frozenPlugins"), ["before", "after"]);
-        assert_eq!(settings.get("hiddenPlugins"), ["before", "after"]);
-        assert_eq!(settings.get("disabled_plugins"), ["before", "after"]);
+        for key in ["frozenPlugins", "hiddenPlugins", "disabled_plugins"] {
+            assert_eq!(settings.get(key), ["before", "Target", "after"]);
+        }
 
-        reconcile_install_settings(&mut settings, "Fresh", false, false);
+        reconcile_install_settings(&mut settings, "Fresh", false);
         assert_eq!(
             settings.get("pluginOrder"),
             ["before", "Target", "after", "Fresh"]
@@ -2255,16 +2611,16 @@ mod tests {
             .extend(["after".to_owned(), "Target".to_owned()]);
 
         // An update keeps the first position and drops the stored duplicate.
-        reconcile_install_settings(&mut settings, "Target", true, true);
+        reconcile_install_settings(&mut settings, "Target", true);
         assert_eq!(settings.get("pluginOrder"), ["before", "Target", "after"]);
 
         // An install that looks fresh must not append a name already listed.
-        reconcile_install_settings(&mut settings, "Target", false, false);
+        reconcile_install_settings(&mut settings, "Target", false);
         assert_eq!(settings.get("pluginOrder"), ["before", "Target", "after"]);
 
         // A genuinely new name is still appended once.
-        reconcile_install_settings(&mut settings, "Fresh", false, false);
-        reconcile_install_settings(&mut settings, "Fresh", false, false);
+        reconcile_install_settings(&mut settings, "Fresh", false);
+        reconcile_install_settings(&mut settings, "Fresh", false);
         assert_eq!(
             settings.get("pluginOrder"),
             ["before", "Target", "after", "Fresh"]
@@ -2325,7 +2681,7 @@ mod tests {
 
         let temp_path = downloaded.path.clone();
         assert!(temp_path.is_file());
-        let dir = inspect_archive_file(&temp_path).unwrap();
+        let (dir, _) = inspect_archive_file(&temp_path).unwrap();
         assert_eq!(dir, "DemoPlugin");
         let stage = root.join("stage");
         fs::create_dir(&stage).unwrap();

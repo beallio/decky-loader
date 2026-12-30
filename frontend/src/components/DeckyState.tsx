@@ -12,7 +12,6 @@ interface PublicDeckyState {
   installedPlugins: (Plugin | DisabledPlugin)[];
   pluginOrder: string[];
   sortPlugins: boolean;
-  rightStickNavigation: boolean;
   frozenPlugins: string[];
   hiddenPlugins: string[];
   testingBuilds: TestingRecords;
@@ -36,7 +35,6 @@ export class DeckyState {
   private _installedPlugins: (Plugin | DisabledPlugin)[] = [];
   private _pluginOrder: string[] = [];
   private _sortPlugins: boolean = false;
-  private _rightStickNavigation: boolean = false;
   private _frozenPlugins: string[] = [];
   private _hiddenPlugins: string[] = [];
   private _testingBuilds: TestingRecords = {};
@@ -57,7 +55,6 @@ export class DeckyState {
       installedPlugins: this._installedPlugins,
       pluginOrder: this._pluginOrder,
       sortPlugins: this._sortPlugins,
-      rightStickNavigation: this._rightStickNavigation,
       frozenPlugins: this._frozenPlugins,
       hiddenPlugins: this._hiddenPlugins,
       testingBuilds: this._testingBuilds,
@@ -100,11 +97,6 @@ export class DeckyState {
 
   setSortPlugins(sortPlugins: boolean) {
     this._sortPlugins = sortPlugins;
-    this.notifyUpdate();
-  }
-
-  setRightStickNavigation(rightStickNavigation: boolean) {
-    this._rightStickNavigation = rightStickNavigation;
     this.notifyUpdate();
   }
 
@@ -172,7 +164,6 @@ interface DeckyStateContext extends PublicDeckyState {
   setPluginOrder(pluginOrder: string[]): void;
   setDisabledPlugins(disabled: DisabledPlugin[]): void;
   setSortPlugins(sortPlugins: boolean): void;
-  setRightStickNavigation(rightStickNavigation: boolean): void;
   closeActivePlugin(): void;
 }
 
@@ -213,7 +204,6 @@ export const DeckyStateContextProvider: FC<Props> = ({ children, deckyState }) =
   const setPluginOrder = deckyState.setPluginOrder.bind(deckyState);
   const setDisabledPlugins = deckyState.setDisabledPlugins.bind(deckyState);
   const setSortPlugins = deckyState.setSortPlugins.bind(deckyState);
-  const setRightStickNavigation = deckyState.setRightStickNavigation.bind(deckyState);
 
   return (
     <DeckyStateContext.Provider
@@ -226,7 +216,6 @@ export const DeckyStateContextProvider: FC<Props> = ({ children, deckyState }) =
         setPluginOrder,
         setDisabledPlugins,
         setSortPlugins,
-        setRightStickNavigation,
       }}
     >
       {children}

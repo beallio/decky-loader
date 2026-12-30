@@ -2,17 +2,18 @@
 // Runs before window.DFL exists; do not statically import modules shared with other chunks or
 // Rollup will export them from index.js and cause downstream chunks to re-import ./index.js
 // without CEF's ?v=<version> query string.
-import { claimFrontendBoot } from './bootGuard';
+import type { FrontendBootHost } from './bootGuard';
+import { findReactModules, runFrontendBoot } from './bootGuard';
 import { createSafeFakeRenderComponent } from './safeFakeRenderComponent';
 
 declare global {
-  interface Window {
+  interface Window extends FrontendBootHost {
     _deckyModuleResolverInternals: {
       scopes: Map<number, unknown>;
       scopedObjects: Map<number, unknown>;
     };
     DFLModules: unknown;
-    __deckyFrontendBooted?: boolean;
+    __deckyReportBootFailure?: (message: string) => void;
   }
 }
 
@@ -26,20 +27,27 @@ const isSteamAppInitialized = () => {
   return app?.BFinishedInitBeforeLogin?.() ?? app?.BFinishedInitStageOne?.() ?? false;
 };
 
-(async () => {
-  if (!claimFrontendBoot(window)) {
-    console.warn('[Decky:Boot] Frontend already booted in this context; skipping duplicate boot');
-    return;
+async function waitForSteamApp() {
+  while (!isSteamAppInitialized()) {
+    await new Promise((r) => setTimeout(r, 16)); // Can't use DFL sleep here.
   }
+}
 
+// Fork: report failures even when loading React or the UI library itself fails.
+let stage = 'authentication';
+runFrontendBoot(window, async () => {
   console.debug('[Decky:Boot] Frontend init');
 
   console.debug('[Decky:Boot] Authenticating and connecting to Decky backend...');
   const [authToken, { WSRouter }] = await Promise.all([
-    fetch('http://127.0.0.1:1337/auth/token').then((r) => r.text()),
+    fetch('http://127.0.0.1:1337/auth/token').then((r) => {
+      if (!r.ok) throw new Error(`Fetching auth token failed: HTTP ${r.status}`);
+      return r.text();
+    }),
     import('./wsrouter'),
   ]);
   window.deckyAuthToken = authToken;
+  stage = 'backend connection';
   const ws = (window.DeckyBackend = new WSRouter());
   await ws.connect();
 
@@ -47,23 +55,25 @@ const isSteamAppInitialized = () => {
   const IS_ESM_CLIENT = !!document.querySelector('script[type=module][src*="library.js"]');
 
   // Overlap fetching the module-system chunk with waiting for SteamApp init.
-  const moduleSystemPromise = IS_ESM_CLIENT ? import('@decky/ui-v5/dist/module-system') : null;
-
+  stage = 'Steam initialization';
   console.time('[Decky:Boot] Waiting for SteamApp init stage 1 to finish...');
-
-  while (!isSteamAppInitialized()) {
-    await new Promise((r) => setTimeout(r, 16)); // Can't use DFL sleep here.
-  }
+  const [DFLModules] = await Promise.all([
+    IS_ESM_CLIENT ? import('@decky/ui-v5/dist/module-system') : null,
+    waitForSteamApp(),
+  ]);
 
   console.timeEnd('[Decky:Boot] Waiting for SteamApp init stage 1 to finish...');
 
   console.debug(`[Decky:Boot] Steam client: ${IS_ESM_CLIENT ? 'ES modules' : 'Webpack (Stable compatibility)'}`);
 
-  let sharedCompatPromise: Promise<typeof import('@decky/ui-v5/dist/globals/steam-client/shared')>;
-  if (!IS_ESM_CLIENT) {
-    sharedCompatPromise = import('@decky/ui-v5/dist/globals/steam-client/shared');
-    await (await import('./stable/boot')).bootStable();
+  if (!DFLModules) {
+    stage = 'Webpack React and JSX discovery';
+    if (!window.SP_REACT || !window.SP_JSX) {
+      const webpack = await import('@decky/ui-legacy/dist/webpack');
+      Object.assign(window, findReactModules(webpack.findModule));
+    }
   } else {
+    stage = 'ES module discovery';
     console.debug('[Decky:Boot] Setting up Module System & React globals...');
 
     let moduleId = 0;
@@ -88,35 +98,23 @@ const isSteamAppInitialized = () => {
       return ret;
     }
 
-    // deliberate partial import
-    const DFLModules = await moduleSystemPromise!;
     await DFLModules.initModules(resolveModuleScope);
     window.DFLModules = DFLModules;
-    window.SP_REACT = DFLModules.findModule((m) => m.Component && m.PureComponent && m.useLayoutEffect);
-    window.SP_REACTDOM =
-      DFLModules.findModule((m) => m.createPortal && m.createRoot) ||
-      DFLModules.findModule((m) => m.createPortal && m.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE);
-
-    console.debug('[Decky:Boot] Setting up JSX internals...');
-    const jsxModule = DFLModules.findModule((m) => (m.jsx && m.jsxs) || (m.jsx && Object.keys(m).length == 1));
-    if (jsxModule?.jsxs) {
-      window.SP_JSX = jsxModule;
-    } else {
-      window.SP_JSX = {
-        jsx: jsxModule.jsx,
-        jsxs: jsxModule.jsx,
-        Fragment: window.SP_REACT.Fragment,
-      };
-    }
-    console.debug('[Decky:Boot] Setting up @decky/ui...');
-    sharedCompatPromise = import('@decky/ui-v5/dist/globals/steam-client/shared');
-    window.DFL = await import('@decky/ui-v5');
+    stage = 'ES module React and JSX discovery';
+    Object.assign(window, findReactModules(DFLModules.findModule));
   }
+
+  stage = '@decky/ui initialization';
+  const [{ EResult, EUIComposition }] = await Promise.all([
+    import('@decky/ui-v5/dist/globals/steam-client/shared'),
+    IS_ESM_CLIENT
+      ? import('@decky/ui-v5').then((ui) => (window.DFL = ui))
+      : import('./stable/boot').then(({ bootStable }) => bootStable()),
+  ]);
 
   // Fork: plugins built against 4.15.1 read these from window.DFL, but neither 4.16.4 nor 5.x exports
   // them from the package root. The namespace is sealed with live bindings, so the aliases go on an
   // object that inherits from it.
-  const { EResult, EUIComposition } = await sharedCompatPromise;
   const { QuickAccessTab } = window.DFL as { QuickAccessTab: { Soundtrack: number } };
   const compatAliases = Object.getOwnPropertyDescriptors({
     EResult,
@@ -129,6 +127,17 @@ const isSteamAppInitialized = () => {
   });
   window.DFL = Object.create(window.DFL, compatAliases) as unknown as typeof window.DFL;
 
+  stage = 'loader startup';
   console.debug('[Decky:Boot] Starting Decky!');
-  await import('./start');
-})();
+  await (await import('./start')).start();
+}).catch(async (error) => {
+  let build: number | string = 'unknown';
+  try {
+    build = (await SteamClient.System.GetSystemInfo()).nSteamVersion;
+  } catch {
+    // SteamClient may itself be unavailable during early startup.
+  }
+  const message = `[Decky:Boot] Failed during ${stage} (Steam build ${build}): ${error}`;
+  console.error(message, error);
+  window.__deckyReportBootFailure?.(message);
+});

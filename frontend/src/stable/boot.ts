@@ -2,28 +2,7 @@
 // 5.x names the loader reads. Delete src/stable/ once Steam Stable ships ES modules.
 
 export async function bootStable(): Promise<void> {
-  if (!window.SP_REACT) {
-    console.debug('[Decky:Boot] Setting up Webpack & React globals...');
-    // deliberate partial import
-    const DFLWebpack = await import('@decky/ui-legacy/dist/webpack');
-    window.SP_REACT = DFLWebpack.findModule((m) => m.Component && m.PureComponent && m.useLayoutEffect);
-    window.SP_REACTDOM =
-      DFLWebpack.findModule((m) => m.createPortal && m.createRoot) ||
-      DFLWebpack.findModule((m) => m.createPortal && m.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE);
-
-    console.debug('[Decky:Boot] Setting up JSX internals...');
-    const jsxModule = DFLWebpack.findModule((m) => (m.jsx && m.jsxs) || (m.jsx && Object.keys(m).length == 1));
-    if (jsxModule.jsxs) {
-      window.SP_JSX = jsxModule;
-    } else {
-      window.SP_JSX = {
-        jsx: jsxModule.jsx,
-        jsxs: jsxModule.jsx,
-        Fragment: window.SP_REACT.Fragment,
-      };
-    }
-  }
-
+  // Fork: index.ts has already checked the same React and JSX globals as on ES modules.
   console.debug('[Decky:Boot] Setting up @decky/ui...');
   const legacy = await import('@decky/ui-legacy');
   const shims = Object.getOwnPropertyDescriptors({

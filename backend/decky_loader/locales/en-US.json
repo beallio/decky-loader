@@ -98,7 +98,6 @@
     },
     "PluginInstallModal": {
         "close": "Close",
-        "disabled": "The plugin will be re-enabled after installation",
         "downgrade": {
             "button_idle": "Downgrade",
             "button_processing": "Downgrading",
@@ -113,7 +112,7 @@
             "title": "Install {{artifact}}"
         },
         "leaves_testing": "This replaces the pull request build. It does not undo changes that the build made to the plugin's saved data.",
-        "no_hash": "This plugin does not have a hash, you are installing it at your own risk.",
+        "no_hash": "No expected checksum was provided. Install only if you trust the source.",
         "not_installed": "(not installed)",
         "overwrite": {
             "button_idle": "Overwrite",
@@ -127,6 +126,8 @@
             "desc": "Are you sure you want to reinstall {{artifact}} {{version}}?",
             "title": "Reinstall {{artifact}}"
         },
+        "source": "Source: {{source}}",
+        "stays_disabled": "The plugin will stay disabled after installation.",
         "testing_build": "Pull request #{{id}} from {{repository}}: {{title}} (by {{author}}, commit {{commit}})",
         "testing_warning": "Decky did not review this test build. It can contain errors or harmful code, and it can change the plugin's saved data so that the store version cannot read it.",
         "update": {
@@ -231,7 +232,9 @@
         "disable_backups": {
             "desc1": "Skips creating ~/decky-user-backups archives during desktop and command-line installs and updates. Existing archives are not deleted.",
             "desc2": "You will not have an automatic archive of your plugins and settings if an install goes wrong.",
-            "label": "Disable Installer Backups"
+            "label": "Disable Installer Backups",
+            "read_failed": "Could not read the backup setting. The switch may not show the saved value.",
+            "save_failed": "Could not save the backup setting. Try again."
         },
         "header": "Other",
         "react_devtools": {
@@ -240,13 +243,15 @@
             "label": "Enable React DevTools"
         },
         "third_party_plugins": {
-            "button_install": "Install",
+            "button_review": "Review Plugin",
             "button_url": "Enter URL",
             "button_zip": "Browse",
+            "checking": "Downloading and checking plugin…",
             "header": "Third-Party Plugins",
             "label_desc": "URL",
             "label_url": "Install Plugin from URL",
             "label_zip": "Install Plugin from ZIP File",
+            "url_failed": "Could not open the plugin URL",
             "zip_failed": "Could not open the plugin ZIP"
         },
         "valve_internal": {
@@ -279,7 +284,9 @@
         },
         "right_stick_navigation": {
             "desc": "Use the right stick to navigate Steam menus and Decky",
-            "label": "Right-stick navigation"
+            "label": "Right-stick navigation",
+            "read_failed": "Could not read the right-stick setting. The switch may not show the saved value.",
+            "save_failed": "Could not save the right-stick setting. Try again."
         },
         "sort_plugins": {
             "label": "Sort plugins alphabetically"

@@ -88,7 +88,7 @@ class PluginLoader extends Logger {
   public frozenPluginsService = new FrozenPluginService(this.deckyState);
   public hiddenPluginsService = new HiddenPluginsService(this.deckyState);
   public notificationService = new NotificationService(this.deckyState);
-  public rightStickNavigationService = new RightStickNavigationService(this.deckyState);
+  public rightStickNavigationService = new RightStickNavigationService();
 
   private reloadLock: boolean = false;
   // stores a list of plugin names which requested to be reloaded
@@ -101,7 +101,6 @@ class PluginLoader extends Logger {
 
   private loaderUpdateToast?: ToastNotification;
   private pluginUpdateToast?: ToastNotification;
-  private pendingDirectInstall?: (requestId: string) => void;
   private pluginUpdateChecker = createUpdateCheckDeduplicator<PluginUpdateMapping | null>(async () => {
     try {
       const frozenPlugins = this.deckyState.publicState().frozenPlugins;
@@ -123,6 +122,15 @@ class PluginLoader extends Logger {
     DeckyBackend.addEventListener('loader/import_plugin', this.importPlugin.bind(this));
     DeckyBackend.addEventListener('loader/unload_plugin', this.unloadPlugin.bind(this));
     DeckyBackend.addEventListener('loader/disable_plugin', this.doDisablePlugin.bind(this));
+    // Fork: a disabled plugin gets no import event, but Settings still needs its new version.
+    DeckyBackend.addEventListener('loader/plugin_download_finish', (name: string, version: string | null) => {
+      const { disabledPlugins } = this.deckyState.publicState();
+      if (disabledPlugins.some((p) => p.name === name)) {
+        this.deckyState.setDisabledPlugins(
+          disabledPlugins.map((p) => (p.name === name ? { name, version: version ?? undefined } : p)),
+        );
+      }
+    });
     DeckyBackend.addEventListener('loader/add_plugin_install_prompt', this.addPluginInstallPrompt.bind(this));
     DeckyBackend.addEventListener(
       'loader/add_multiple_plugins_install_prompt',
@@ -386,31 +394,15 @@ class PluginLoader extends Logger {
     }
   }
 
-  public consumeNextInstallPrompt(): Promise<string> {
-    return new Promise<string>((resolve) => {
-      this.pendingDirectInstall = resolve;
-    });
-  }
-
-  public clearPendingDirectInstall() {
-    this.pendingDirectInstall = undefined;
-  }
-
   public addPluginInstallPrompt(
     artifact: string,
     version: string,
     request_id: string,
-    hash: string,
+    hash: string | false | null,
     install_type: number,
     testing: TestingRecord | null = null,
+    source: string | null = null,
   ) {
-    // Fork: a pull request build always shows its warning; the direct install waits for its own request.
-    if (this.pendingDirectInstall && !testing) {
-      const resolve = this.pendingDirectInstall;
-      this.pendingDirectInstall = undefined;
-      resolve(request_id);
-      return;
-    }
     const { installedPlugins, testingBuilds } = this.deckyState.publicState();
     showModal(
       <PluginInstallModal
@@ -420,6 +412,7 @@ class PluginLoader extends Logger {
         }
         artifact={artifact}
         version={version}
+        source={source}
         hash={hash}
         installType={install_type}
         disabled={this.deckyState.publicState().disabledPlugins.some((p) => p.name === artifact)}
@@ -455,7 +448,7 @@ class PluginLoader extends Logger {
 
   public addMultiplePluginsInstallPrompt(
     request_id: string,
-    requests: { name: string; version: string; hash: string; install_type: InstallType }[],
+    requests: { name: string; version: string; hash: string | false | null; install_type: InstallType }[],
   ) {
     showModal(
       <MultiplePluginsInstallModal

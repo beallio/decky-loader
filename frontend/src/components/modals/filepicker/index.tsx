@@ -11,18 +11,21 @@ import {
   SteamSpinner,
   TextField,
   ToggleField,
+  gamepadDialogClasses,
 } from '@decky/ui';
 import { filesize } from 'filesize';
-import { FunctionComponent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FunctionComponent, useCallback, useEffect, useMemo, useReducer } from 'react';
 import { DefaultExtensionType, FileIcon, defaultStyles } from 'react-file-icon';
 import { useTranslation } from 'react-i18next';
 import { FaArrowUp, FaFolder } from 'react-icons/fa';
 
 import Logger from '../../../logger';
+import { UI_COLORS } from '../../../utils/uiStyles';
 import DropdownMultiselect from '../DropdownMultiselect';
-import FilePickerError, { FileErrorTypes } from './FilePickerError';
+import FilePickerError from './FilePickerError';
 import TSortOption, { SortOptions } from './i18n/TSortOptions';
 import { styleDefObj } from './iconCustomizations';
+import { FileListing, childPath, firstPage, hasMorePages, pickerReducer, pickerSelection } from './pickerState';
 
 const logger = new Logger('FilePicker');
 
@@ -53,12 +56,6 @@ export interface File {
 export enum FileSelectionType {
   FILE,
   FOLDER,
-}
-
-interface FileListing {
-  realpath: string;
-  files: File[];
-  total: number;
 }
 
 const sortOptions = [
@@ -141,16 +138,25 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
   // An empty start path lets the backend choose the home folder.
   let start = startPath ?? '';
   if (start !== '/' && start.endsWith('/')) start = start.substring(0, start.length - 1); // remove trailing path
-  const [path, setPath] = useState<string>(start);
-  const [listing, setListing] = useState<FileListing>({ files: [], realpath: path, total: 0 });
-  const [files, setFiles] = useState<File[]>([]);
-  const [error, setError] = useState<FileErrorTypes>(FileErrorTypes.None);
-  const [rawError, setRawError] = useState<string | null>(null);
-  const [page, setPage] = useState<number>(1);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [showHidden, setShowHidden] = useState<boolean>(defaultHidden);
-  const [sort, setSort] = useState<SortOptions>(SortOptions.name_desc);
-  const [selectedExts, setSelectedExts] = useState<string[] | undefined>(validFileExtensions);
+  const [state, dispatch] = useReducer(
+    pickerReducer,
+    { path: start, max, sort: SortOptions.name_desc, showHidden: defaultHidden, selectedExts: validFileExtensions },
+    firstPage,
+  );
+  const { query, listing, error, page, loading } = state;
+  const { path, sort, showHidden, selectedExts } = query;
+  const pickFiles = fileSelType === FileSelectionType.FILE;
+  const folder = !loading && pickerSelection(pickFiles, listing);
+  const showMore = hasMorePages(state);
+
+  function setPath(path: string) {
+    dispatch({ type: 'change', query: { path } });
+  }
+
+  function submit(selection: { path: string; realpath: string }) {
+    onSubmit(selection);
+    closeModal?.();
+  }
 
   const validExtsOptions = useMemo(() => {
     let validExt: { label: string; value: string }[] = [];
@@ -163,79 +169,38 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
     return validExt;
   }, [validFileExtensions, allowAllFiles]);
 
-  function isSelectionValid(validExts: string[], selection: string[]) {
-    if (validExts.some((el) => selection.includes(el))) return true;
-    return false;
-  }
-
-  const handleExtsSelect = useCallback((val: any) => {
-    // unselect other options if "All Files" is checked
-    if (allowAllFiles && val.includes('all_files')) {
-      setSelectedExts(['all_files']);
-    } else if (validFileExtensions && isSelectionValid(validFileExtensions, val)) {
-      // If at least one extension is still selected, then assign this selection to the selected values
-      setSelectedExts(val);
-    } else {
-      // Else do nothing
-      setSelectedExts(selectedExts);
-    }
-  }, []);
+  const handleExtsSelect = useCallback(
+    (val: string[]) => {
+      const next = allowAllFiles && val.includes('all_files') ? ['all_files'] : val;
+      if (!next.length || (next.length === selectedExts?.length && next.every((ext) => selectedExts.includes(ext))))
+        return;
+      dispatch({ type: 'change', query: { selectedExts: next } });
+    },
+    [allowAllFiles, selectedExts],
+  );
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      try {
-        const listing = await getList(
-          path,
-          includeFiles,
-          includeFolders,
-          selectedExts,
-          showHidden,
-          sort,
-          filter,
-          page,
-          max,
-        );
-        if (cancelled) return;
-        // The backend may list another folder: home for an empty path, the parent for a file.
-        if (listing.realpath !== path) setPath(listing.realpath);
-        setRawError(null);
-        setError(FileErrorTypes.None);
-        setFiles(listing.files);
-        setLoading(false);
-        setListing(listing);
-        logger.log('reloaded', path, listing);
-      } catch (theError: any) {
-        if (cancelled) return;
-        setListing({ files: [], realpath: path, total: 0 });
-        setLoading(false);
-        switch (theError) {
-          case theError.match(/\[Errno\s2.*/i)?.input:
-          case theError.match(/\[WinError\s3.*/i)?.input:
-            setError(FileErrorTypes.FileNotFound);
-            break;
-          case theError.match(/\[Errno\s13.*/i)?.input:
-            setError(FileErrorTypes.PermissionDenied);
-            break;
-          default:
-            setRawError(theError);
-            setError(FileErrorTypes.Unknown);
-            break;
-        }
-        logger.debug(theError);
-        return;
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [error, path, includeFiles, includeFolders, showHidden, sort, selectedExts, page]);
+    if (!loading) return;
+    getList(path, includeFiles, includeFolders, selectedExts, showHidden, sort, filter, page, query.max).then(
+      (listing) => dispatch({ type: 'loaded', request: state, listing }),
+      (error) => {
+        logger.debug(error);
+        dispatch({ type: 'failed', request: state, error });
+      },
+    );
+  }, [state, includeFiles, includeFolders, filter]);
 
   return (
-    <>
-      <DialogBody className="deckyFilePicker">
-        <DialogControlsSection>
+    <div
+      className="deckyFilePicker"
+      style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 144px)' }}
+    >
+      <style>{`
+        :where(.deckyFileMetadata) { font-size: 14px; color: ${UI_COLORS.textBody}; }
+        .deckyFilePicker .DialogButton:is(.gpfocus, :focus, :hover) .deckyFileMetadata { color: inherit; }
+      `}</style>
+      <DialogBody style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
+        <DialogControlsSection style={{ flexShrink: 0 }}>
           <Focusable flow-children="right" style={{ display: 'flex', marginBottom: '1em' }}>
             <DialogButton
               style={{
@@ -276,9 +241,13 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
               label={t('FilePickerIndex.files.show_hidden')}
               bottomSeparator="none"
               checked={showHidden}
-              onChange={() => setShowHidden((x) => !x)}
+              onChange={() => dispatch({ type: 'change', query: { showHidden: !showHidden } })}
             />
-            <Dropdown rgOptions={sortOptions} selectedOption={sort} onChange={(x) => setSort(x.data)} />
+            <Dropdown
+              rgOptions={sortOptions}
+              selectedOption={sort}
+              onChange={(x) => dispatch({ type: 'change', query: { sort: x.data } })}
+            />
             {validFileExtensions && (
               <DropdownMultiselect
                 label={t('FilePickerIndex.files.file_type')}
@@ -289,95 +258,75 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
             )}
           </ControlsList>
         </DialogControlsSection>
-        <DialogControlsSection style={{ marginTop: '1em' }}>
+        <DialogControlsSection style={{ marginTop: '1em', minHeight: 0, flex: 1 }}>
           <Focusable
-            style={{ display: 'flex', gap: '.25em', flexDirection: 'column', height: '60vh', overflow: 'scroll' }}
+            flow-children="down"
+            style={{ display: 'flex', gap: '.25em', flexDirection: 'column', height: '100%', overflowY: 'auto' }}
           >
-            {loading && error === FileErrorTypes.None && <SteamSpinner style={{ height: '100%' }} />}
-            {!loading &&
-              error === FileErrorTypes.None &&
-              files.map((file) => {
-                const extension = file.realpath.split('.').pop() as string;
-                return (
-                  <DialogButton
-                    key={`${file.realpath}${file.name}`}
-                    style={{ borderRadius: 'unset', margin: '0', padding: '10px' }}
-                    onClick={() => {
-                      const fullPath = `${path}${path.endsWith('/') ? '' : '/'}${file.name}`;
-                      if (file.isdir) setPath(fullPath);
-                      else {
-                        onSubmit({ path: fullPath, realpath: file.realpath });
-                        closeModal?.();
-                      }
-                    }}
+            {loading && !listing && <SteamSpinner style={{ height: '100%' }} />}
+            {listing?.files.map((file) => {
+              const extension = file.realpath.split('.').pop() as string;
+              return (
+                <DialogButton
+                  key={file.realpath}
+                  style={{ borderRadius: 'unset', margin: '0', padding: '10px', flexShrink: 0 }}
+                  disabled={!file.isdir && !pickFiles}
+                  onClick={() => {
+                    if (file.isdir) return setPath(childPath(path, file.name));
+                    const selection = pickerSelection(pickFiles, listing, file);
+                    if (selection) submit(selection);
+                  }}
+                >
+                  <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start' }}>
+                    {file.isdir ? (
+                      <FaFolder style={iconStyles} />
+                    ) : (
+                      <div style={iconStyles}>
+                        {file.realpath.includes('.') ? (
+                          <FileIcon
+                            {...defaultStyles[extension as DefaultExtensionType]}
+                            // @ts-expect-error
+                            {...styleDefObj[extension]}
+                            extension={''}
+                          />
+                        ) : (
+                          <FileIcon />
+                        )}
+                      </div>
+                    )}
+                    <Marquee>{file.name}</Marquee>
+                  </div>
+                  <div
+                    className={`deckyFileMetadata ${gamepadDialogClasses.FieldDescription}`}
+                    style={{ display: 'flex', textAlign: 'left', marginTop: '.25em' }}
                   >
-                    <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start' }}>
-                      {file.isdir ? (
-                        <FaFolder style={iconStyles} />
-                      ) : (
-                        <div style={iconStyles}>
-                          {file.realpath.includes('.') ? (
-                            <FileIcon
-                              {...defaultStyles[extension as DefaultExtensionType]}
-                              // @ts-expect-error
-                              {...styleDefObj[extension]}
-                              extension={''}
-                            />
-                          ) : (
-                            <FileIcon />
-                          )}
-                        </div>
-                      )}
-                      <Marquee>{file.name}</Marquee>
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        opacity: 0.5,
-                        fontSize: '.6em',
-                        textAlign: 'left',
-                        lineHeight: 1,
-                        marginTop: '.5em',
-                      }}
-                    >
-                      {file.isdir ? t('FilePickerIndex.folder.label') : filesize(file.size, { standard: 'iec' })}
-                      <span style={{ marginLeft: 'auto' }}>{new Date(file.modified * 1000).toLocaleString()}</span>
-                    </div>
-                  </DialogButton>
-                );
-              })}
-            {error !== FileErrorTypes.None && <FilePickerError error={error} rawError={rawError ? rawError : ''} />}
+                    {file.isdir ? t('FilePickerIndex.folder.label') : filesize(file.size, { standard: 'iec' })}
+                    <span style={{ marginLeft: 'auto' }}>{new Date(file.modified * 1000).toLocaleString()}</span>
+                  </div>
+                </DialogButton>
+              );
+            })}
+            {error && <FilePickerError error={error} />}
           </Focusable>
         </DialogControlsSection>
       </DialogBody>
-      {((!loading && error === FileErrorTypes.None) || page * max < listing.total) && (
-        <DialogFooter>
+      {(showMore || folder) && (
+        <DialogFooter style={{ flexShrink: 0 }}>
           <Focusable style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '10px' }}>
-            {page * max < listing.total && (
-              <DialogButton
-                onClick={() => {
-                  setPage(page + 1);
-                }}
-              >
+            {showMore && (
+              <DialogButton disabled={loading} onClick={() => dispatch({ type: 'more' })}>
                 {t('FilePickerIndex.folder.show_more')}
               </DialogButton>
             )}
-            {!loading && error === FileErrorTypes.None && (
-              <DialogButtonPrimary
-                onClick={() => {
-                  onSubmit({ path, realpath: listing.realpath });
-                  closeModal?.();
-                }}
-              >
-                {fileSelType === FileSelectionType.FILE
-                  ? t('FilePickerIndex.file.select')
-                  : t('FilePickerIndex.folder.select')}
+            {folder && (
+              <DialogButtonPrimary onClick={() => submit(folder)}>
+                {t('FilePickerIndex.folder.select')}
               </DialogButtonPrimary>
             )}
           </Focusable>
         </DialogFooter>
       )}
-    </>
+    </div>
   );
 };
 
