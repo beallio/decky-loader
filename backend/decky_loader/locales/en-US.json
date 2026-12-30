@@ -98,7 +98,6 @@
     },
     "PluginInstallModal": {
         "close": "Close",
-        "disabled": "The plugin will be re-enabled after installation",
         "downgrade": {
             "button_idle": "Downgrade",
             "button_processing": "Downgrading",
@@ -113,7 +112,7 @@
             "title": "Install {{artifact}}"
         },
         "leaves_testing": "This replaces the pull request build. It does not undo changes that the build made to the plugin's saved data.",
-        "no_hash": "This plugin does not have a hash, you are installing it at your own risk.",
+        "no_hash": "No expected checksum was provided. Install only if you trust the source.",
         "not_installed": "(not installed)",
         "overwrite": {
             "button_idle": "Overwrite",
@@ -127,6 +126,8 @@
             "desc": "Are you sure you want to reinstall {{artifact}} {{version}}?",
             "title": "Reinstall {{artifact}}"
         },
+        "source": "Source: {{source}}",
+        "stays_disabled": "The plugin will stay disabled after installation.",
         "testing_build": "Pull request #{{id}} from {{repository}}: {{title}} (by {{author}}, commit {{commit}})",
         "testing_warning": "Decky did not review this test build. It can contain errors or harmful code, and it can change the plugin's saved data so that the store version cannot read it.",
         "update": {

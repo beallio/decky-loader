@@ -251,22 +251,9 @@ async function fetchVersionList(storeURL: string, signal: AbortSignal): Promise<
   return versionsFromPluginList(includePrereleases ? plugins : withoutPrereleases(plugins));
 }
 
-export async function installFromURL(url: string) {
-  const splitURL = url.replace(/\/+$/, '').split('/');
-  const artifact = splitURL[splitURL.length - 1]?.replace(/\.zip$/i, '') || url;
-  if (url.startsWith('file://')) {
-    await installPlugin(url, artifact);
-    return;
-  }
-  const promptPromise = DeckyPluginLoader.consumeNextInstallPrompt();
-  try {
-    await installPlugin(url, artifact);
-  } catch (e) {
-    DeckyPluginLoader.clearPendingDirectInstall();
-    throw e;
-  }
-  const requestId = await promptPromise;
-  await DeckyBackend.call<[string]>('utilities/confirm_plugin_install', requestId);
+// Fork: the backend inspects the ZIP; only its own confirmation dialog can approve the request.
+export async function installFromURL(url: string): Promise<void> {
+  await installPlugin(url);
 }
 
 export async function requestPluginInstall(plugin: string, selectedVer: StorePluginVersion, installType: InstallType) {

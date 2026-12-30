@@ -3,12 +3,13 @@ import { FC, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaCheck, FaDownload } from 'react-icons/fa';
 
+import { missingChecksum } from '../../installChecksum';
 import { DisabledPlugin, InstallType, InstallTypeTranslationMapping } from '../../plugin';
 import { UI_COLORS } from '../../utils/uiStyles';
 import PluginInstallProgress from './PluginInstallProgress';
 
 interface MultiplePluginsInstallModalProps {
-  requests: { name: string; version: string; hash: string; install_type: InstallType }[];
+  requests: { name: string; version: string; hash: string | false | null; install_type: InstallType }[];
   disabledPlugins: DisabledPlugin[];
   onOK(): void | Promise<void>;
   onCancel(): void | Promise<void>;
@@ -135,10 +136,10 @@ const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
             return (
               <li key={i} style={{ display: 'flex', flexDirection: 'column' }}>
                 <span>
-                  {disabled ? `${description} - ${t('PluginInstallModal.disabled')}` : description}{' '}
+                  {disabled ? `${description} - ${t('PluginInstallModal.stays_disabled')}` : description}{' '}
                   {(pluginsCompleted.includes(name) && <FaCheck />) || (name === pluginInProgress && <FaDownload />)}
                 </span>
-                {hash === 'False' && (
+                {missingChecksum(hash) && (
                   <div style={{ color: UI_COLORS.danger, paddingLeft: '10px' }}>{t('PluginInstallModal.no_hash')}</div>
                 )}
               </li>
