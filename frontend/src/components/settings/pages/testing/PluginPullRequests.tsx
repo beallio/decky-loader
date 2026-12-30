@@ -1,9 +1,11 @@
 import {
+  DialogBodyText,
   DialogButton,
   DialogControlsSection,
   DialogControlsSectionHeader,
   Focusable,
   NavEntryPositionPreferences,
+  SteamSpinner,
 } from '@decky/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -75,7 +77,6 @@ export default function PluginPullRequests() {
   };
 
   const messages = [
-    loading && groups.length === 0 && t('Testing.plugins_loading'),
     error && `${t('Testing.load_error')}: ${error}`,
     failed.length > 0 &&
       t('Testing.plugins_failed', { names: failed.join(', '), interpolation: { escapeValue: false } }),
@@ -85,8 +86,17 @@ export default function PluginPullRequests() {
   return (
     <DialogControlsSection>
       <DialogControlsSectionHeader>{t('Testing.plugins_header')}</DialogControlsSectionHeader>
+      <DialogBodyText>{t('Testing.plugins_desc')}</DialogBodyText>
       <Focusable style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 8px' }}>
-        <div style={{ flexGrow: 1, color: UI_COLORS.textSub, fontSize: '14px' }}>
+        <div style={{ flexGrow: 1, minWidth: 0, color: UI_COLORS.textSub, fontSize: '14px' }}>
+          {loading && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ width: '40px', height: '40px', flexShrink: 0 }}>
+                <SteamSpinner background="transparent" />
+              </div>
+              {groups.length === 0 && <span>{t('Testing.plugins_loading')}</span>}
+            </div>
+          )}
           {messages.map((message) => (
             <div key={String(message)}>{message}</div>
           ))}

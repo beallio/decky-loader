@@ -4,21 +4,25 @@ import {
   Field,
   Focusable,
   ProgressBarWithInfo,
+  ScrollPanel,
   Spinner,
   findSP,
   gamepadDialogClasses,
   showModal,
 } from '@decky/ui';
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { CSSProperties, FC, ReactNode, Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaExclamation } from 'react-icons/fa';
 
 import { VerInfo, checkForUpdates, doUpdate } from '../../../../updater';
+import { UI_COLORS } from '../../../../utils/uiStyles';
 import { useDeckyState } from '../../../DeckyState';
 import InlinePatchNotes from '../../../patchnotes/InlinePatchNotes';
 import WithSuspense from '../../../WithSuspense';
 
 const MarkdownRenderer = lazy(() => import('../../../Markdown'));
+// Fork: @decky/ui types only children; Steam's ScrollPanel forwards style to its scroll container.
+const SteamScrollPanel = ScrollPanel as FC<{ children?: ReactNode; style?: CSSProperties }>;
 
 function PatchNotesModal({ versionInfo, closeModal }: { versionInfo: VerInfo | null; closeModal?: () => {} }) {
   const SP = findSP();
@@ -26,33 +30,10 @@ function PatchNotesModal({ versionInfo, closeModal }: { versionInfo: VerInfo | n
 
   return (
     <>
-      <style>
-        {`
-.steam-focus {
-	outline-offset: 3px;
-	outline: 2px solid rgba(255, 255, 255, 0.6);
-	animation: pulseOutline 1.2s infinite ease-in-out;
-}
-
-@keyframes pulseOutline {
-  0% {
-    outline: 2px solid rgba(255, 255, 255, 0.6);
-  }
-  50% {
-    outline: 2px solid rgba(255, 255, 255, 1);
-  }
-  100% {
-    outline: 2px solid rgba(255, 255, 255, 0.6);
-  }
-}`}
-      </style>
-
       <Focusable onCancelButton={closeModal}>
         <Carousel
           fnItemRenderer={(id: number) => (
-            // Fork: B closes from the focused page too, not only from the outer wrapper.
-            <Focusable
-              onCancelButton={closeModal}
+            <SteamScrollPanel
               style={{
                 height: 'calc(100% - 70px)',
                 overflowY: 'scroll',
@@ -65,18 +46,20 @@ function PatchNotesModal({ versionInfo, closeModal }: { versionInfo: VerInfo | n
             >
               <div>
                 {/* Fork: notes without links had nothing to focus, so the modal took no input and B could not close it. */}
-                <Focusable onActivate={() => {}} noFocusRing>
+                <Focusable onActivate={() => {}} onCancelButton={closeModal}>
                   <h1>{versionInfo?.all?.[id]?.name || 'Invalid Update Name'}</h1>
                 </Focusable>
                 {versionInfo?.all?.[id]?.body ? (
                   <WithSuspense>
-                    <MarkdownRenderer onDismiss={closeModal}>{versionInfo.all[id].body}</MarkdownRenderer>
+                    <MarkdownRenderer onDismiss={closeModal} focusBlocks>
+                      {versionInfo.all[id].body}
+                    </MarkdownRenderer>
                   </WithSuspense>
                 ) : (
                   t('Updater.no_patch_notes_desc')
                 )}
               </div>
-            </Focusable>
+            </SteamScrollPanel>
           )}
           fnGetId={(id) => id}
           nNumItems={versionInfo?.all?.length}
@@ -140,7 +123,7 @@ export default function UpdaterSettings() {
         icon={
           versionInfo?.remote &&
           versionInfo?.remote?.tag_name != versionInfo?.current && (
-            <FaExclamation color="var(--gpColor-Yellow)" style={{ display: 'block' }} />
+            <FaExclamation color={UI_COLORS.warning} style={{ display: 'block' }} />
           )
         }
         childrenContainerWidth={'fixed'}
