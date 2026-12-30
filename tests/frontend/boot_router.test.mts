@@ -2,18 +2,62 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { claimFrontendBoot } from '../../frontend/src/bootGuard.ts';
+import type { FrontendBootHost } from '../../frontend/src/bootGuard.ts';
+import { findReactModules, runFrontendBoot } from '../../frontend/src/bootGuard.ts';
 import { buildWsUrl, createClientId } from '../../frontend/src/wsUrl.ts';
 
-test('claimFrontendBoot succeeds once per context and blocks duplicate boots', () => {
-  const host: { __deckyFrontendBooted?: boolean } = {};
-  assert.equal(claimFrontendBoot(host), true);
-  assert.equal(host.__deckyFrontendBooted, true);
-  assert.equal(claimFrontendBoot(host), false);
+test('boot stays starting through registration and ignores duplicate injections before and after it', async () => {
+  const host: FrontendBootHost = {};
+  const registration = Promise.withResolvers<void>();
+  let starts = 0;
+  const start = () => {
+    starts++;
+    return registration.promise;
+  };
+  const boot = runFrontendBoot(host, start);
+  assert.equal(host.__deckyFrontendBoot, 'starting');
+  await runFrontendBoot(host, start);
+  registration.resolve();
+  await boot;
+  assert.equal(host.__deckyFrontendBoot, 'ready');
+  await runFrontendBoot(host, start);
+  assert.equal(starts, 1);
+});
 
-  // A fresh SharedJSContext window starts clean and can boot once.
-  const freshHost: { __deckyFrontendBooted?: boolean } = {};
-  assert.equal(claimFrontendBoot(freshHost), true);
+const react = { Component: class {}, PureComponent: class {}, useLayoutEffect() {}, Fragment: Symbol() };
+const reactDOM = { createPortal() {}, createRoot() {} };
+const jsx = () => 'element';
+const findIn =
+  (...modules: object[]) =>
+  (filter: (module: object) => boolean) =>
+    modules.find(filter);
+
+test('a missing JSX module fails this boot, not the next context', async () => {
+  const failed: FrontendBootHost = {};
+  await assert.rejects(
+    runFrontendBoot(failed, async () => {
+      findReactModules(findIn(react, reactDOM));
+    }),
+    /JSX module not found/,
+  );
+  assert.equal(failed.__deckyFrontendBoot, 'failed');
+  await runFrontendBoot(failed, async () => assert.fail('must not create a second router'));
+  const fresh: FrontendBootHost = {};
+  await runFrontendBoot(fresh, async () => {
+    const full = { jsx, jsxs: () => 'elements', Fragment: react.Fragment };
+    assert.equal(findReactModules(findIn(react, reactDOM, full)).SP_JSX, full);
+  });
+  assert.equal(fresh.__deckyFrontendBoot, 'ready');
+});
+
+test('jsx-only modules reuse jsx for jsxs and React for Fragment', () => {
+  const modules = findReactModules(findIn(react, reactDOM, { jsx }));
+  assert.deepEqual(modules.SP_JSX, { jsx, jsxs: jsx, Fragment: react.Fragment });
+});
+
+test('missing React globals name the missing module', () => {
+  assert.throws(() => findReactModules(findIn({ jsx }, reactDOM)), /React module not found/);
+  assert.throws(() => findReactModules(findIn({ jsx }, react)), /ReactDOM module not found/);
 });
 
 test('createClientId generates distinct non-empty client identifiers', () => {

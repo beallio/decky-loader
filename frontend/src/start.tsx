@@ -12,8 +12,9 @@ declare global {
   export var DFL: any | undefined;
 }
 
-(async () => {
-  i18n
+// Fork: let the boot owner observe startup failures and wait for tab registration.
+export async function start() {
+  await i18n
     .use(Backend)
     .use(initReactI18next)
     .init({
@@ -44,6 +45,5 @@ declare global {
   window?.DeckyPluginLoader?.deinit();
   window.DeckyPluginLoader = new PluginLoader();
   DeckyPluginLoader.init();
-})();
-
-export default i18n;
+  window.deckyHasLoaded = true;
+}

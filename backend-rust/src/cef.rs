@@ -376,6 +376,7 @@ impl Cef {
 
     pub(crate) async fn run_injector(backend: Arc<Backend>, mut shutdown: watch::Receiver<bool>) {
         let mut crash_count = 0;
+        let mut first_attach = true;
         let mut last_exit = None;
         while !*shutdown.borrow() {
             let target = tokio::select! {
@@ -405,7 +406,9 @@ impl Cef {
             let mut listener_shutdown = shutdown.clone();
             let outcome = tokio::select! {
                 _ = shutdown.changed() => {session.close().await; break;},
-                result = inject_and_listen(&mut session,&backend,&mut listener_shutdown,crash_count) => result,
+                result = inject_and_listen(
+                    &mut session, &backend, &mut listener_shutdown, crash_count, &mut first_attach
+                ) => result,
             };
             session.close().await;
             if *shutdown.borrow() {
@@ -684,54 +687,70 @@ enum InjectionExit {
     Shutdown,
 }
 
+#[derive(Debug, PartialEq)]
+enum PageAction {
+    Inject,
+    Restart,
+    Reload,
+    Listen,
+}
+
+fn page_action(state: Option<&str>, first_attach: bool) -> PageAction {
+    // A previous service's router holds its old token. Refresh it once, never on CDP reconnect.
+    match state {
+        Some("ready") if first_attach => PageAction::Restart,
+        Some("starting" | "failed") if first_attach => PageAction::Reload,
+        Some(_) => PageAction::Listen,
+        None => PageAction::Inject,
+    }
+}
+
+const BOOT_FAILURE: &str = "__deckyReportBootFailure";
+
 async fn inject_and_listen(
     session: &mut Session,
     backend: &Backend,
     shutdown: &mut watch::Receiver<bool>,
     crash_count: u32,
+    first_attach: &mut bool,
 ) -> Result<InjectionExit, RpcError> {
     session.request("Page.enable", json!({})).await?;
-    if has_loader(session).await? {
-        let status = Command::new("killall")
-            .args(["-s", "SIGTERM", "steamwebhelper"])
-            .status()
-            .await
-            .map_err(|error| RpcError::failure(error.to_string()))?;
-        if !status.success() {
-            return Err(RpcError::failure(
-                "Could not restart steamwebhelper for loader injection",
-            ));
-        }
-        return Ok(InjectionExit::Restarted);
-    }
-    let script = if crash_count < 3 {
-        "index.js"
-    } else {
-        "fallback.js"
-    };
-    let code = injection_script(script, backend.loader_version());
-    let result = session
-        .request(
-            "Runtime.evaluate",
-            json!({"expression":code,"userGesture":true,"awaitPromise":false}),
-        )
-        .await?;
-    if let Some(error) = result.get("exceptionDetails") {
-        return Err(RpcError::failure(error.to_string()));
-    }
-    if crash_count > 2 {
-        return Ok(InjectionExit::Fallback);
-    }
     loop {
-        let event = tokio::select! {
-            _ = shutdown.changed() => return Ok(InjectionExit::Shutdown),
-            result = session.event() => result?,
-        };
-        match event["method"].as_str() {
-            Some("Inspector.detached") => {
-                return Err(RpcError::failure("CEF requested debugger detachment"));
+        let result = session
+            .request(
+                "Runtime.evaluate",
+                json!({"expression":"window.__deckyFrontendBoot ?? (window.deckyHasLoaded ? 'ready' : null)"}),
+            )
+            .await?;
+        let state = result["result"]["value"].as_str();
+        match page_action(state, std::mem::take(first_attach)) {
+            PageAction::Restart => {
+                let status = Command::new("killall")
+                    .args(["-s", "SIGTERM", "steamwebhelper"])
+                    .status()
+                    .await
+                    .map_err(|error| RpcError::failure(error.to_string()))?;
+                if !status.success() {
+                    return Err(RpcError::failure(
+                        "Could not restart steamwebhelper for loader injection",
+                    ));
+                }
+                return Ok(InjectionExit::Restarted);
             }
-            Some("Page.domContentEventFired") if !has_loader(session).await? => {
+            PageAction::Reload => {
+                session.request("Page.reload", json!({})).await?;
+            }
+            PageAction::Inject => {
+                // Bind in each new context without enabling the full Runtime console stream.
+                session
+                    .request("Runtime.addBinding", json!({"name":BOOT_FAILURE}))
+                    .await?;
+                let script = if crash_count < 3 {
+                    "index.js"
+                } else {
+                    "fallback.js"
+                };
+                let code = injection_script(script, backend.loader_version());
                 let result = session
                     .request(
                         "Runtime.evaluate",
@@ -745,19 +764,26 @@ async fn inject_and_listen(
                     return Ok(InjectionExit::Fallback);
                 }
             }
-            _ => {}
+            PageAction::Listen => {}
+        }
+
+        loop {
+            let event = tokio::select! {
+                _ = shutdown.changed() => return Ok(InjectionExit::Shutdown),
+                result = session.event() => result?,
+            };
+            match event["method"].as_str() {
+                Some("Inspector.detached") => {
+                    return Err(RpcError::failure("CEF requested debugger detachment"));
+                }
+                Some("Page.domContentEventFired") => break,
+                Some("Runtime.bindingCalled") if event["params"]["name"] == BOOT_FAILURE => {
+                    eprintln!("CEF frontend failure: {}", event["params"]["payload"]);
+                }
+                _ => {}
+            }
         }
     }
-}
-
-async fn has_loader(session: &mut Session) -> Result<bool, RpcError> {
-    let result = session
-        .request(
-            "Runtime.evaluate",
-            json!({"expression":"window['deckyHasLoaded'] !== null && window['deckyHasLoaded'] !== undefined","userGesture":true,"awaitPromise":false}),
-        )
-        .await?;
-    Ok(result["result"]["value"].as_bool().unwrap_or(false))
 }
 
 fn injection_script(script: &str, version: &str) -> String {
@@ -765,7 +791,17 @@ fn injection_script(script: &str, version: &str) -> String {
         "http://localhost:1337/frontend/{script}?v={version}"
     ));
     format!(
-        "try{{if(window.deckyHasLoaded){{setTimeout(()=>SteamClient.Browser.RestartJSContext(),100)}}else{{window.deckyHasLoaded=true;(async()=>{{try{{await import({url})}}catch(e){{console.error(e)}}}})();}}}}catch(e){{console.error(e)}}"
+        r#"if (!window.__deckyFrontendBoot && !window.deckyHasLoaded) {{
+            import({url}).catch(async error => {{
+                if (window.__deckyFrontendBoot) return;
+                window.__deckyFrontendBoot = 'failed';
+                let build = 'unknown';
+                try {{ build = (await SteamClient.System.GetSystemInfo()).nSteamVersion; }} catch {{}}
+                const message = `[Decky:Boot] Failed during frontend import (Steam build ${{build}}): ${{error}}`;
+                console.error(message, error);
+                window.{BOOT_FAILURE}(message);
+            }});
+        }}"#
     )
 }
 
@@ -783,6 +819,23 @@ mod tests {
     use tokio_tungstenite::accept_async;
 
     use super::*;
+
+    #[test]
+    fn service_restart_refreshes_old_routers_only_once() {
+        assert_eq!(page_action(Some("ready"), true), PageAction::Restart);
+        for state in ["failed", "starting"] {
+            assert_eq!(page_action(Some(state), true), PageAction::Reload);
+        }
+        for state in ["starting", "failed", "ready"] {
+            assert_eq!(page_action(Some(state), false), PageAction::Listen);
+        }
+    }
+
+    #[test]
+    fn fresh_context_is_injected_on_attach_or_after_reload() {
+        assert_eq!(page_action(None, true), PageAction::Inject);
+        assert_eq!(page_action(None, false), PageAction::Inject);
+    }
 
     fn internal_property(name: &str, object_id: &str) -> Value {
         json!({"name":name,"value":{"type":"object","objectId":object_id}})
