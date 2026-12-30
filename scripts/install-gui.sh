@@ -149,6 +149,16 @@ if safe_is_file(legacy_status):
     except (OSError, ValueError):
         pass
 
+backups_disabled = False
+loader_settings = homebrew / 'settings' / 'loader.json'
+if safe_is_file(loader_settings):
+    try:
+        settings_data = json.loads(loader_settings.read_text(encoding='utf-8'))
+        if isinstance(settings_data, dict) and settings_data.get('developer.disable_backups') is True:
+            backups_disabled = True
+    except (OSError, ValueError):
+        pass
+
 if installed:
     default_action = 'update'
 elif official_installed:
@@ -163,6 +173,7 @@ print(json.dumps({
     'root_enabled': root_enabled,
     'rollback_count': rollback_count,
     'legacy_backup': legacy_backup,
+    'backups_disabled': backups_disabled,
     'default_action': default_action,
 }))
 PY
@@ -338,6 +349,7 @@ OFFICIAL=false
 ROOT_ENABLED=false
 ROLLBACK_COUNT=0
 LEGACY_BACKUP=false
+BACKUPS_DISABLED=false
 DEFAULT_ACTION="install"
 
 eval "$(python3 - "$STATE_JSON" <<'PY'
@@ -349,6 +361,7 @@ print(f"OFFICIAL={'true' if d['official_installed'] else 'false'}")
 print(f"ROOT_ENABLED={'true' if d['root_enabled'] else 'false'}")
 print(f"ROLLBACK_COUNT={int(d['rollback_count'])}")
 print(f"LEGACY_BACKUP={'true' if d['legacy_backup'] else 'false'}")
+print(f"BACKUPS_DISABLED={'true' if d['backups_disabled'] else 'false'}")
 print(f"DEFAULT_ACTION={shlex.quote(d['default_action'])}")
 PY
 )"
@@ -377,7 +390,11 @@ if [[ $INSTALLED == false && $OFFICIAL == false ]]; then
     add_opt "install" "Install Decky (Rust)" "Download and install the latest $CHANNEL release (no password)"
 fi
 if [[ $INSTALLED == true ]]; then
-    add_opt "update" "Update / Reinstall Decky (Rust)" "Download latest build and back up plugins (no password)"
+    if [[ $BACKUPS_DISABLED == true ]]; then
+        add_opt "update" "Update / Reinstall Decky (Rust)" "Download latest build without creating a backup (no password)"
+    else
+        add_opt "update" "Update / Reinstall Decky (Rust)" "Download latest build and back up plugins (no password)"
+    fi
     if [[ $ROOT_ENABLED == true ]]; then
         add_opt "disable-root" "Disable Root Plugins" "Turn off root plugins and return files to $TARGET_USER (password)"
     else
@@ -464,7 +481,11 @@ case $CHOICE in
         ;;
     update)
         INSTALLER_ARGS=("--channel" "$CHANNEL")
-        PROGRESS_LABEL="Backing up plugins and updating Decky Loader (Rust)..."
+        if [[ $BACKUPS_DISABLED == true ]]; then
+            PROGRESS_LABEL="Updating Decky Loader (Rust)..."
+        else
+            PROGRESS_LABEL="Backing up plugins and updating Decky Loader (Rust)..."
+        fi
         ;;
     migrate)
         NEEDS_SUDO=true

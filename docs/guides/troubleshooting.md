@@ -123,9 +123,10 @@ You do not need to move or delete the `homebrew` folder. The installer skips emp
 
 The installer checks free space before changing anything on disk and aborts safely if space is too low for a backup.
 
-- Free up disk space in `~`, **or** store the backup archive on an SD card or another drive:
+- Free up disk space in `~`, store the backup archive on an SD card or another drive, **or** skip the backup archive with `--no-backup`:
   ```sh
   bash install-to-deck.sh --backup-dir /run/media/mmcblk0p1/decky-backups
+  bash install-to-deck.sh --no-backup
   ```
 
 ---

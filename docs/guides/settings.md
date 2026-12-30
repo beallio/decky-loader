@@ -20,6 +20,8 @@ Use **Enable all** or **Disable all** to change every plugin's state. Decky proc
 
 The **IP** setting for React DevTools accepts an IPv4 address. Enter four numbers from 0 to 255, separated by dots.
 
+Turn on **Disable Installer Backups** to skip creating `~/decky-user-backups` archives during desktop and command-line installs and updates. Existing archives are not deleted. Legacy migrations and restores still create a backup unless you pass `--no-backup` on the command line, and passing `--backup-dir` overrides the toggle.
+
 ![Developer settings with the React DevTools IP setting](../images/screenshots/settings-developer.png)
 
 ## Testing

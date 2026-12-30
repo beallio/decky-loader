@@ -32,6 +32,7 @@ import RootInfoModal from '../modals/RootInfoModal';
 interface PluginCardProps {
   storePlugin: MergedStorePlugin;
   installedPlugin: Plugin | DisabledPlugin | undefined;
+  storeNames?: Record<string, string>;
 }
 
 const PluginCard: FC<PluginCardProps & { initial: boolean }> = ({ initial, ...props }) => {
@@ -82,6 +83,7 @@ const PluginCard: FC<PluginCardProps & { initial: boolean }> = ({ initial, ...pr
 const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: string) => void }> = ({
   storePlugin,
   installedPlugin,
+  storeNames,
   choice,
   setChoice,
 }) => {
@@ -213,8 +215,20 @@ const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: st
             }}
           >
             {storePlugin.author}
-            <span style={{ marginLeft: '8px', fontSize: '12px', color: UI_COLORS.textSub, whiteSpace: 'nowrap' }}>
-              {storeLabel(storePlugin.store)}
+            <span
+              style={{
+                marginLeft: '8px',
+                fontSize: '12px',
+                color: UI_COLORS.textSub,
+                whiteSpace: 'nowrap',
+                maxWidth: '240px',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                display: 'inline-block',
+                verticalAlign: 'bottom',
+              }}
+            >
+              {storeLabel(storePlugin.store, storeNames)}
             </span>
             {!isNaN(updated.getTime()) && (
               <span style={{ marginLeft: '8px', fontSize: '12px', color: UI_COLORS.accentBlue, whiteSpace: 'nowrap' }}>
@@ -352,7 +366,9 @@ const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: st
                           {version.name}
                           {version.store && (version.store !== storePlugin.store || version.prerelease) && (
                             <span style={{ fontSize: '11px', color: UI_COLORS.textSub }}>
-                              {version.prerelease ? t('PluginCard.plugin_prerelease') : storeLabel(version.store)}
+                              {version.prerelease
+                                ? t('PluginCard.plugin_prerelease')
+                                : storeLabel(version.store, storeNames)}
                             </span>
                           )}
                           {installedPlugin && installedVersionIndex === index ? <FaCheck /> : null}

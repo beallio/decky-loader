@@ -336,6 +336,33 @@ class InstallGuiTests(unittest.TestCase):
         st = json.loads(res.stdout)
         self.assertEqual(st['installed'], False)
 
+    def test_print_state_reports_backups_disabled_setting(self):
+        settings = self.homebrew / 'settings'
+        settings.mkdir(parents=True, exist_ok=True)
+        loader_json = settings / 'loader.json'
+
+        # Absent loader.json -> False
+        res = subprocess.run(
+            ['bash', str(GUI_SCRIPT), '--print-state'],
+            env=self.base_env(), text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(json.loads(res.stdout)['backups_disabled'], False)
+
+        for contents, expected in (
+            (json.dumps({'developer.disable_backups': True}), True),
+            (json.dumps({'developer.disable_backups': False}), False),
+            ('{not valid json', False),
+        ):
+            with self.subTest(contents=contents):
+                loader_json.write_text(contents, encoding='utf-8')
+                res = subprocess.run(
+                    ['bash', str(GUI_SCRIPT), '--print-state'],
+                    env=self.base_env(), text=True, capture_output=True, check=False,
+                )
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(json.loads(res.stdout)['backups_disabled'], expected)
+
     def run_gui(self, backend: str, choice: str, *, extra_env: dict[str, str] | None = None, stdin_text: str | None = None):
         env = self.base_env(
             DECKY_GUI_BACKEND=backend,

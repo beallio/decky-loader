@@ -228,6 +228,11 @@
             "desc": "Opens the CEF Console. Only useful for debugging purposes. Stuff here is potentially dangerous and should only be used if you are a plugin dev, or are directed here by one.",
             "label": "CEF Console"
         },
+        "disable_backups": {
+            "desc1": "Skips creating ~/decky-user-backups archives during desktop and command-line installs and updates. Existing archives are not deleted.",
+            "desc2": "You will not have an automatic archive of your plugins and settings if an install goes wrong.",
+            "label": "Disable Installer Backups"
+        },
         "header": "Other",
         "react_devtools": {
             "desc": "Enables connection to a computer running React DevTools. Changing this setting will reload Steam. Set the IP address before enabling.",
@@ -371,6 +376,7 @@
     "StoreSelect": {
         "add_store": "Add store",
         "edit_store": "Edit store",
+        "name_label": "Display Name (optional)",
         "prerelease_stores": {
             "desc": "Their versions show after the stable versions. Press X to change the order.",
             "label": "Pre-release stores"
