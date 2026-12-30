@@ -38,13 +38,13 @@ If **Install** is greyed out, another Decky update is running. Wait for it to fi
 
 ---
 
-## A plugin shows an error after switching to Steam Beta
+## A plugin shows an error after a Steam update
 
-Steam Beta builds changed how Gaming Mode is built. Valve's change renamed almost all CSS class names and moved most React components and internal stores. Some plugins expect the old names.
+Steam changed how Gaming Mode is built in November 2026. The change first shipped on Steam Beta and later reached Steam Stable. It renamed almost all CSS class names and moved most React components and internal stores. Some older plugins expect the old names.
 
-- Decky itself works on Steam Stable and Steam Beta. No extra steps are needed.
-- A plugin may need an update from its author for Steam Beta. Open Decky settings -> **Plugins**, then select **Update plugins**.
-- If you need that plugin now, switch back to **Steam Stable** in Steam Settings -> **System**.
+- Decky itself works on both older Webpack Steam clients and newer ES module Steam clients, on Steam Stable and Steam Beta. No extra steps are needed.
+- A plugin may need an update from its author for the newer build. Open Decky settings -> **Plugins** to check its version, then select **Update plugins**.
+- Switching to Steam Stable may not help, because newer Steam Stable builds use the same ES module build. Check your Steam client build (Steam -> Help -> About, or the Steam client version) and the plugin version, then contact the plugin author if no release supports your client.
 
 ---
 

@@ -31,6 +31,8 @@ const FALLBACK_DOWNLOAD_SIZE: u64 = 25 * 1024 * 1024;
 const RUST_BUNDLE_ASSET: &str = "decky-loader-runtime-linux-x86_64.zip";
 const RUST_CHECKSUM_ASSET: &str = "decky-loader-runtime-linux-x86_64.zip.sha256";
 const MAX_CHECKSUM_BYTES: usize = 1024;
+// Fork: matches the plugin archive limit; release bundles are about 27 MiB.
+const MAX_ARCHIVE_BYTES: u64 = 512 << 20;
 const RUST_TESTING_ARTIFACT: &str = "decky-loader-runtime-linux-x86_64";
 const GITHUB_API_VERSION: &str = "2022-11-28";
 
@@ -244,8 +246,15 @@ impl Updater {
             })?;
         let expected =
             parse_checksum_sidecar(&download_checksum_text(backend, checksum_url).await?)?;
-        self.download_bundle_and_handoff(backend, download_url, version, size, Some(&expected))
-            .await?;
+        self.download_bundle_and_handoff(
+            backend,
+            download_url,
+            version,
+            size,
+            Some(&expected),
+            MAX_ARCHIVE_BYTES,
+        )
+        .await?;
         Ok(Value::Null)
     }
 
@@ -368,7 +377,14 @@ impl Updater {
 
         let mut temporary = UpdateFiles::new(backend).await?;
         let archive = temporary.reserve("zip").await?;
-        download_to_file(backend, &archive_url, &archive, artifact_size).await?;
+        download_to_file(
+            backend,
+            &archive_url,
+            &archive,
+            artifact_size,
+            MAX_ARCHIVE_BYTES,
+        )
+        .await?;
         let artifact = temporary.reserve_directory("artifact").await?;
         extract_bundle_archive(archive.clone(), artifact.clone()).await?;
         tokio::fs::remove_file(&archive)
@@ -399,10 +415,11 @@ impl Updater {
         version: &str,
         size: Option<u64>,
         expected_sha256: Option<&str>,
+        max_bytes: u64,
     ) -> Result<(), RpcError> {
         let mut temporary = UpdateFiles::new(backend).await?;
         let archive = temporary.reserve("zip").await?;
-        download_to_file(backend, download_url, &archive, size).await?;
+        download_to_file(backend, download_url, &archive, size, max_bytes).await?;
         if let Some(expected) = expected_sha256 {
             verify_bundle_digest(expected, &file_sha256(archive.clone()).await?)?;
         }
@@ -776,6 +793,7 @@ async fn download_to_file(
     download_url: &str,
     path: &Path,
     expected_size: Option<u64>,
+    max_bytes: u64,
 ) -> Result<(), RpcError> {
     let url = Url::parse(download_url)
         .map_err(|error| RpcError::failure(format!("invalid update download URL: {error}")))?;
@@ -784,8 +802,15 @@ async fn download_to_file(
             RpcError::failure(format!("update download request failed: {error}"))
         })?;
     let response = checked_response(response, "update download").await?;
-    let total = response
-        .content_length()
+    let declared = response.content_length();
+    if declared.is_some_and(|size| size > max_bytes)
+        || expected_size.is_some_and(|size| size > max_bytes)
+    {
+        return Err(RpcError::failure(format!(
+            "update download is larger than {max_bytes} bytes"
+        )));
+    }
+    let total = declared
         .or(expected_size)
         .filter(|total| *total > 0)
         .unwrap_or(FALLBACK_DOWNLOAD_SIZE);
@@ -802,11 +827,17 @@ async fn download_to_file(
         let chunk = chunk.map_err(|error| {
             RpcError::failure(format!("reading update download failed: {error}"))
         })?;
+        let next_received = received.saturating_add(chunk.len() as u64);
+        if next_received > max_bytes {
+            return Err(RpcError::failure(format!(
+                "update download is larger than {max_bytes} bytes"
+            )));
+        }
         output
             .write_all(&chunk)
             .await
             .map_err(|error| io_failure("writing updater staging file", error))?;
-        received = received.saturating_add(chunk.len() as u64);
+        received = next_received;
         let percentage = (((received as f64 / total as f64) * 100.0).round() as i64).clamp(0, 99);
         if percentage != last_progress {
             backend.emit(
@@ -1111,19 +1142,28 @@ fn io_failure(operation: &str, error: io::Error) -> RpcError {
 #[cfg(test)]
 mod tests {
     use super::{
-        RUST_BUNDLE_ASSET, RUST_CHECKSUM_ASSET, RUST_TESTING_ARTIFACT, bundle_release_version,
-        default_branch, filter_releases, git_pr, is_testing_pr_version, parse_checksum_sidecar,
-        resolve_branch, rust_bundle_asset, rust_checksum_asset, rust_testing_artifact,
-        secure_staging_directory, select_testing_workflow_run_id, stamp_testing_bundle_version,
-        testing_bundle_paths, verify_bundle_digest, verify_testing_bundle_digest,
-        version_update_identity,
+        RUST_BUNDLE_ASSET, RUST_CHECKSUM_ASSET, RUST_TESTING_ARTIFACT, Updater,
+        bundle_release_version, default_branch, download_to_file, filter_releases, git_pr,
+        is_testing_pr_version, parse_checksum_sidecar, resolve_branch, rust_bundle_asset,
+        rust_checksum_asset, rust_testing_artifact, secure_staging_directory,
+        select_testing_workflow_run_id, stamp_testing_bundle_version, testing_bundle_paths,
+        verify_bundle_digest, verify_testing_bundle_digest, version_update_identity,
     };
-    use crate::backend::RpcError;
+    use crate::backend::{Backend, RpcError, RuntimeConfig};
+    use axum::{
+        Router,
+        body::{Body, Bytes},
+        http::{StatusCode, header::CONTENT_LENGTH},
+        response::{IntoResponse, Response},
+        routing::get,
+    };
     use serde_json::{Value, json};
     use sha2::{Digest, Sha256};
     use std::{
         fs,
+        io::{Cursor, Write},
         os::unix::fs::{MetadataExt, PermissionsExt, symlink},
+        sync::Arc,
     };
 
     fn rust_asset() -> Value {
@@ -1432,5 +1472,249 @@ mod tests {
             filter_releases(vec![], 2),
             Err(RpcError::Error { name, .. }) if name == "ValueError"
         ));
+    }
+
+    async fn test_backend(
+        directory: &crate::test_support::TestDirectory,
+        installer: &std::path::Path,
+    ) -> (Arc<crate::workers::PluginRegistry>, Arc<Backend>) {
+        let plugin_root = directory.0.join("plugins");
+        tokio::fs::create_dir_all(&plugin_root).await.unwrap();
+        let (events, _) = tokio::sync::broadcast::channel(8);
+        let (_shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+        let user = std::env::var("USER").expect("test account USER");
+        let registry = Arc::new(
+            crate::workers::PluginRegistry::start(
+                crate::workers::WorkerConfiguration {
+                    executable: std::env::current_exe().unwrap(),
+                    mode: crate::workers::WorkerMode::Exec,
+                    auth_token: "test-token".into(),
+                    server_host: "127.0.0.1".into(),
+                    server_port: 1339,
+                    chown_plugin_path: false,
+                    loader_version: "dev".into(),
+                },
+                plugin_root,
+                directory.0.clone(),
+                user.clone(),
+                crate::platform::effective_user_ids(),
+                events,
+                shutdown_rx,
+            )
+            .await
+            .unwrap(),
+        );
+        let backend = Arc::new(
+            Backend::new(
+                registry.clone(),
+                directory.0.clone(),
+                user,
+                directory.0.to_string_lossy().into_owned(),
+                "dev".into(),
+                "v3.2.10".into(),
+            )
+            .await
+            .unwrap()
+            .with_config(RuntimeConfig {
+                installer: Some(installer.to_path_buf()),
+                ..RuntimeConfig::default()
+            }),
+        );
+        (registry, backend)
+    }
+
+    fn write_stub_installer(path: &std::path::Path, log: &std::path::Path) {
+        let script = format!(
+            "import sys\nwith open({log:?}, 'a', encoding='utf-8') as fh:\n    fh.write(' '.join(sys.argv[1:]) + '\\n')\nif sys.argv[1:2] == ['queue-install-bundle']:\n    print('{{\"accepted\": true, \"request_id\": \"0123456789abcdef0123456789abcdef\"}}')\n"
+        );
+        fs::write(path, script).unwrap();
+    }
+
+    fn test_bundle_zip() -> Vec<u8> {
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        writer
+            .start_file("bundle.txt", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"bundle").unwrap();
+        writer.finish().unwrap().into_inner()
+    }
+
+    fn digest(bytes: &[u8]) -> String {
+        format!("{:x}", Sha256::digest(bytes))
+    }
+
+    async fn start_server(app: Router) -> (std::net::SocketAddr, tokio::task::JoinHandle<()>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (address, server)
+    }
+
+    #[tokio::test]
+    async fn http_bad_responses_and_truncated_archives_never_reach_handoff() {
+        let directory = crate::test_support::TestDirectory::new("decky-updater-http");
+        let installer_log = directory.0.join("installer.log");
+        let installer = directory.0.join("installer.py");
+        write_stub_installer(&installer, &installer_log);
+        let (registry, backend) = test_backend(&directory, &installer).await;
+
+        let zip = test_bundle_zip();
+        let truncated = zip[..zip.len() / 2].to_vec();
+        let html = b"<html><body>not a bundle</body></html>".to_vec();
+        let html_body = html.clone();
+        let truncated_body = truncated.clone();
+        let valid_body = zip.clone();
+        let app = Router::new()
+            .route("/504", get(|| async { StatusCode::GATEWAY_TIMEOUT }))
+            .route(
+                "/html",
+                get(move || {
+                    let body = html_body.clone();
+                    async move {
+                        ([(axum::http::header::CONTENT_TYPE, "text/html")], body).into_response()
+                    }
+                }),
+            )
+            .route(
+                "/truncated",
+                get(move || {
+                    let body = truncated_body.clone();
+                    async move { body.into_response() }
+                }),
+            )
+            .route(
+                "/valid",
+                get(move || {
+                    let body = valid_body.clone();
+                    async move { body.into_response() }
+                }),
+            );
+        let (address, server) = start_server(app).await;
+        let updater = Updater::new();
+        let staging = directory.0.join(".updates");
+        let handoff = |path: &'static str, expected: String| {
+            let url = format!("http://{address}/{path}");
+            let backend = backend.clone();
+            let updater = &updater;
+            async move {
+                updater
+                    .download_bundle_and_handoff(
+                        &backend,
+                        &url,
+                        "v1.0.0",
+                        None,
+                        Some(&expected),
+                        10_000,
+                    )
+                    .await
+            }
+        };
+
+        for (path, expected) in [
+            ("504", digest(&zip)),
+            ("html", digest(&html)),
+            ("truncated", digest(&truncated)),
+        ] {
+            let error = handoff(path, expected).await.unwrap_err();
+            assert!(
+                !error.message().is_empty(),
+                "{path} must return an error message"
+            );
+            let staged: Vec<_> = fs::read_dir(&staging).unwrap().collect();
+            assert!(staged.is_empty(), "{path} left staged files: {staged:?}");
+            assert!(!installer_log.exists(), "{path} queued an installation");
+        }
+
+        handoff("valid", digest(&zip)).await.unwrap();
+        let calls = fs::read_to_string(&installer_log).unwrap();
+        assert!(calls.contains("queue-install-bundle"), "{calls}");
+        assert!(calls.contains("release-queued"), "{calls}");
+        assert!(fs::read_dir(&staging).unwrap().next().is_none());
+
+        fs::remove_file(&installer_log).unwrap();
+        let mismatch = handoff("valid", DIGEST.to_owned()).await.unwrap_err();
+        assert!(mismatch.message().contains("does not match"));
+        assert!(!installer_log.exists());
+        assert!(fs::read_dir(&staging).unwrap().next().is_none());
+
+        server.abort();
+        registry.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn download_limit_rejects_declared_and_chunked_oversize_before_writing() {
+        let directory = crate::test_support::TestDirectory::new("decky-updater-limit");
+        let installer_log = directory.0.join("installer.log");
+        let installer = directory.0.join("installer.py");
+        write_stub_installer(&installer, &installer_log);
+        let (registry, backend) = test_backend(&directory, &installer).await;
+
+        let app = Router::new()
+            .route(
+                "/declared",
+                get(|| async {
+                    Response::builder()
+                        .header(CONTENT_LENGTH, "1000")
+                        .body(Body::from(vec![b'x'; 1000]))
+                        .unwrap()
+                }),
+            )
+            .route(
+                "/chunked",
+                get(|| async {
+                    let chunks = futures_util::stream::iter(vec![
+                        Ok::<_, std::convert::Infallible>(Bytes::from(vec![b'a'; 60])),
+                        Ok(Bytes::from(vec![b'b'; 60])),
+                    ]);
+                    Response::builder().body(Body::from_stream(chunks)).unwrap()
+                }),
+            );
+        let (address, server) = start_server(app).await;
+
+        for path in ["declared", "chunked"] {
+            let target = directory.0.join(format!("{path}.zip"));
+            fs::write(&target, b"").unwrap();
+            let error = download_to_file(
+                &backend,
+                &format!("http://{address}/{path}"),
+                &target,
+                None,
+                100,
+            )
+            .await
+            .unwrap_err();
+            assert!(error.message().contains("larger than 100"), "{path}");
+            let written = fs::metadata(&target).unwrap().len();
+            if path == "declared" {
+                assert_eq!(written, 0, "declared oversize must fail before writing");
+            } else {
+                assert_eq!(
+                    written, 60,
+                    "the chunk that crosses the limit is not written"
+                );
+            }
+        }
+
+        let updater = Updater::new();
+        for path in ["declared", "chunked"] {
+            let error = updater
+                .download_bundle_and_handoff(
+                    &backend,
+                    &format!("http://{address}/{path}"),
+                    "v1.0.0",
+                    None,
+                    None,
+                    100,
+                )
+                .await
+                .unwrap_err();
+            assert!(error.message().contains("larger than 100"), "{path}");
+        }
+        let staging = directory.0.join(".updates");
+        assert!(fs::read_dir(&staging).unwrap().next().is_none());
+        assert!(!installer_log.exists());
+
+        server.abort();
+        registry.shutdown().await;
     }
 }

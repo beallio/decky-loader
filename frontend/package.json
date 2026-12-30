@@ -1,7 +1,7 @@
 {
   "name": "@decky/loader-frontend",
   "private": true,
-  "license": "GPLV2",
+  "license": "GPL-2.0-only",
   "type": "module",
   "scripts": {
     "prepare": "cd .. && husky install frontend/.husky",

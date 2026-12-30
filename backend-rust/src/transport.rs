@@ -1524,6 +1524,97 @@ mod tests {
         }
     }
 
+    struct DropSignal(Arc<std::sync::Mutex<Option<oneshot::Sender<()>>>>);
+
+    impl Drop for DropSignal {
+        fn drop(&mut self) {
+            if let Some(sender) = self.0.lock().unwrap().take() {
+                let _ = sender.send(());
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn proxy_client_disconnect_drops_the_upstream_body() {
+        let directory = TestDirectory::new("decky-proxy-abort");
+        let (registry, backend) = test_backend(&directory).await;
+
+        let (dropped_sender, dropped_receiver) = oneshot::channel();
+        let dropped = Arc::new(std::sync::Mutex::new(Some(dropped_sender)));
+        let upstream_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let upstream_address = upstream_listener.local_addr().unwrap();
+        let upstream_app = Router::new().route(
+            "/slow",
+            get(move || {
+                let signal = DropSignal(dropped.clone());
+                let body =
+                    futures_util::stream::unfold((signal, 0u8), |(signal, count)| async move {
+                        if count == 0 {
+                            Some((
+                                Ok::<_, std::convert::Infallible>(Bytes::from_static(b"first")),
+                                (signal, 1),
+                            ))
+                        } else {
+                            std::future::pending::<()>().await;
+                            unreachable!()
+                        }
+                    });
+                async move {
+                    Response::builder()
+                        .header(CONTENT_LENGTH, "1000")
+                        .body(Body::from_stream(body))
+                        .unwrap()
+                }
+            }),
+        );
+        let upstream_server =
+            tokio::spawn(
+                async move { axum::serve(upstream_listener, upstream_app).await.unwrap() },
+            );
+
+        let state = AppState {
+            token: Arc::from("test-token"),
+            assets: Arc::new(AssetRoot::Raw(directory.0.clone())),
+            locales: Arc::new(AssetRoot::Raw(directory.0.clone())),
+            backend,
+            user_agent: HeaderValue::from_static("Decky/dev"),
+            sessions: Arc::new(Mutex::new(SessionRegistry::default())),
+            next_connection_id: Arc::new(AtomicU64::new(1)),
+            http_client: Client::builder().no_proxy().build().unwrap(),
+            catalog_client: catalog_client(CATALOG_TIMEOUT).unwrap(),
+        };
+        let proxy_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let proxy_address = proxy_listener.local_addr().unwrap();
+        let proxy_app = Router::new()
+            .route("/fetch", get(proxy_fetch))
+            .with_state(state);
+        let proxy_server =
+            tokio::spawn(async move { axum::serve(proxy_listener, proxy_app).await.unwrap() });
+
+        let client = Client::builder().no_proxy().build().unwrap();
+        let url = format!(
+            "http://{proxy_address}/fetch?auth=test-token&fetch_url=http://{upstream_address}/slow"
+        );
+        let mut response = client.get(url).send().await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let first = tokio::time::timeout(Duration::from_secs(5), response.chunk())
+            .await
+            .expect("first body chunk")
+            .unwrap()
+            .unwrap();
+        assert_eq!(first, Bytes::from_static(b"first"));
+
+        drop(response);
+        tokio::time::timeout(Duration::from_secs(5), dropped_receiver)
+            .await
+            .expect("client disconnect must drop the upstream stream")
+            .expect("upstream drop signal");
+
+        proxy_server.abort();
+        upstream_server.abort();
+        registry.shutdown().await;
+    }
+
     #[tokio::test]
     async fn shutdown_bounds_a_pending_http_stream_without_affecting_regular_requests() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
