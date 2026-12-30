@@ -8,9 +8,51 @@ import {
   injectFCTrampoline,
   replacePatch,
 } from '@decky/ui';
+import { useEffect } from 'react';
 
-import Toast from '../components/Toast';
+import Toast, { ToastLocation } from '../components/Toast';
 import Logger from '../logger';
+import { createToastLifecycle } from './toastLifecycle';
+
+// Fork: Steam's active toast popup exposes its own dismiss callback through the renderer props.
+const activeToastDismiss = new Map<number, () => void>();
+
+interface ActiveToastNotification {
+  nNotificationID?: number;
+  notificationID?: number;
+}
+
+function notificationId(notification: ActiveToastNotification | undefined): number | undefined {
+  return notification?.nNotificationID ?? notification?.notificationID;
+}
+
+function ActiveToast({
+  toast,
+  newIndicator,
+  location,
+  onDismiss,
+  notification,
+}: {
+  toast: ToastData;
+  newIndicator?: boolean;
+  location: ToastLocation;
+  onDismiss?: () => void;
+  notification: ActiveToastNotification;
+}) {
+  const id = notificationId(notification);
+  useEffect(() => {
+    if (typeof onDismiss !== 'function' || id === undefined) return;
+    activeToastDismiss.set(id, onDismiss);
+    return () => {
+      if (activeToastDismiss.get(id) === onDismiss) activeToastDismiss.delete(id);
+    };
+  }, [id, onDismiss]);
+  return (
+    <ErrorBoundary>
+      <Toast toast={toast} newIndicator={newIndicator} location={location} />
+    </ErrorBoundary>
+  );
+}
 
 declare global {
   interface Window {
@@ -35,10 +77,16 @@ class Toaster extends Logger {
     const patchedRenderer = injectFCTrampoline(ValveToastRenderer);
     this.toastPatch = replacePatch(patchedRenderer, 'component', (args: any[]) => {
       if (args?.[0]?.group?.decky || args?.[0]?.group?.notifications?.[0]?.decky) {
+        const onDismiss = typeof args?.[0]?.onDismiss === 'function' ? args[0].onDismiss : undefined;
         return args[0].group.notifications.map((notification: any) => (
-          <ErrorBoundary>
-            <Toast toast={notification.data} newIndicator={notification.bNewIndicator} location={args?.[0]?.location} />
-          </ErrorBoundary>
+          <ActiveToast
+            key={notificationId(notification)}
+            notification={notification}
+            toast={notification.data}
+            newIndicator={notification.bNewIndicator}
+            location={args?.[0]?.location}
+            onDismiss={onDismiss}
+          />
         ));
       }
       return callOriginal;
@@ -62,8 +110,10 @@ class Toaster extends Logger {
         eFeature: l.uX
       }
     */
+    const notificationId = window.NotificationStore.m_nNextTestNotificationID++;
     let toastData = {
-      nNotificationID: window.NotificationStore.m_nNextTestNotificationID++,
+      nNotificationID: notificationId,
+      notificationID: notificationId,
       bNewIndicator: toast.showNewIndicator,
       rtCreated: Date.now(),
       eType: toast.eType || 31,
@@ -99,13 +149,16 @@ class Toaster extends Logger {
         (n) => (n as { nNotificationID?: number } | undefined)?.nNotificationID !== toastData.nNotificationID,
       );
     }
+    const lifecycle = createToastLifecycle({
+      cleanup: remove,
+      getActiveDismiss: () => activeToastDismiss.get(toastData.nNotificationID),
+    });
     const toastResult: ToastNotification = {
       data: toast,
       dismiss() {
-        // it checks against the id of notifications[0]
         try {
           expirationTimeout && clearTimeout(expirationTimeout);
-          remove();
+          lifecycle.dismiss();
         } catch (e) {
           self.error('Error while dismissing toast:', e);
         }
@@ -114,7 +167,7 @@ class Toaster extends Logger {
     if (toast.expiration) {
       expirationTimeout = setTimeout(() => {
         try {
-          remove();
+          lifecycle.expire();
         } catch (e) {
           this.error('Error while dismissing expired toast:', e);
         }
