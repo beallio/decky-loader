@@ -783,6 +783,25 @@ def launch(args: argparse.Namespace) -> None:
             server_ready = False
             startup_error: Exception | None = None
 
+            def __init__(self) -> None:
+                super().__init__()
+                self.pending_server_messages: list[str] = []
+
+            async def write_single_line_server(self, message: str) -> None:
+                if self.server_writer is None:
+                    self.pending_server_messages.append(message)
+                    return
+                await super().write_single_line_server(message)
+
+            async def _listen_for_method_call(
+                self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+            ) -> None:
+                self.server_writer = writer
+                pending, self.pending_server_messages = self.pending_server_messages, []
+                for message in pending:
+                    await self._write_single_line(writer, message)
+                await super()._listen_for_method_call(reader, writer)
+
             async def setup_server(
                 self, on_new_message: Callable[[str], Coroutine[Any, Any, Any]]
             ) -> None:

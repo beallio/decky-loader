@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { FaDownload, FaEllipsisH, FaRecycle } from 'react-icons/fa';
 
 import { InstallType, disablePlugin, enablePlugin } from '../../../../plugin';
+import { findInstalledVersion } from '../../../../pluginReinstall';
 import { activeTestingRecord } from '../../../../pluginTesting';
 import {
   StorePluginVersion,
@@ -29,15 +30,6 @@ import { ICON_BUTTON_STYLE } from '../../../../utils/uiStyles';
 import { useDeckyState } from '../../../DeckyState';
 import ReturnToStore from '../../ReturnToStore';
 import PluginListLabel from './PluginListLabel';
-
-async function reinstallPlugin(pluginName: string, currentVersion?: string) {
-  const { plugins } = await getPluginList();
-  const remotePlugin = plugins.find((x) => x.name == pluginName);
-  if (remotePlugin && remotePlugin.versions?.length > 0) {
-    const currentVersionData = remotePlugin.versions.find((version) => version.name == currentVersion);
-    if (currentVersionData) requestPluginInstall(pluginName, currentVersionData, InstallType.REINSTALL);
-  }
-}
 
 type PluginTableData = PluginData & {
   name: string;
@@ -78,6 +70,29 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
     disabled,
     testing,
   } = props.entry.data;
+
+  const reinstall = async () => {
+    const fail = (body: string) =>
+      DeckyPluginLoader.toaster.toast({ title: t('PluginInstallModal.failed', { artifact: name }), body });
+    try {
+      let lookup = findInstalledVersion(await getPluginList(), name, version);
+      // The saved lists can be older than the update that installed this version.
+      if ('error' in lookup) lookup = findInstalledVersion(await getPluginList(true), name, version);
+      if ('error' in lookup) {
+        fail(
+          t(
+            lookup.error === 'store_unavailable'
+              ? 'PluginListIndex.reinstall_store_unavailable'
+              : 'PluginListIndex.reinstall_not_found',
+          ),
+        );
+        return;
+      }
+      await requestPluginInstall(name, lookup.version, InstallType.REINSTALL);
+    } catch (e) {
+      fail(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   const showCtxMenu = (e: MouseEvent | GamepadEvent) => {
     showContextMenu(
@@ -145,7 +160,7 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
         <ReturnToStore name={name} />
       ) : update ? (
         <DialogButton
-          style={{ height: '40px', minWidth: '60px' }}
+          style={{ height: 'auto', minHeight: '40px', minWidth: '60px' }}
           onClick={() => requestPluginInstall(name, update, InstallType.UPDATE)}
           onOKButton={() => requestPluginInstall(name, update, InstallType.UPDATE)}
         >
@@ -156,9 +171,9 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
         </DialogButton>
       ) : (
         <DialogButton
-          style={{ height: '40px', minWidth: '60px' }}
-          onClick={() => reinstallPlugin(name, version)}
-          onOKButton={() => reinstallPlugin(name, version)}
+          style={{ height: 'auto', minHeight: '40px', minWidth: '60px' }}
+          onClick={reinstall}
+          onOKButton={reinstall}
         >
           <div style={{ display: 'flex', minWidth: '180px', justifyContent: 'space-between', alignItems: 'center' }}>
             {t('PluginListIndex.reinstall')}
@@ -248,7 +263,16 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
         };
       }),
     );
-  }, [installedPlugins, updates, hiddenPlugins, disabledPlugins, testingBuilds, sortPlugins, sortedPlugins]);
+  }, [
+    installedPlugins,
+    updates,
+    hiddenPlugins,
+    disabledPlugins,
+    testingBuilds,
+    sortPlugins,
+    sortedPlugins,
+    pluginOrder,
+  ]);
 
   if (installedPlugins.length === 0) {
     return (

@@ -3,12 +3,15 @@ from __future__ import annotations
 import configparser
 import json
 import os
+import pty
 import pwd
+import select
 import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -363,6 +366,59 @@ class InstallGuiTests(unittest.TestCase):
                 self.assertEqual(res.returncode, 0, res.stderr)
                 self.assertEqual(json.loads(res.stdout)['backups_disabled'], expected)
 
+    def make_tool_bin(self, name: str, terminals: tuple[str, ...] = (), *, notify: bool = False) -> Path:
+        bin_dir = self.root / name
+        bin_dir.mkdir()
+        for tool in ('bash', 'cat', 'chmod', 'cp', 'dirname', 'id', 'mktemp', 'python3', 'rm', 'sh', 'tail', 'tee', 'uname'):
+            resolved = shutil.which(tool)
+            if resolved:
+                (bin_dir / tool).symlink_to(resolved)
+        terminal_stub = (
+            '#!/usr/bin/env python3\n'
+            'import json, os, subprocess, sys\n'
+            'name = os.path.basename(sys.argv[0])\n'
+            'args = sys.argv[1:]\n'
+            'index = args.index("bash") if "bash" in args else -1\n'
+            'script = args[index + 1] if index >= 0 and index + 1 < len(args) else ""\n'
+            'extra = args[index + 2:] if index >= 0 else []\n'
+            'with open(os.environ["TEST_TERMINAL_LOG"], "a", encoding="utf-8") as fh:\n'
+            '    fh.write(json.dumps({\n'
+            '        "terminal": name,\n'
+            '        "argv": args,\n'
+            '        "script": script,\n'
+            '        "script_exists": bool(script) and os.path.isfile(script),\n'
+            '    }) + "\\n")\n'
+            'if os.environ.get("TEST_TERMINAL_FAIL", "") in (name, "all"):\n'
+            '    raise SystemExit(1)\n'
+            'if not script or not os.path.isfile(script):\n'
+            '    raise SystemExit(1)\n'
+            'proc = subprocess.run(\n'
+            '    ["bash", script, *extra],\n'
+            '    input=os.environ.get("TEST_TERMINAL_INPUT", "q\\n"),\n'
+            '    text=True, capture_output=True, env=os.environ,\n'
+            ')\n'
+            'output = os.environ.get("TEST_TERMINAL_OUTPUT")\n'
+            'if output:\n'
+            '    with open(output, "w", encoding="utf-8") as fh:\n'
+            '        fh.write(proc.stdout + proc.stderr)\n'
+            'raise SystemExit(proc.returncode)\n'
+        )
+        for terminal in terminals:
+            stub = bin_dir / terminal
+            stub.write_text(terminal_stub, encoding='utf-8')
+            stub.chmod(0o755)
+        if notify:
+            stub = bin_dir / 'notify-send'
+            stub.write_text(
+                '#!/usr/bin/env python3\n'
+                'import json, os, sys\n'
+                'with open(os.environ["TEST_NOTIFY_LOG"], "a", encoding="utf-8") as fh:\n'
+                '    fh.write(json.dumps(sys.argv[1:]) + "\\n")\n',
+                encoding='utf-8',
+            )
+            stub.chmod(0o755)
+        return bin_dir
+
     def run_gui(self, backend: str, choice: str, *, extra_env: dict[str, str] | None = None, stdin_text: str | None = None):
         env = self.base_env(
             DECKY_GUI_BACKEND=backend,
@@ -618,6 +674,161 @@ class InstallGuiTests(unittest.TestCase):
         )
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn(res.stdout.strip(), ('zenity', 'kdialog', 'tty'))
+
+    def test_no_dialog_launches_konsole_menu_and_cancel_makes_no_changes(self):
+        self.stub_zenity.unlink()
+        self.stub_kdialog.unlink()
+        tools_bin = self.make_tool_bin('konsole_bin', ('konsole',))
+        terminal_log = self.log_dir / 'terminal.log'
+        output = self.log_dir / 'terminal.out'
+        res = subprocess.run(
+            ['bash', str(GUI_SCRIPT)],
+            env=self.base_env(
+                PATH=str(tools_bin),
+                TEST_TERMINAL_LOG=str(terminal_log),
+                TEST_TERMINAL_OUTPUT=str(output),
+                TEST_TERMINAL_INPUT='q\n',
+            ),
+            text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        record = json.loads(terminal_log.read_text(encoding='utf-8').splitlines()[0])
+        self.assertEqual(record['terminal'], 'konsole')
+        self.assertTrue(record['script_exists'])
+        menu = output.read_text(encoding='utf-8')
+        self.assertIn('Decky Loader (Rust) Installer', menu)
+        self.assertIn('[q] Cancel', menu)
+        self.assertFalse(self.installer_calls.exists())
+
+    def test_terminal_fallback_tries_konsole_then_other_terminals(self):
+        self.stub_zenity.unlink()
+        self.stub_kdialog.unlink()
+        tools_bin = self.make_tool_bin('fallback_bin', ('konsole', 'gnome-terminal'))
+        terminal_log = self.log_dir / 'terminal.log'
+        output = self.log_dir / 'terminal.out'
+        res = subprocess.run(
+            ['bash', str(GUI_SCRIPT)],
+            env=self.base_env(
+                PATH=str(tools_bin),
+                TEST_TERMINAL_LOG=str(terminal_log),
+                TEST_TERMINAL_OUTPUT=str(output),
+                TEST_TERMINAL_INPUT='q\n',
+                TEST_TERMINAL_FAIL='konsole',
+            ),
+            text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        records = [json.loads(line) for line in terminal_log.read_text(encoding='utf-8').splitlines()]
+        self.assertEqual([record['terminal'] for record in records], ['konsole', 'gnome-terminal'])
+        self.assertTrue(records[1]['script_exists'])
+        self.assertIn('[q] Cancel', output.read_text(encoding='utf-8'))
+
+    def test_no_usable_terminal_notifies_manual_command_and_fails(self):
+        self.stub_zenity.unlink()
+        self.stub_kdialog.unlink()
+        tools_bin = self.make_tool_bin('no_terminal_bin', notify=True)
+        notify_log = self.log_dir / 'notify.log'
+        res = subprocess.run(
+            ['bash', str(GUI_SCRIPT)],
+            env=self.base_env(
+                PATH=str(tools_bin),
+                TEST_NOTIFY_LOG=str(notify_log),
+                DECKY_RAW_GUI_URL='https://example.invalid/install-gui.sh',
+            ),
+            text=True, capture_output=True, check=False,
+        )
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn('install-gui.sh', res.stderr)
+        self.assertFalse(self.installer_calls.exists())
+        notification = ' '.join(json.loads(notify_log.read_text(encoding='utf-8').splitlines()[0]))
+        self.assertIn('curl -fsSLO https://example.invalid/install-gui.sh; bash install-gui.sh', notification)
+
+        # A terminal program that fails to open also ends with the notification.
+        notify_log.unlink()
+        failing_bin = self.make_tool_bin('failing_terminal_bin', ('konsole',), notify=True)
+        res = subprocess.run(
+            ['bash', str(GUI_SCRIPT)],
+            env=self.base_env(
+                PATH=str(failing_bin),
+                TEST_NOTIFY_LOG=str(notify_log),
+                TEST_TERMINAL_LOG=str(self.log_dir / 'failing_terminal.log'),
+                TEST_TERMINAL_FAIL='konsole',
+            ),
+            text=True, capture_output=True, check=False,
+        )
+        self.assertNotEqual(res.returncode, 0)
+        self.assertTrue(notify_log.is_file())
+        self.assertFalse(self.installer_calls.exists())
+
+    def test_interactive_terminal_runs_menu_directly(self):
+        self.stub_zenity.unlink()
+        self.stub_kdialog.unlink()
+        tools_bin = self.make_tool_bin('interactive_bin')
+        master, slave = pty.openpty()
+        proc = subprocess.Popen(
+            ['bash', str(GUI_SCRIPT)],
+            env=self.base_env(PATH=str(tools_bin)),
+            stdin=slave, stdout=slave, stderr=slave, close_fds=True,
+        )
+        os.close(slave)
+        output = ''
+        sent = False
+        deadline = time.monotonic() + 10
+        try:
+            while time.monotonic() < deadline:
+                ready, _, _ = select.select([master], [], [], 0.1)
+                if ready:
+                    try:
+                        data = os.read(master, 4096)
+                    except OSError:
+                        data = b''
+                    if data:
+                        output += data.decode('utf-8', 'replace')
+                        if not sent and '[q] Cancel' in output:
+                            os.write(master, b'q\n')
+                            sent = True
+                        continue
+                if proc.poll() is not None:
+                    break
+            proc.wait(timeout=5)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            os.close(master)
+        self.assertEqual(proc.returncode, 0, output)
+        self.assertIn('Decky Loader (Rust) Installer', output)
+        self.assertIn('[q] Cancel', output)
+        self.assertFalse(self.installer_calls.exists())
+
+    def test_temporary_launcher_keeps_script_until_terminal_reads_it(self):
+        self.stub_zenity.unlink()
+        self.stub_kdialog.unlink()
+        tools_bin = self.make_tool_bin('temp_launcher_bin', ('konsole',))
+        terminal_log = self.log_dir / 'terminal.log'
+        output = self.log_dir / 'terminal.out'
+        launcher = (
+            f't=$(mktemp -d "{self.root}/launch.XXXXXX"); '
+            'trap \'rm -rf -- "$t"\' EXIT; '
+            f'cp {shlex.quote(str(GUI_SCRIPT))} "$t/install-gui.sh"; '
+            'bash "$t/install-gui.sh"'
+        )
+        res = subprocess.run(
+            ['bash', '-c', launcher],
+            env=self.base_env(
+                PATH=str(tools_bin),
+                TEST_TERMINAL_LOG=str(terminal_log),
+                TEST_TERMINAL_OUTPUT=str(output),
+                TEST_TERMINAL_INPUT='q\n',
+            ),
+            text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        record = json.loads(terminal_log.read_text(encoding='utf-8').splitlines()[0])
+        self.assertEqual(record['terminal'], 'konsole')
+        self.assertTrue(record['script_exists'], 'the terminal must read the script before the launcher deletes it')
+        self.assertFalse(Path(record['script']).exists())
+        self.assertIn('[q] Cancel', output.read_text(encoding='utf-8'))
 
     def test_desktop_launcher_is_valid_and_exec_shell_parses(self):
         self.assertTrue(DESKTOP_FILE.is_file(), f'Missing {DESKTOP_FILE}')

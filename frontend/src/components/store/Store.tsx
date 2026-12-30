@@ -1,22 +1,17 @@
 import {
   DialogButton,
   DialogLabel,
-  DialogSubHeader,
   Dropdown,
   DropdownOption,
   Focusable,
-  Navigation,
   SingleDropdownOption,
   SteamSpinner,
-  Tabs,
   TextField,
-  tabsClasses,
 } from '@decky/ui';
-import { Dispatch, FC, SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaSyncAlt, FaTimes } from 'react-icons/fa';
 
-import logo from '../../../assets/plugin_store.png';
 import Logger from '../../logger';
 import { SortDirections, SortOptions, getPluginList, getStoreSettings } from '../../store';
 import {
@@ -28,12 +23,14 @@ import {
   restoreStoreView,
   sortStorePlugins,
   storeLabel,
+  storeResultState,
   tagGroups,
 } from '../../storeSources';
 import { getSetting, setSetting } from '../../utils/settings';
 import { UI_COLORS } from '../../utils/uiStyles';
 import { useDeckyState } from '../DeckyState';
 import ExternalLink from '../ExternalLink';
+import SteamScrollPanel from '../SteamScrollPanel';
 import PluginCard from './PluginCard';
 
 const REPO_URL = 'https://github.com/beallio/decky-loader';
@@ -41,45 +38,23 @@ const REPO_LABEL = 'github.com/beallio/decky-loader';
 
 const logger = new Logger('Store');
 
-const StorePage: FC<{}> = () => {
-  const [currentTabRoute, setCurrentTabRoute] = useState<string>('browse');
-  const [pluginCount, setPluginCount] = useState<number | null>(null);
-
-  const { t } = useTranslation();
-
-  return (
-    <>
-      <div
-        style={{
-          marginTop: '40px',
-          height: 'calc( 100% - 40px )',
-          background: '#0005',
-        }}
-      >
-        <Tabs
-          activeTab={currentTabRoute}
-          onShowTab={(tabId: string) => {
-            setCurrentTabRoute(tabId);
-          }}
-          tabs={[
-            {
-              title: t('Store.store_tabs.title'),
-              content: <BrowseTab setPluginCount={setPluginCount} />,
-              id: 'browse',
-              renderTabAddon: () =>
-                pluginCount !== null ? <span className={tabsClasses.TabCount}>{pluginCount}</span> : null,
-            },
-            {
-              title: t('Store.store_tabs.about'),
-              content: <AboutTab />,
-              id: 'about',
-            },
-          ]}
-        />
-      </div>
-    </>
-  );
-};
+// Fork: one scrolling page; the only other tab was About.
+const StorePage: FC<{}> = () => (
+  <SteamScrollPanel
+    style={{
+      marginTop: '40px',
+      height: 'calc( 100% - 40px )',
+      boxSizing: 'border-box',
+      padding: '20px 0 40px',
+      // Steam scrolls to the focused field; leave room for the label above it.
+      scrollPaddingTop: '56px',
+      overflowY: 'scroll',
+      background: '#0005',
+    }}
+  >
+    <PluginBrowser />
+  </SteamScrollPanel>
+);
 
 // Fork: the sort and filters of the last visit (not the search text). Kept in Decky's settings file:
 // Steam can restart before CEF writes localStorage to disk, which brought back an older view.
@@ -100,6 +75,20 @@ const relativeTime = (ms: number) => {
   const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
   const minutes = Math.round(ms / 60000);
   return Math.abs(minutes) < 60 ? format.format(minutes, 'minute') : format.format(Math.round(ms / 3600000), 'hour');
+};
+
+const RefreshButton: FC<{ refreshing: boolean; onRefresh: () => void }> = ({ refreshing, onRefresh }) => {
+  const { t } = useTranslation();
+  return (
+    <DialogButton
+      style={{ width: 'auto', minWidth: 0, height: '32px', padding: '0 16px', whiteSpace: 'nowrap' }}
+      onClick={onRefresh}
+    >
+      <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <FaSyncAlt /> {refreshing ? t('Store.store_refreshing') : t('Store.store_refresh')}
+      </span>
+    </DialogButton>
+  );
 };
 
 const CacheAge: FC<{ fetchedAt: number; staleUrl?: string; storeNames?: Record<string, string> }> = ({
@@ -135,7 +124,7 @@ const CacheAge: FC<{ fetchedAt: number; staleUrl?: string; storeNames?: Record<s
   );
 };
 
-const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }> = ({ setPluginCount }) => {
+const PluginBrowser: FC<{}> = () => {
   const { t } = useTranslation();
 
   const dropdownSortOptions = useMemo(
@@ -184,7 +173,6 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
       setFailedStores(failed);
       setStaleStores(stale);
       setFetchedAt(fetchedAt);
-      setPluginCount(plugins.length);
       setStoreError(updateRequired ? 'update_required' : null);
     } catch (e) {
       logger.error('Failed to load the plugin store', e);
@@ -277,6 +265,16 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
       direction,
     );
   }, [pluginList, viewLoaded, selectedSort, searchFieldValue, JSON.stringify(activeFilters), installedNames]);
+  const resultState =
+    pluginList && shownPlugins
+      ? storeResultState({
+          pluginCount: pluginList.length,
+          shownCount: shownPlugins.length,
+          failed: failedStores,
+          stale: staleStores,
+          fetchedAt,
+        })
+      : null;
 
   const filterDropdown = (
     key: keyof StoreFilters,
@@ -303,6 +301,9 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
       <style>{`
               .deckyStoreCardInstallContainer > .Panel {
                 padding: 0;
+              }
+              .deckyStoreCardRootInfo:not(.gpfocus):not(:focus):not(:hover) {
+                color: ${UI_COLORS.warning};
               }
             `}</style>
       <Focusable style={{ display: 'flex', flexDirection: 'column', gap: '10px', margin: '0 20px 20px' }}>
@@ -372,14 +373,7 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
           >
             {t('Store.store_filter.clear_all')}
           </DialogButton>
-          <DialogButton
-            style={{ width: 'auto', minWidth: 0, height: '32px', padding: '0 16px', whiteSpace: 'nowrap' }}
-            onClick={() => !refreshing && load(true)}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <FaSyncAlt /> {refreshing ? t('Store.store_refreshing') : t('Store.store_refresh')}
-            </span>
-          </DialogButton>
+          <RefreshButton refreshing={refreshing} onRefresh={() => !refreshing && load(true)} />
         </Focusable>
         {fetchedAt !== null && <CacheAge key={fetchedAt} fetchedAt={fetchedAt} />}
       </Focusable>
@@ -416,46 +410,58 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
           </span>
         </div>
       )}
-      {staleStores.map(({ url, fetchedAt: savedAt }) => (
-        <div
-          key={url}
-          style={{
-            marginLeft: '20px',
-            marginRight: '20px',
-            marginBottom: '20px',
-            padding: '8px 12px',
-            color: UI_COLORS.warning,
-            background: UI_COLORS.warningBg,
-            border: `2px solid ${UI_COLORS.warningBorder}`,
-            borderRadius: '4px',
-          }}
-        >
-          <CacheAge fetchedAt={savedAt} staleUrl={url} storeNames={storeNames} />
-        </div>
-      ))}
+      {resultState !== 'unavailable' &&
+        staleStores.map(({ url, fetchedAt: savedAt }) => (
+          <div
+            key={url}
+            style={{
+              marginLeft: '20px',
+              marginRight: '20px',
+              marginBottom: '20px',
+              padding: '8px 12px',
+              color: UI_COLORS.warning,
+              background: UI_COLORS.warningBg,
+              border: `2px solid ${UI_COLORS.warningBorder}`,
+              borderRadius: '4px',
+            }}
+          >
+            <CacheAge fetchedAt={savedAt} staleUrl={url} storeNames={storeNames} />
+          </div>
+        ))}
       {/* No retry button: a button that disappears loses the controller focus; Refresh retries. */}
       {storeError && (
         <div role="alert" style={ERROR_BANNER}>
           {storeError === 'update_required' ? t('Store.errors.update_required') : t('Store.errors.load_failed')}
         </div>
       )}
-      {failedStores.map((url) => (
-        <div key={url} style={ERROR_BANNER}>
-          {/* React escapes the text; i18next escaping would show "/" as "&#x2F;". */}
-          {t('Store.store_unavailable', {
-            url: storeLabel(url, storeNames),
-            interpolation: { escapeValue: false },
-          })}
-        </div>
-      ))}
+      {resultState !== 'unavailable' &&
+        failedStores.map((url) => (
+          <div key={url} style={ERROR_BANNER}>
+            {/* React escapes the text; i18next escaping would show "/" as "&#x2F;". */}
+            {t('Store.store_unavailable', {
+              url: storeLabel(url, storeNames),
+              interpolation: { escapeValue: false },
+            })}
+          </div>
+        ))}
       <div>
-        {!shownPlugins ? (
+        {resultState === 'unavailable' ? (
+          storeError ? null : (
+            <div
+              role="alert"
+              style={{ ...ERROR_BANNER, marginTop: '20px', display: 'flex', alignItems: 'center', gap: '12px' }}
+            >
+              <span style={{ flexGrow: 1 }}>{t('Store.errors.load_failed')}</span>
+              <RefreshButton refreshing={refreshing} onRefresh={() => !refreshing && load(true)} />
+            </div>
+          )
+        ) : !shownPlugins ? (
           !pluginList && storeError ? null : (
-            <div style={{ height: '100%' }}>
+            <div style={{ height: '200px' }}>
               <SteamSpinner background="transparent" />
             </div>
           )
-        ) : shownPlugins.length === 0 ? (
+        ) : resultState === 'no_match' ? (
           <div style={{ margin: '40px 20px', textAlign: 'center', color: UI_COLORS.textSub }}>
             {t('Store.store_no_match')}
           </div>
@@ -472,54 +478,6 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
         )}
       </div>
     </>
-  );
-};
-
-const AboutTab: FC<{}> = () => {
-  const { t } = useTranslation();
-
-  return (
-    <Focusable
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-        margin: '0 20px 20px',
-      }}
-    >
-      <img
-        src={logo}
-        style={{
-          width: '256px',
-          height: 'auto',
-          alignSelf: 'center',
-        }}
-      />
-      <DialogSubHeader style={{ marginTop: '12px' }}>{t('SettingsIndex.testing_title')}</DialogSubHeader>
-      <span style={{ color: UI_COLORS.textBody }}>
-        {t('Store.store_testing_cta')}{' '}
-        <Focusable
-          style={{ display: 'inline' }}
-          onActivate={() => Navigation.NavigateToExternalWeb(REPO_URL)}
-          onOKButton={() => Navigation.NavigateToExternalWeb(REPO_URL)}
-        >
-          <ExternalLink
-            href={REPO_URL}
-            target="_blank"
-            style={{
-              color: UI_COLORS.accentBlueHi,
-              textDecoration: 'underline',
-            }}
-          >
-            {REPO_LABEL}
-          </ExternalLink>
-        </Focusable>
-      </span>
-      <DialogSubHeader style={{ marginTop: '12px' }}>{t('Store.store_contrib.label')}</DialogSubHeader>
-      <span style={{ color: UI_COLORS.textBody }}>{t('Store.store_contrib.desc')}</span>
-      <DialogSubHeader style={{ marginTop: '12px' }}>{t('Store.store_source.label')}</DialogSubHeader>
-      <span style={{ color: UI_COLORS.textBody }}>{t('Store.store_source.desc')}</span>
-    </Focusable>
   );
 };
 

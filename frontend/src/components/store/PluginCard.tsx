@@ -7,6 +7,7 @@ import {
   PanelSectionRow,
   SingleDropdownOption,
   Spinner,
+  footerClasses,
   showModal,
 } from '@decky/ui';
 import { CSSProperties, FC, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -28,6 +29,10 @@ import { requestPluginInstall } from '../../store';
 import { MergedStorePlugin, storeLabel } from '../../storeSources';
 import { UI_COLORS } from '../../utils/uiStyles';
 import RootInfoModal from '../modals/RootInfoModal';
+import { scrollFocusedCard, scrollParent } from './cardScroll';
+
+// Steam's class maps can be missing on some client builds.
+const FOOTER_CLASSES = [footerClasses?.QuickAccessFooter, footerClasses?.FooterLegend, footerClasses?.BasicFooter];
 
 interface PluginCardProps {
   storePlugin: MergedStorePlugin;
@@ -41,13 +46,15 @@ const PluginCard: FC<PluginCardProps & { initial: boolean }> = ({ initial, ...pr
   const [choice, setChoice] = useState<string>();
   const nearby = useRef(initial);
   const height = useRef(220);
+  const frame = useRef(0);
+
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   useLayoutEffect(() => {
     const element = row.current!;
     const view = element.ownerDocument.defaultView!;
     // Steam renders the store in another window and scrolls the tab, not the document.
-    let root = element.parentElement;
-    while (root && !/^(auto|scroll|overlay)$/.test(view.getComputedStyle(root).overflowY)) root = root.parentElement;
+    const root = scrollParent(element);
     const observer = new view.IntersectionObserver(
       ([entry]) => {
         nearby.current = entry.isIntersecting;
@@ -68,6 +75,21 @@ const PluginCard: FC<PluginCardProps & { initial: boolean }> = ({ initial, ...pr
     <div
       ref={row}
       style={{ display: 'flow-root', height: visible ? undefined : height.current }}
+      onFocus={(event) => {
+        const card = event.currentTarget;
+        const control = event.target as Element;
+        const view = card.ownerDocument.defaultView;
+        if (!view) return;
+        const align = () => {
+          if (card.isConnected) scrollFocusedCard(card, control, FOOTER_CLASSES);
+        };
+        align();
+        view.cancelAnimationFrame(frame.current);
+        frame.current = view.requestAnimationFrame(() => {
+          align();
+          frame.current = view.requestAnimationFrame(align);
+        });
+      }}
       onBlur={(event) => {
         if (!nearby.current && !event.currentTarget.contains(event.relatedTarget)) {
           height.current = event.currentTarget.offsetHeight;
@@ -104,7 +126,8 @@ const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: st
   const installedVersionIndex = storePlugin.versions.findIndex((version) => version.name === installedPlugin?.version);
   // Fork: versions from several stores are not in one newest-first order, so compare them when possible.
   const installedVersion = installedPlugin?.version;
-  const selectedVersion = storePlugin.versions[selectedOption]?.name;
+  const selected = storePlugin.versions[selectedOption];
+  const selectedVersion = selected?.name;
   const versionOrder =
     installedVersion && selectedVersion ? comparePluginVersions(selectedVersion, installedVersion) : null;
   const installType = !installedPlugin
@@ -121,11 +144,13 @@ const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: st
             ? InstallType.UPDATE
             : InstallType.DOWNGRADE;
 
-  const root = storePlugin.tags.some((tag) => tag === 'root');
+  const { t } = useTranslation();
+  if (!selected) return null;
+  const root = selected.root ?? storePlugin.tags.some((tag) => tag === 'root');
+  const author = selected.author ?? storePlugin.author;
+  const store = selected.store ?? storePlugin.store;
   // Stores may omit 'updated' or send a bad value; show no date then.
   const updated = new Date(storePlugin.updated ?? '');
-
-  const { t } = useTranslation();
 
   return (
     <div
@@ -214,7 +239,7 @@ const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: st
               overflowWrap: 'anywhere',
             }}
           >
-            {storePlugin.author}
+            {author}
             <span
               style={{
                 marginLeft: '8px',
@@ -228,7 +253,7 @@ const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: st
                 verticalAlign: 'bottom',
               }}
             >
-              {storeLabel(storePlugin.store, storeNames)}
+              {storeLabel(store, storeNames)}
             </span>
             {!isNaN(updated.getTime()) && (
               <span style={{ marginLeft: '8px', fontSize: '12px', color: UI_COLORS.accentBlue, whiteSpace: 'nowrap' }}>
@@ -279,8 +304,9 @@ const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: st
               <FaExclamationTriangle style={{ flexShrink: 0 }} />
               <span style={{ flexGrow: 1 }}>{t('PluginCard.plugin_full_access')}</span>
               <DialogButton
+                className="deckyStoreCardRootInfo"
                 aria-label={t('PluginCard.plugin_full_access_info')}
-                style={{ width: 'auto', minWidth: 0, height: '26px', padding: '0 10px', color: UI_COLORS.warning }}
+                style={{ width: 'auto', minWidth: 0, height: '26px', padding: '0 10px' }}
                 onClick={() => showModal(<RootInfoModal />)}
               >
                 <FaInfoCircle style={{ display: 'block' }} />
@@ -313,11 +339,7 @@ const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: st
                   } as CSSProperties
                 }
               >
-                <DialogButton
-                  onClick={() =>
-                    requestPluginInstall(storePlugin.name, storePlugin.versions[selectedOption], installType)
-                  }
-                >
+                <DialogButton onClick={() => requestPluginInstall(storePlugin.name, selected, installType)}>
                   <span
                     className="deckyStoreCardInstallText"
                     style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '5px' }}

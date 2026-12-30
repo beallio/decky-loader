@@ -7,6 +7,7 @@ class SocketMessageType(IntEnum):
     CALL = 0
     RESPONSE = 1
     EVENT = 2
+    PLUGIN_ERROR = 3
 
 class SocketResponseDict(TypedDict):
     type: SocketMessageType

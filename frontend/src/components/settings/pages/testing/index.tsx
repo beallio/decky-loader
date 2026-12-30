@@ -1,18 +1,19 @@
 import {
   DialogBody,
+  DialogBodyText,
+  DialogButton,
   DialogControlsSection,
   DialogControlsSectionHeader,
+  Dropdown,
   Focusable,
-  Menu,
-  MenuItem,
-  showContextMenu,
+  Spinner,
   showModal,
 } from '@decky/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaCaretDown, FaSortAmountDownAlt, FaSortAmountUpAlt } from 'react-icons/fa';
+import { FaSortAmountDownAlt, FaSortAmountUpAlt } from 'react-icons/fa';
 
-import { UI_COLORS } from '../../../../utils/uiStyles';
+import { ICON_BUTTON_STYLE, UI_COLORS } from '../../../../utils/uiStyles';
 import { useDeckyState } from '../../../DeckyState';
 import TestingInstallModal from '../../../modals/TestingInstallModal';
 import PluginPullRequests from './PluginPullRequests';
@@ -118,21 +119,6 @@ function LoaderPullRequests() {
     { label: t('Testing.sort.title'), data: 'title' },
   ];
 
-  const sortLabel = sortOptions.find((option) => option.data === sortField)?.label ?? sortOptions[0].label;
-
-  const openSortMenu = (target: EventTarget | null) => {
-    showContextMenu(
-      <Menu label={t('Testing.items')}>
-        {sortOptions.map((option) => (
-          <MenuItem key={option.data} selected={option.data === sortField} onSelected={() => setSortField(option.data)}>
-            {option.label}
-          </MenuItem>
-        ))}
-      </Menu>,
-      target ?? window,
-    );
-  };
-
   const openInstallModal = (version: TestingVersion) => {
     if (isLoaderUpdating) return;
 
@@ -150,22 +136,37 @@ function LoaderPullRequests() {
   if (loading || loadingError || testingVersions.length === 0) {
     return (
       <DialogControlsSection>
-        <DialogControlsSectionHeader>{t('Testing.header')}</DialogControlsSectionHeader>
-        <p style={{ padding: '0 8px' }}>
-          {loading
-            ? t('Testing.loading')
-            : loadingError
+        <DialogControlsSectionHeader>{t('Testing.loader_header')}</DialogControlsSectionHeader>
+        <DialogBodyText>{t('Testing.header')}</DialogBodyText>
+        {loading ? (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '16px 8px',
+            }}
+          >
+            <Spinner width="48px" height="48px" />
+            <div style={{ color: UI_COLORS.textSub }}>{t('Testing.loading')}</div>
+          </div>
+        ) : (
+          <DialogBodyText style={{ color: UI_COLORS.textSub }}>
+            {loadingError
               ? `${t('Testing.load_error')}: ${loadingError}`
               : t('Testing.no_prs', { defaultValue: 'No open PRs found' })}
-        </p>
+          </DialogBodyText>
+        )}
       </DialogControlsSection>
     );
   }
 
   return (
     <DialogControlsSection>
-      <DialogControlsSectionHeader>{t('Testing.header')}</DialogControlsSectionHeader>
-      <Focusable style={{ display: 'flex', alignItems: 'center', padding: '8px 8px 0' }}>
+      <DialogControlsSectionHeader>{t('Testing.loader_header')}</DialogControlsSectionHeader>
+      <DialogBodyText>{t('Testing.header')}</DialogBodyText>
+      <Focusable style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 8px 0' }}>
         <span
           style={{
             color: UI_COLORS.textPrimary,
@@ -183,60 +184,27 @@ function LoaderPullRequests() {
             fontSize: '16px',
             fontWeight: 500,
             lineHeight: '20px',
-            marginLeft: '8px',
           }}
         >
           {testingVersions.length}
         </span>
-        <div
-          aria-hidden="true"
-          style={{
-            flexGrow: 1,
-            height: '2px',
-            margin: '0 10px',
-            backgroundColor: 'rgba(103, 112, 123, 0.3)',
-          }}
+        <div style={{ flexGrow: 1 }} />
+        <span style={{ color: UI_COLORS.textSub, fontSize: '14px', whiteSpace: 'nowrap' }}>
+          {t('Testing.sort.label')}
+        </span>
+        <Dropdown
+          menuLabel={t('Testing.sort.label')}
+          rgOptions={sortOptions}
+          selectedOption={sortField}
+          onChange={({ data }) => setSortField(data)}
         />
-        <Focusable
-          role="button"
-          aria-label={sortLabel}
-          aria-haspopup="menu"
-          onActivate={(e) => openSortMenu(e.currentTarget)}
-          focusClassName="decky-testing-focus"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            height: '28px',
-            padding: '4px 0',
-            marginTop: '1px',
-            cursor: 'pointer',
-          }}
-        >
-          <FaCaretDown size={16} style={{ margin: '2px 8px 2px 0', flexShrink: 0 }} />
-          <span style={{ fontSize: '16px', lineHeight: '20px', whiteSpace: 'nowrap' }}>{sortLabel}</span>
-        </Focusable>
-        <Focusable
-          role="button"
+        <DialogButton
+          style={ICON_BUTTON_STYLE}
           aria-label={sortDescending ? t('Testing.sort_ascending') : t('Testing.sort_descending')}
-          onActivate={() => setSortDescending((descending) => !descending)}
-          focusClassName="decky-testing-focus"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '28px',
-            height: '28px',
-            marginLeft: '13px',
-            flexShrink: 0,
-            cursor: 'pointer',
-          }}
+          onClick={() => setSortDescending((descending) => !descending)}
         >
-          {sortDescending ? (
-            <FaSortAmountDownAlt aria-hidden="true" size={16} />
-          ) : (
-            <FaSortAmountUpAlt aria-hidden="true" size={16} />
-          )}
-        </Focusable>
+          {sortDescending ? <FaSortAmountDownAlt aria-hidden="true" /> : <FaSortAmountUpAlt aria-hidden="true" />}
+        </DialogButton>
       </Focusable>
       <ul style={{ listStyleType: 'none', padding: '0', margin: '0' }}>
         {sortedVersions.map((version) => (
@@ -263,11 +231,6 @@ export default function TestingPage() {
       <LoaderPullRequests />
       <PluginPullRequests />
       <style>{`
-.decky-testing-focus {
-  outline: 2px solid rgba(255, 255, 255, 0.8);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
 .decky-testing-icon {
   display: inline-flex;
   align-items: center;

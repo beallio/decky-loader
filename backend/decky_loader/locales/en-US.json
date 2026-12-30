@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "Could not check for updates. Select the channel again to retry.",
             "label": "Update Channel",
             "prerelease": "Prerelease",
+            "save_failed": "Could not save the update channel.",
             "stable": "Stable",
             "testing": "Testing"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "Try these actions in order. Report unresolved problems at github.com/beallio/decky-loader/issues.",
+        "actions_title": "Actions",
+        "check_for_updates": "Check for updates",
+        "check_updates": "Check for Decky updates",
+        "checking_for_updates": "Checking for updates...",
+        "component_stack": "Component Stack:",
+        "debug_desc": "Allow anyone on your network to debug Steam (no SSH)",
+        "debug_failed": "Could not start remote debugging: {{error}}",
+        "debug_ready": "Remote debugging is ready until Decky stops.",
+        "debug_ssh_note": "SSH is unchanged. Set it up separately in Desktop Mode if needed.",
+        "debugger_url": "Debugger: http://{{ip}}:8081",
+        "decky_version": "Decky Version: {{version}}",
+        "disable_all_plugins": "Disable All Plugins",
+        "disable_all_plugins_desc": "Disable all plugins",
+        "disable_decky": "Disable Decky",
+        "disable_decky_until_boot": "Disable Decky until next boot",
+        "disable_or_uninstall": "Disable or uninstall the suspected plugin",
+        "disable_plugin": "Disable {{name}}",
+        "disabling_plugin": "Disabling {{name}}...",
+        "disabling_plugins": "Disabling plugins...",
+        "enable_debug": "Enable",
+        "error_reference": "Error Reference: {{identifier}}",
+        "likely_source": "This error likely occurred in {{source}}.",
+        "reloading_ui": "Reloading UI...",
+        "render_error": "An error occurred while rendering this content.",
+        "restart_decky": "Restart Decky",
+        "restart_steam": "Restart Steam",
+        "restarting_decky": "Restarting Decky...",
+        "restarting_steam": "Restarting Steam...",
+        "retry": "Retry",
+        "retry_or_restart": "Retry the action or restart",
+        "running_actions": "Running actions...",
+        "starting_debug": "Starting remote debugging...",
+        "stopping_decky": "Stopping Decky...",
+        "trace": "Trace",
+        "uninstall_plugin": "Uninstall {{name}}",
+        "uninstalling_plugin": "Uninstalling {{name}}...",
+        "update_complete": "Update complete. Restarting...",
+        "update_in_progress": "Update in progress... {{percentage}}%",
+        "update_to": "Update to {{version}}"
     },
     "Developer": {
         "5secreload": "Reloading in 5 seconds",
@@ -147,6 +191,8 @@
         "no_plugin": "No plugins installed!",
         "plugin_actions": "Plugin Actions",
         "reinstall": "Reinstall",
+        "reinstall_not_found": "No store lists this exact version.",
+        "reinstall_store_unavailable": "A plugin store did not answer. Connect to the internet and try again.",
         "reload": "Reload",
         "show": "Quick access: Show",
         "unfreeze": "Allow updates",
@@ -166,6 +212,8 @@
         "decky_update_available": "Update to {{tag_name}} available!",
         "error": "Error",
         "plugin_backend_error": "Decky could not start {{name}}. The reason is shown above. Update or remove this plugin in the Decky settings, in the Plugins section.",
+        "plugin_backend_retry": "Retry",
+        "plugin_main_error": "{{name}} reported an error while it started. Some of its features may not work.",
         "plugin_disable": {
             "button": "Disable",
             "desc": "Are you sure you want to disable {{name}}?",
@@ -213,6 +261,7 @@
     "RootPluginConfirm": {
         "acknowledge": "I understand that {{name}} gets full control of this device",
         "button_cancel": "Cancel",
+        "button_checking": "Checking password...",
         "button_install": "Install as root",
         "button_update": "Update as root",
         "button_wait": "Please wait {{timer}} seconds",
@@ -221,7 +270,8 @@
         "failed": "Could not answer the root confirmation for {{name}}",
         "password": "sudo password",
         "source": "Download from {{host}}",
-        "title": "{{name}} will run as root"
+        "title": "{{name}} will run as root",
+        "wrong_password": "Wrong sudo password. Try again."
     },
     "SettingsDeveloperIndex": {
         "cef_console": {
@@ -321,10 +371,6 @@
             "age": "Store list updated {{when}}",
             "next": "automatic refresh {{when}}"
         },
-        "store_contrib": {
-            "desc": "If you would like to contribute to the Decky Plugin Store, check the SteamDeckHomebrew/decky-plugin-template repository on GitHub. Information on development and distribution is available in the README.",
-            "label": "Contributing"
-        },
         "store_count_filtered_one": "Showing {{shown}} of {{count}} plugin",
         "store_count_filtered_other": "Showing {{shown}} of {{count}} plugins",
         "store_count_one": "1 plugin",
@@ -356,24 +402,17 @@
             "label": "Sort",
             "label_def": "Last Updated (Newest)"
         },
-        "store_source": {
-            "desc": "All plugin source code is available on SteamDeckHomebrew/decky-plugin-database repository on GitHub.",
-            "label": "Source Code"
-        },
         "store_stale": "Could not reach {{url}}. Showing its saved list from {{when}}.",
         "store_tabs": {
-            "about": "About",
             "alph_asce": "Alphabetical (Z to A)",
             "alph_desc": "Alphabetical (A to Z)",
             "date_asce": "Oldest First",
             "date_desc": "Newest First",
             "downloads_asce": "Least Downloaded First",
             "downloads_desc": "Most Downloaded First",
-            "title": "Browse",
             "updated_asce": "Least Recently Updated",
             "updated_desc": "Recently Updated"
         },
-        "store_testing_cta": "Please consider testing new plugins to help the Decky Loader team!",
         "store_testing_warning": {
             "desc": "You can use this store channel to test bleeding-edge plugin versions. Be sure to leave feedback on GitHub so the plugin can be updated for all users.",
             "label": "Welcome to the Testing Store Channel"
@@ -392,10 +431,15 @@
             "desc": "Also show pre-release versions and plugins from the pre-release stores, and the GitHub pre-releases of added repositories.",
             "label": "Include pre-releases"
         },
+        "remove_store_button": "Remove",
+        "remove_store_desc": "This removes {{url}} from this store list.",
+        "remove_store_title": "Remove {{name}}?",
         "stores": {
             "desc": "When two stores have the same plugin, the higher store provides it. Press X to change the order.",
             "label": "Stable Plugin Stores"
         },
+        "url_duplicate": "This URL is already in a store list.",
+        "url_invalid": "Enter an http:// or https:// URL.",
         "url_label": "Store URL or GitHub repository (https://github.com/owner/repo)"
     },
     "Testing": {
@@ -411,13 +455,15 @@
         "installing": "Installing...",
         "items": "Pull requests",
         "load_error": "Unable to load open Pull Requests",
+        "loader_header": "Decky Loader pull requests",
         "loading": "Loading open Pull Requests...",
         "no_longer_published": "This build is no longer published.",
         "no_prs": "No open PRs found",
         "not_in_store": "Your stores do not have this plugin",
         "opened": "Opened {{date}}",
+        "plugins_desc": "Test builds that the authors of your installed plugins publish.",
         "plugins_failed": "Could not check: {{names}}",
-        "plugins_header": "Plugin pull requests: test builds that the authors of your installed plugins publish.",
+        "plugins_header": "Plugin pull requests",
         "plugins_loading": "Looking for plugin test builds...",
         "plugins_none": "None of your installed plugins publishes test builds now.",
         "refresh": "Refresh",
@@ -426,6 +472,7 @@
         "root": "Root",
         "sort": {
             "author": "Author",
+            "label": "Sort by",
             "number": "PR number",
             "opened": "Opened",
             "title": "Title",

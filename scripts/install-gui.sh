@@ -4,8 +4,13 @@
 set -Eeuo pipefail
 umask 077
 
+if [[ -n ${DECKY_GUI_TERMINAL_MARKER:-} ]]; then
+    : >"$DECKY_GUI_TERMINAL_MARKER"
+fi
+
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 RAW_INSTALLER_URL=${DECKY_RAW_INSTALLER_URL:-"https://raw.githubusercontent.com/beallio/decky-loader/main/scripts/install-to-deck.sh"}
+RAW_GUI_URL=${DECKY_RAW_GUI_URL:-"https://raw.githubusercontent.com/beallio/decky-loader/main/scripts/install-gui.sh"}
 CHANNEL=${DECKY_CHANNEL:-stable}
 HOMEBREW_DIR=${DECKY_HOMEBREW_DIR:-"$HOME/homebrew"}
 TARGET_USER=${DECK_USER:-$(id -un)}
@@ -31,6 +36,10 @@ cleanup() {
     if (( KEEP_LOG == 0 )) && [[ -f $LOG_FILE ]]; then
         rm -f -- "$LOG_FILE"
     fi
+    # The desktop launcher's terminal closes with this script; keep the result readable.
+    if [[ -n ${DECKY_GUI_IN_TERMINAL:-} && -n ${CHOICE:-} && -t 0 ]]; then
+        read -r -p "Press Enter to close this window. " || true
+    fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -52,6 +61,48 @@ detect_backend() {
         printf 'kdialog\n'
     else
         printf 'tty\n'
+    fi
+}
+
+try_terminal() {
+    local marker="$1" program="$2"
+    shift 2
+    local rc=0
+    DECKY_GUI_IN_TERMINAL=1 DECKY_GUI_TERMINAL_MARKER="$marker" \
+        "$program" "$@" </dev/null >/dev/null 2>&1 || rc=$?
+    # Some terminals hand the command to a running instance and return before it starts.
+    if (( rc == 0 )); then
+        for _ in {1..50}; do
+            [[ -f $marker ]] && break
+            sleep 0.1
+        done
+    fi
+    [[ -f $marker ]] || return 127
+    return "$rc"
+}
+
+open_in_terminal() {
+    local script="${BASH_SOURCE[0]}" marker="$WORK_DIR/terminal-ready" rc terminal
+    local -a command
+    # Fork: wait for each terminal so a temporary downloaded script survives until it is read.
+    for terminal in 'konsole --nofork -e' 'gnome-terminal --wait --' 'kgx --wait --' \
+        'xfce4-terminal --disable-server -x' 'alacritty -e' 'kitty' 'x-terminal-emulator -e' 'xterm -e'; do
+        read -ra command <<<"$terminal"
+        command -v "${command[0]}" >/dev/null 2>&1 || continue
+        rc=0
+        try_terminal "$marker" "${command[@]}" bash "$script" "$@" || rc=$?
+        if (( rc != 127 )); then return "$rc"; fi
+    done
+    return 127
+}
+
+notify_manual_install() {
+    # No "<" or "&": notification services read the body as markup.
+    local command="curl -fsSLO $RAW_GUI_URL; bash install-gui.sh"
+    printf 'No terminal could be opened. Open a terminal and run:\n  %s\n' "$command" >&2
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send --app-name="Decky Loader" "Decky Loader Installer" \
+            "Open a terminal and run:"$'\n'"$command" >/dev/null 2>&1 || true
     fi
 }
 
@@ -341,6 +392,15 @@ case ${1:-} in
 esac
 
 BACKEND=$(detect_backend)
+if [[ $BACKEND == tty && -z ${DECKY_GUI_BACKEND:-} && -z ${DECKY_GUI_IN_TERMINAL:-} && ( ! -t 0 || ! -t 1 ) ]]; then
+    terminal_rc=0
+    open_in_terminal "$@" || terminal_rc=$?
+    if (( terminal_rc != 127 )); then
+        exit "$terminal_rc"
+    fi
+    notify_manual_install
+    exit 1
+fi
 STATE_JSON=$(detect_state_json)
 
 INSTALLED=false

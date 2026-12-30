@@ -2,6 +2,7 @@ import { FC, ReactNode, createContext, useContext, useEffect, useState } from 'r
 
 import { DEFAULT_NOTIFICATION_SETTINGS, NotificationSettings } from '../notification-service';
 import { DisabledPlugin, Plugin } from '../plugin';
+import { reconcilePluginOrder } from '../pluginOrder';
 import { TestingRecords, dropTestingUpdates } from '../pluginTesting';
 import { PluginUpdateMapping } from '../store';
 import { VerInfo } from '../updater';
@@ -14,6 +15,8 @@ interface PublicDeckyState {
   sortPlugins: boolean;
   frozenPlugins: string[];
   hiddenPlugins: string[];
+  /** Fork: plugins whose _main raised, with the reason. Their backend still runs. */
+  pluginMainErrors: Record<string, string>;
   testingBuilds: TestingRecords;
   activePlugin: Plugin | null;
   updates: PluginUpdateMapping | null;
@@ -37,6 +40,7 @@ export class DeckyState {
   private _sortPlugins: boolean = false;
   private _frozenPlugins: string[] = [];
   private _hiddenPlugins: string[] = [];
+  private _pluginMainErrors: Record<string, string> = {};
   private _testingBuilds: TestingRecords = {};
   private _activePlugin: Plugin | null = null;
   private _updates: PluginUpdateMapping | null = null;
@@ -57,6 +61,7 @@ export class DeckyState {
       sortPlugins: this._sortPlugins,
       frozenPlugins: this._frozenPlugins,
       hiddenPlugins: this._hiddenPlugins,
+      pluginMainErrors: this._pluginMainErrors,
       testingBuilds: this._testingBuilds,
       activePlugin: this._activePlugin,
       updates: this._updates,
@@ -76,6 +81,7 @@ export class DeckyState {
   setPlugins(plugins: Plugin[]) {
     this._plugins = plugins;
     this._installedPlugins = [...plugins, ...this._disabledPlugins];
+    this.reconcileOrder();
     // Show the new plugin object after an update, not the old one.
     if (this._activePlugin) {
       const name = this._activePlugin.name;
@@ -87,12 +93,21 @@ export class DeckyState {
   setDisabledPlugins(disabledPlugins: DisabledPlugin[]) {
     this._disabledPlugins = disabledPlugins;
     this._installedPlugins = [...this._plugins, ...disabledPlugins];
+    this.reconcileOrder();
     this.notifyUpdate();
   }
 
   setPluginOrder(pluginOrder: string[]) {
     this._pluginOrder = pluginOrder;
+    this.reconcileOrder();
     this.notifyUpdate();
+  }
+
+  private reconcileOrder() {
+    this._pluginOrder = reconcilePluginOrder(
+      this._pluginOrder,
+      this._installedPlugins.map((plugin) => plugin.name),
+    );
   }
 
   setSortPlugins(sortPlugins: boolean) {
@@ -107,6 +122,11 @@ export class DeckyState {
 
   setHiddenPlugins(hiddenPlugins: string[]) {
     this._hiddenPlugins = hiddenPlugins;
+    this.notifyUpdate();
+  }
+
+  setPluginMainErrors(pluginMainErrors: Record<string, string>) {
+    this._pluginMainErrors = pluginMainErrors;
     this.notifyUpdate();
   }
 

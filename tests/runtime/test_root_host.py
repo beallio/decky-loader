@@ -226,6 +226,15 @@ class ProtocolTest(unittest.TestCase):
         self.greeted({})
         self.assertEqual(getattr(self.helpers, "csrf_token"), "t")
 
+    def test_hello_advertises_the_password_check_operation(self) -> None:
+        host = self.host(os.getuid(), {})
+        response = host.handle_line(json.dumps(
+            {"op": "hello", "protocol": 1, "auth_token": "t", "server_host": "127.0.0.1", "server_port": 1337}
+        ).encode())
+        self.assertTrue(response["ok"], response)
+        self.assertEqual(response["protocol"], 1)
+        self.assertTrue(response["password_check"])
+
     def start(self, host: root_host.Host, directory: str) -> dict[str, Any]:
         return host.handle_line(json.dumps({"op": "start", "id": "a", "directory": directory}).encode())
 

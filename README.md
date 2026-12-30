@@ -3,13 +3,11 @@
 Decky Loader adds plugins to Gaming Mode on the Steam Deck and Linux gaming PCs. Plugins can [restyle menus](https://github.com/suchmememanyskill/SDH-CssLoader), [change system sounds](https://github.com/EMERALD0874/SDH-AudioLoader), [adjust colors](https://github.com/libvibrant/vibrantDeck), and more.
 
 > [!IMPORTANT]
-> **Works on Steam Stable and Steam Beta.** Steam Client Stable and Beta updates changed how Gaming Mode is built. 
+> **Works on Steam Stable and Steam Beta.** In November 2026, Steam changed how Gaming Mode is built. The change came to Steam Beta first and is now in Steam Stable too. This Decky works with both the old and the new Gaming Mode, with no extra steps.
 >
-> This Decky works on both Steam Stable and Steam Beta in the same release. You can switch Steam channels and keep Decky running, with no extra steps.
->
-> Steam Deck `publicbeta` `1795048523` (changelist `11255874`), released Nov. 18, 2026, changed the build system that Gaming Mode uses. This rare change renamed almost all CSS class names and moved most React components and internal stores. Some plugins need an update from their author before they work on Steam Beta. On Steam Stable they work as before.
+> Some plugins need an update from their author before they work with the new Gaming Mode. If a plugin shows an error, update it in the Decky settings, in the **Plugins** section. Switching between Steam Stable and Steam Beta may not help. See [Troubleshooting](docs/guides/troubleshooting.md).
 
-This is an independent fork of [SteamDeckHomebrew/decky-loader](https://github.com/SteamDeckHomebrew/decky-loader). Gaming Mode looks and works the same and your existing plugins keep working, while the background service is rebuilt in Rust to run lighter, faster, and under your normal user account instead of `root`.
+This is an independent fork of [SteamDeckHomebrew/decky-loader](https://github.com/SteamDeckHomebrew/decky-loader). Gaming Mode looks and works the same and your plugins keep their data and settings, while the background service is rebuilt in Rust to run lighter, faster, and under your normal user account instead of `root`.
 
 <table>
   <tr>
@@ -67,11 +65,11 @@ This is an independent fork of [SteamDeckHomebrew/decky-loader](https://github.c
 | **[Decky Settings](docs/guides/settings.md)** | Tour of the General, Plugins, Developer, and Testing pages; right-stick navigation; enable or disable all plugins; install pull request builds |
 | **[Root Plugins](docs/guides/root-plugins.md)** | Enabling isolated root plugin support, per-install consent, security rules, turning it off |
 | **[Speed & Memory Benchmarks](docs/guides/benchmarks.md)** | Official Decky vs. Rust loader metrics, Python vs. Rust plugin benchmarks, `--status` |
-| **[Troubleshooting](docs/guides/troubleshooting.md)** | Fixing missing QAM menu, Steam Beta plugin errors, ports 1337/8080, legacy upgrades, debug logs |
-| **[For Plugin Authors](docs/guides/plugin-authors.md)** | `root` permissions, `decky.native.dumps`, Rust plugin backends, Steam Beta compatibility |
+| **[Troubleshooting](docs/guides/troubleshooting.md)** | Fixing missing QAM menu, Steam update plugin errors, ports 1337/8080, legacy upgrades, debug logs |
+| **[For Plugin Authors](docs/guides/plugin-authors.md)** | `root` permissions, `decky.native.dumps`, Rust plugin backends, Steam client compatibility, request timeouts |
 | **[Development](docs/development.md)** | Building from source, Rust runtime packaging, native plugin backend SDK, testing |
 | **[Root Plugin Host Design](docs/root-plugin-host.md)** | Architecture, socket activation, control protocol, and threat model |
-| **[Steam UI Plugin Hooking](docs/vite-esm-hooking.md)** | How plugin finders behave on Steam Stable and Steam Beta, and how to find Steam components |
+| **[Steam UI Plugin Hooking](docs/vite-esm-hooking.md)** | How plugin finders behave on ES module and Webpack Steam clients, and how to find Steam components |
 
 ## Credits
 

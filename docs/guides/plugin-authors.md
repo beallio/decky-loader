@@ -51,26 +51,42 @@ You can ship a native compiled backend (such as Rust) instead of `main.py`, elim
 
 ---
 
-## Steam Beta (Vite / Rolldown) Frontend Compatibility
+## Steam Frontend Compatibility (ES Modules / Webpack)
 
-Steam Beta builds run Gaming Mode as native ES modules (Vite + Rolldown + Oxc + LightningCSS). Steam Stable still uses Webpack. One Decky release runs on both clients.
+Newer Steam clients run Gaming Mode as native ES modules (Vite + Rolldown + Oxc + LightningCSS). Older clients use Webpack. Steam first shipped the ES module build on Beta in November 2026 and later brought it to Stable, so the Steam channel does not tell you which build a client has. The loader checks the script type, and one Decky release runs on both clients.
 
 Plugins get the same `@decky/ui` API that Official Decky gives them on each client:
 
-| Steam client | `@decky/ui` version | Same as |
+| Steam client build | `@decky/ui` version | Same as |
 |---|---|---|
-| Steam Beta (ES modules) | `@decky/ui` 5 | Official Decky `v4.0.0` |
-| Steam Stable (Webpack) | `@decky/ui` 4.16.4 plus the 5.x finder names | Official Decky `v3.3.1` plus shims |
+| ES modules (newer Stable and Beta) | `@decky/ui` 5 | Official Decky `v4.0.0` |
+| Webpack (older clients) | `@decky/ui` 4.16.4 plus the 5.x finder names | Official Decky `v3.3.1` plus shims |
 
-- **Use the finder names from `@decky/ui` 5.** On Steam Beta, `findVar` finds module-scope bindings. On Steam Stable, `findVar` finds exported values only, because Webpack has no module scopes. Guard the result against `undefined`.
+- **Use the finder names from `@decky/ui` 5.** On ES module builds, `findVar` finds module-scope bindings. On Webpack clients, `findVar` finds exported values only, because Webpack has no module scopes. Guard the result against `undefined`.
 - **Patch Steam's Quick Access tabs with `tabsHook`.** `@decky/api` 1.2.0 adds `tabsHook.addPatch(tab, patch)` and `removePatch`, as in Official Decky `v4.0.0`. It works on both Steam clients.
-- **Match Steam source text in both quote forms.** Webpack prints `"text"`. The Oxc minifier on Steam Beta prints `` `text` ``. A finder that matches one form can fail on the other client:
+- **Match Steam source text in both quote forms.** Webpack prints `"text"`. The Oxc minifier on ES module builds prints `` `text` ``. A finder that matches one form can fail on the other client:
   ```ts
   /controller:[`"]notification[`"],method:/
   ```
-- **Guard Steam CSS class objects.** LightningCSS removes or renames most class names in the JavaScript on Steam Beta. Check for missing keys and objects.
-- **Use `IconsModule` for Steam's icons.** `IconsModule` from `@decky/ui` gives Steam's named icon set, with keys such as `User`, `Clock`, and `Reload`. On Steam Stable, this fork's loader uses the same named set when Steam has it, and otherwise the older icon module. Names can differ or be missing between Steam clients, so always provide a fallback. Do not copy Valve's SVG data into your plugin.
-- For patterns, safe component discovery, and testing on Steam Beta, see the [Steam UI plugin hooking guide](../vite-esm-hooking.md).
+- **Guard Steam CSS class objects.** LightningCSS removes or renames most class names in the JavaScript on ES module builds. Check for missing keys and objects.
+- **Use `IconsModule` for Steam's icons.** `IconsModule` from `@decky/ui` gives Steam's named icon set, with keys such as `User`, `Clock`, and `Reload`. On Webpack clients, this fork's loader uses the same named set when Steam has it, and otherwise the older icon module. Names can differ or be missing between Steam clients, so always provide a fallback. Do not copy Valve's SVG data into your plugin.
+- For patterns, safe component discovery, and testing, see the [Steam UI plugin hooking guide](../vite-esm-hooking.md).
+
+---
+
+## Network Requests and Timeouts
+
+`fetchNoCors` accepts standard `fetch` options, including `signal`. Give each finite request a deadline that covers the response headers and the whole body:
+
+```ts
+import { fetchNoCors } from '@decky/api';
+
+const response = await fetchNoCors(url, {
+  signal: AbortSignal.timeout(10_000),
+});
+```
+
+To cancel when the user acts, pass your own `AbortController().signal`; aborting stops a body that is still arriving. Do not pass a short deadline for audio or video streams.
 
 ---
 

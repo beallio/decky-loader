@@ -139,9 +139,9 @@ class SandboxedPlugin:
                     get_event_loop().run_until_complete(self.Plugin._migration(self.Plugin))
             if hasattr(self.Plugin, "_main"):
                 if self.api_version > 0:
-                    get_event_loop().create_task(self.Plugin._main())
+                    get_event_loop().create_task(self._observe_main(self.Plugin._main()))
                 else:
-                    get_event_loop().create_task(self.Plugin._main(self.Plugin))
+                    get_event_loop().create_task(self._observe_main(self.Plugin._main(self.Plugin)))
             get_event_loop().create_task(socket.setup_server(self.on_new_message))
         except:
             self.log.error(f"Failed to start {self.get_display_name()}!\n{format_exc()}")
@@ -154,6 +154,19 @@ class SandboxedPlugin:
             self.log.error(f"Loop exited for {self.get_display_name()}!\n{format_exc()}")
         finally:
             get_event_loop().close()
+
+    async def _observe_main(self, main):
+        try:
+            await main
+        except Exception as error:
+            self.log.error(f"Plugin {self.get_display_name()} failed in _main!\n{format_exc()}")
+            try:
+                await self._socket.write_single_line_server(dumps({
+                    "type": SocketMessageType.PLUGIN_ERROR,
+                    "error": str(error) or type(error).__name__,
+                }))
+            except Exception:
+                self.log.error(f"Failed to report _main failure for {self.get_display_name()}!\n{format_exc()}")
 
     async def _unload(self):
         try:
@@ -223,4 +236,7 @@ class SandboxedPlugin:
         except Exception as e:
             d["res"] = str(e)
             d["success"] = False
+            self.log.error(
+                f"Plugin {self.get_display_name()} method {data.get('method')} failed!\n{format_exc()}"
+            )
         return dumps(d, ensure_ascii=False)

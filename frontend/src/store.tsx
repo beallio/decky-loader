@@ -15,6 +15,7 @@ import {
   returnVersion,
   sanitizeStoreNames,
   storeSources,
+  validatedStorePlugins,
   versionsFromPluginList,
   withoutPrereleases,
 } from './storeSources';
@@ -36,9 +37,11 @@ export interface StorePluginVersion {
   name: string;
   hash: string;
   artifact: string | undefined | null;
-  // Fork: the store that lists this version, and whether it is a pre-release store.
+  // Fork: the store that lists this version, whether it is a pre-release store, and its row's author/root flag.
   store?: string;
   prerelease?: boolean;
+  author?: string;
+  root?: boolean;
   created?: string;
 }
 
@@ -219,7 +222,10 @@ export async function getPluginList(
 /** Fork: the GitHub repository of each plugin in the saved store lists. Does not ask the stores. */
 export async function savedStoreRepositories(): Promise<Record<string, string>> {
   const sources = storeSources(await getStoreSettings());
-  const lists = sources.map((source) => ({ source, value: savedLists.get(source.url)?.plugins ?? null }));
+  const lists = sources.map((source) => {
+    const saved = savedLists.get(source.url);
+    return { source, value: saved ? validatedStorePlugins(source.url, saved.plugins) : null };
+  });
   return Object.fromEntries(
     mergePluginLists(lists).plugins.flatMap(({ name, repoUrl }) => (repoUrl ? [[name, repoUrl]] : [])),
   );
@@ -246,7 +252,7 @@ async function fetchVersionList(storeURL: string, signal: AbortSignal): Promise<
   }
   // Fork: a store that cannot answer <store URL>/versions (for example a single
   // plugins.json file) still gets update checks, from its full plugin list.
-  const plugins = await fetchPluginList(storeURL, signal);
+  const plugins = validatedStorePlugins(storeURL, await fetchPluginList(storeURL, signal));
   const { includePrereleases } = await getStoreSettings();
   return versionsFromPluginList(includePrereleases ? plugins : withoutPrereleases(plugins));
 }

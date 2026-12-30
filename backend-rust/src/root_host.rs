@@ -30,6 +30,8 @@ const CONTROL_TIMEOUT: Duration = Duration::from_secs(5);
 const STOP_TIMEOUT: Duration = Duration::from_secs(15);
 // The host downloads and checks the plugin itself.
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+// The host runs sudo twice, with 60 s for each. A timeout here ends the connection and all root plugins.
+const PASSWORD_CHECK_TIMEOUT: Duration = Duration::from_secs(130);
 
 pub(crate) const NOT_ENABLED: &str = "This plugin needs root. Run `bash install-to-deck.sh --enable-root-plugins` to allow plugins that need root.";
 
@@ -53,24 +55,50 @@ pub(crate) struct RootHost {
     control: Mutex<Control>,
     socket_fd: RawFd,
     failed: AtomicBool,
+    can_check_password: bool,
 }
 
 /// The host answered `ok: false`. This concerns one request only (for example one
 /// plugin's folder check); the connection stays usable.
 #[derive(Debug)]
-struct Refused(String);
+struct Refused {
+    message: String,
+    code: Option<String>,
+}
+
+impl Refused {
+    fn is_wrong_password(&self) -> bool {
+        self.code.as_deref() == Some("wrong_password")
+            || (self.code.is_none() && self.message == "wrong sudo password")
+    }
+
+    fn is_password_wait(&self) -> bool {
+        self.code.as_deref() == Some("password_wait")
+            || (self.code.is_none()
+                && self.message.starts_with("wait ")
+                && self
+                    .message
+                    .ends_with(" seconds after a wrong sudo password"))
+    }
+}
 
 impl std::fmt::Display for Refused {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             formatter,
             "the root plugin host refused the request: {}",
-            self.0
+            self.message
         )
     }
 }
 
 impl std::error::Error for Refused {}
+
+pub(crate) enum PasswordCheckFailure {
+    WrongPassword(String),
+    Wait(String),
+    Failed(String),
+}
 
 #[derive(Debug)]
 struct Busy;
@@ -94,13 +122,14 @@ impl RootHost {
             .with_context(|| format!("connecting to the root plugin host at {}", path.display()))?;
         let socket_fd = stream.as_raw_fd();
         let (output, input) = stream.into_split();
-        let host = Self {
+        let mut host = Self {
             control: Mutex::new(Control {
                 input,
                 output: BufReader::new(output),
             }),
             socket_fd,
             failed: AtomicBool::new(false),
+            can_check_password: false,
         };
         let hello = host
             .request(
@@ -123,11 +152,42 @@ impl RootHost {
                 hello["protocol"]
             );
         }
+        host.can_check_password = hello["password_check"].as_bool() == Some(true);
         Ok(host)
     }
 
     pub(crate) fn is_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn can_check_password(&self) -> bool {
+        self.can_check_password
+    }
+
+    /// Checks the sudo password alone, so the approval box can stay open without
+    /// stopping the installed plugin. The host still checks the password again on install.
+    pub(crate) async fn check_password(&self, password: &str) -> Result<(), PasswordCheckFailure> {
+        match self
+            .request(
+                json!({"op": "check_password", "password": password}),
+                "password_checked",
+                PASSWORD_CHECK_TIMEOUT,
+            )
+            .await
+        {
+            Ok(_) => Ok(()),
+            Err(error) => {
+                if let Some(refused) = error.downcast_ref::<Refused>() {
+                    if refused.is_wrong_password() {
+                        return Err(PasswordCheckFailure::WrongPassword(refused.message.clone()));
+                    }
+                    if refused.is_password_wait() {
+                        return Err(PasswordCheckFailure::Wait(refused.message.clone()));
+                    }
+                }
+                Err(PasswordCheckFailure::Failed(format!("{error:#}")))
+            }
+        }
     }
 
     fn mark_failed(&self) {
@@ -320,7 +380,11 @@ impl RootHost {
                 serde_json::from_str(&line).context("decoding root host response")?;
             if response["ok"].as_bool() != Some(true) {
                 let error = response["error"].as_str().unwrap_or("unspecified error");
-                return Err(Refused(error.to_owned()).into());
+                return Err(Refused {
+                    message: error.to_owned(),
+                    code: response["code"].as_str().map(str::to_owned),
+                }
+                .into());
             }
             if response["op"].as_str() != Some(expected) {
                 bail!("the root plugin host returned an unexpected response: {response}");
@@ -346,9 +410,15 @@ fn wait_status(response: &Value) -> Result<i32> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use tokio::net::UnixListener;
+
+    /// A connected host from before `check_password`.
+    pub(crate) async fn old_host() -> std::sync::Arc<RootHost> {
+        let (path, _server) = serve(vec![json!({"ok": true, "op": "hello", "protocol": 1})]).await;
+        std::sync::Arc::new(RootHost::connect(&path, ENVIRONMENT).await.unwrap())
+    }
 
     const ENVIRONMENT: HostEnvironment<'static> = HostEnvironment {
         auth_token: "token",
@@ -408,6 +478,48 @@ mod tests {
             seen[1],
             json!({"op": "start", "id": "a", "directory": "PowerTools"})
         );
+        assert!(!host.is_failed());
+    }
+
+    #[tokio::test]
+    async fn password_check_uses_the_host_capability_and_classifies_refusals() {
+        let (path, old_server) =
+            serve(vec![json!({"ok": true, "op": "hello", "protocol": 1})]).await;
+        let old_host = RootHost::connect(&path, ENVIRONMENT).await.unwrap();
+        assert!(!old_host.can_check_password());
+        drop(old_host);
+        old_server.await.unwrap();
+
+        let (path, server) = serve(vec![
+            json!({"ok": true, "op": "hello", "protocol": 1, "password_check": true}),
+            json!({"ok": false, "error": "wrong sudo password", "code": "wrong_password"}),
+            json!({"ok": false, "error": "wrong sudo password"}),
+            json!({"ok": false, "error": "wait 3 seconds after a wrong sudo password", "code": "password_wait"}),
+            json!({"ok": false, "error": "sudo did not answer the password check"}),
+            json!({"ok": true, "op": "password_checked"}),
+        ])
+        .await;
+        let host = RootHost::connect(&path, ENVIRONMENT).await.unwrap();
+        assert!(host.can_check_password());
+        assert!(matches!(
+            host.check_password("bad").await,
+            Err(PasswordCheckFailure::WrongPassword(message)) if message == "wrong sudo password"
+        ));
+        assert!(matches!(
+            host.check_password("bad").await,
+            Err(PasswordCheckFailure::WrongPassword(message)) if message == "wrong sudo password"
+        ));
+        assert!(matches!(
+            host.check_password("bad").await,
+            Err(PasswordCheckFailure::Wait(message)) if message.contains("wait 3 seconds")
+        ));
+        assert!(matches!(
+            host.check_password("secret").await,
+            Err(PasswordCheckFailure::Failed(message)) if message.contains("sudo did not answer")
+        ));
+        assert!(host.check_password("secret").await.is_ok());
+        let seen = server.await.unwrap();
+        assert_eq!(seen[1], json!({"op": "check_password", "password": "bad"}));
         assert!(!host.is_failed());
     }
 
