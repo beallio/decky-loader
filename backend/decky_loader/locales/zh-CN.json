@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "无法检查更新。请重新选择通道以重试。",
             "label": "更新通道",
             "prerelease": "发布候选",
+            "save_failed": "无法保存更新通道。",
             "stable": "稳定",
             "testing": "测试"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "请按顺序尝试以下操作。如有未解决的问题，请在 github.com/beallio/decky-loader/issues 反馈。",
+        "actions_title": "操作",
+        "check_for_updates": "检查更新",
+        "check_updates": "检查 Decky 更新",
+        "checking_for_updates": "正在检查更新...",
+        "component_stack": "组件堆栈：",
+        "debug_desc": "允许你的网络中的任何人调试 Steam（不包括 SSH）",
+        "debug_failed": "无法启动远程调试：{{error}}",
+        "debug_ready": "远程调试已就绪，直到 Decky 停止。",
+        "debug_ssh_note": "SSH 未受影响。如需使用，请在桌面模式中单独设置。",
+        "debugger_url": "调试器：http://{{ip}}:8081",
+        "decky_version": "Decky 版本：{{version}}",
+        "disable_all_plugins": "禁用所有插件",
+        "disable_all_plugins_desc": "禁用所有插件",
+        "disable_decky": "禁用 Decky",
+        "disable_decky_until_boot": "禁用 Decky 直到下次启动",
+        "disable_or_uninstall": "禁用或卸载疑似出问题的插件",
+        "disable_plugin": "禁用 {{name}}",
+        "disabling_plugin": "正在禁用 {{name}}...",
+        "disabling_plugins": "正在禁用插件...",
+        "enable_debug": "启用",
+        "error_reference": "错误参考：{{identifier}}",
+        "likely_source": "此错误可能发生在 {{source}}。",
+        "reloading_ui": "正在重新加载 UI...",
+        "render_error": "渲染此内容时发生错误。",
+        "restart_decky": "重启 Decky",
+        "restart_steam": "重启 Steam",
+        "restarting_decky": "正在重启 Decky...",
+        "restarting_steam": "正在重启 Steam...",
+        "retry": "重试",
+        "retry_or_restart": "重试操作或重启",
+        "running_actions": "正在执行操作...",
+        "starting_debug": "正在启动远程调试...",
+        "stopping_decky": "正在停止 Decky...",
+        "trace": "堆栈跟踪",
+        "uninstall_plugin": "卸载 {{name}}",
+        "uninstalling_plugin": "正在卸载 {{name}}...",
+        "update_complete": "更新完成。正在重启...",
+        "update_in_progress": "正在更新... {{percentage}}%",
+        "update_to": "更新到 {{version}}"
     },
     "Developer": {
         "5secreload": "5 秒钟后重新加载",
@@ -56,6 +100,7 @@
             "reinstall": "重装 {{name}} {{version}}",
             "update": "更新 {{name}} to {{version}}"
         },
+        "failed": "无法安装这些插件",
         "ok_button": {
             "idle": "确认",
             "loading": "工作中"
@@ -69,17 +114,28 @@
     },
     "PluginCard": {
         "plugin_full_access": "此插件可以完全访问你的 Steam Deck。",
+        "plugin_full_access_info": "root 权限意味着什么",
         "plugin_install": "安装",
         "plugin_no_desc": "无描述提供。",
+        "plugin_prerelease": "预发布版",
+        "plugin_source": "打开插件的 GitHub 页面",
+        "plugin_store_shadowed": "列表中更靠前的商店没有响应。此插件通常可能来自该商店。",
+        "plugin_updated": "更新于 {{date}}",
         "plugin_version_label": "插件版本"
     },
+    "PluginDisableModal": {
+        "failed": "无法禁用 {{name}}"
+    },
     "PluginInstallModal": {
+        "close": "关闭",
+        "failed": "无法安装 {{artifact}}",
         "install": {
             "button_idle": "安装",
             "button_processing": "安装中",
             "desc": "你确定要安装 {{artifact}} {{version}} 吗?",
             "title": "安装 {{artifact}}"
         },
+        "leaves_testing": "这将替换该 PR 构建版本。它不会撤销该构建对插件已保存数据所做的更改。",
         "no_hash": "此插件没有哈希校验值，你需要自行承担安装风险。",
         "reinstall": {
             "button_idle": "重新安装",
@@ -87,6 +143,10 @@
             "desc": "你确定要重新安装 {{artifact}} {{version}} 吗?",
             "title": "重新安装 {{artifact}}"
         },
+        "source": "来源：{{source}}",
+        "stays_disabled": "安装后该插件将保持禁用状态。",
+        "testing_build": "来自 {{repository}} 的 PR #{{id}}：{{title}}（作者：{{author}}，提交：{{commit}}）",
+        "testing_warning": "Decky 未审核此测试构建。它可能包含错误或有害代码，并且可能更改插件已保存的数据，导致商店版本无法读取。",
         "update": {
             "button_idle": "更新",
             "button_processing": "正在更新",
@@ -95,11 +155,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "全部禁用",
+        "enable_all": "全部启用",
         "freeze": "暂停更新",
         "hide": "在快速访问菜单中隐藏",
         "no_plugin": "没有安装插件！",
         "plugin_actions": "插件操作",
         "reinstall": "重新安装",
+        "reinstall_not_found": "没有商店提供这个确切版本。",
+        "reinstall_store_unavailable": "有插件商店没有响应。请连接互联网后重试。",
         "reload": "重新加载",
         "show": "在快速访问菜单中显示",
         "unfreeze": "允许更新",
@@ -114,17 +178,23 @@
         "decky_title": "Decky",
         "decky_update_available": "新版本 {{tag_name}} 可用！",
         "error": "错误",
+        "plugin_backend_error": "Decky 无法启动 {{name}}。原因显示在上方。请在 Decky 设置的“插件”部分更新或移除此插件。",
+        "plugin_backend_retry": "重试",
         "plugin_error_uninstall": "加载 {{name}} 时引起了上述异常。这通常意味着插件需要更新以适应 SteamUI 的新版本。请检查插件是否有更新，或在 Decky 设置中的插件部分将其移除。",
         "plugin_load_error": {
             "message": "加载插件 {{name}} 错误",
             "toast": "加载插件 {{name}} 发生了错误"
         },
+        "plugin_main_error": "{{name}} 在启动时报告了错误。它的部分功能可能无法使用。",
         "plugin_uninstall": {
             "button": "卸载",
             "desc": "你确定要卸载 {{name}} 吗?",
             "title": "卸载 {{name}}"
         },
         "plugin_update_other": "{{count}} 个插件有更新！"
+    },
+    "PluginUninstallModal": {
+        "failed": "无法卸载 {{name}}"
     },
     "PluginView": {
         "hidden_other": "此列表隐藏了 {{count}} 个插件"
@@ -135,11 +205,40 @@
             "label": "允许 CEF 远程调试"
         }
     },
+    "RootInfoModal": {
+        "button_close": "关闭",
+        "desc_definition": "root 是 Steam Deck 上的最高权限级别。拥有 root 权限的插件可以读取和更改所有文件和设置、运行任何命令，并对系统做出永久性更改。",
+        "desc_review": "仅从你信任的作者和商店安装 root 插件。你需要对设备的安全负责。",
+        "desc_usage": "部分插件需要 root 才能完成工作。例如，调整 Steam Deck 硬件的插件无法使用普通用户权限更改这些设置。",
+        "title": "root 权限意味着什么"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "我了解 {{name}} 将获得此设备的完全控制权",
+        "button_cancel": "取消",
+        "button_checking": "正在检查密码...",
+        "button_install": "以 root 权限安装",
+        "button_update": "以 root 权限更新",
+        "button_wait": "请等待 {{timer}} 秒",
+        "desc": "{{name}} {{version}} 需要 root 权限。root 插件拥有此设备的完全控制权：它可以读取和更改所有文件、账户和设置，并安装其他软件。Decky 无法限制它的行为。请仅在你信任插件作者和插件来源时继续。",
+        "expired": "{{name}} 未安装：root 确认已超时",
+        "failed": "无法回应 {{name}} 的 root 确认",
+        "password": "sudo 密码",
+        "source": "下载自 {{host}}",
+        "title": "{{name}} 将以 root 身份运行",
+        "wrong_password": "sudo 密码错误。请重试。"
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "打开控制台",
             "desc": "打开 CEF 控制台。仅在调试目的下使用。这列选项均有风险，请仅在您是插件开发者或是在插件开发者指导时访问使用。",
             "label": "CEF 控制台"
+        },
+        "disable_backups": {
+            "desc1": "在桌面模式和命令行安装及更新时跳过创建 ~/decky-user-backups 归档。现有归档不会被删除。",
+            "desc2": "如果安装出现问题，你将没有插件和设置的自动归档。",
+            "label": "禁用安装程序备份",
+            "read_failed": "无法读取备份设置。开关可能不显示已保存的值。",
+            "save_failed": "无法保存备份设置。请重试。"
         },
         "header": "其他",
         "react_devtools": {
@@ -149,11 +248,16 @@
         },
         "third_party_plugins": {
             "button_install": "安装",
+            "button_review": "检查插件",
+            "button_url": "输入 URL",
             "button_zip": "浏览文件",
+            "checking": "正在下载并检查插件…",
             "header": "第三方插件",
             "label_desc": "URL",
             "label_url": "从 URL 安装插件",
-            "label_zip": "从 ZIP 压缩文件安装插件"
+            "label_zip": "从 ZIP 压缩文件安装插件",
+            "url_failed": "无法打开插件 URL",
+            "zip_failed": "无法打开插件 ZIP"
         },
         "valve_internal": {
             "desc1": "启用 Valve 内部开发者菜单。",
@@ -180,6 +284,15 @@
         "other": {
             "header": "其他"
         },
+        "plugin_stores": {
+            "header": "插件商店"
+        },
+        "right_stick_navigation": {
+            "desc": "使用右摇杆浏览 Steam 菜单和 Decky",
+            "label": "右摇杆导航",
+            "read_failed": "无法读取右摇杆设置。开关可能不显示已保存的值。",
+            "save_failed": "无法保存右摇杆设置。请重试。"
+        },
         "updates": {
             "header": "更新"
         }
@@ -200,15 +313,39 @@
             "start": "正在初始化",
             "uninstalling_previous": "正在卸载之前的版本"
         },
+        "store_cache": {
+            "age": "商店列表更新于 {{when}}",
+            "next": "自动刷新 {{when}}"
+        },
         "store_contrib": {
             "desc": "如果你想要提交你的插件到 Decky 插件商店，请访问 GitHub 上的 SteamDeckHomebrew/decky-plugin-template 存储库。有关开发和分发插件的信息，请查看 README 文件。",
             "label": "贡献"
         },
+        "store_count_filtered_other": "显示 {{shown}} 个插件，共 {{count}} 个",
+        "store_count_other": "{{count}} 个插件",
         "store_filter": {
+            "all_plugins": "所有插件",
+            "all_stores": "所有商店",
+            "all_tags": "所有标签",
+            "clear_all": "清除所有筛选",
+            "github": "源代码",
+            "github_yes": "有 GitHub 链接",
+            "installed": "已安装",
+            "installed_no": "未安装",
+            "installed_yes": "已安装",
             "label": "过滤器",
-            "label_def": "全部"
+            "label_def": "全部",
+            "root": "root 权限",
+            "root_hide": "隐藏 root 插件",
+            "root_only": "仅显示 root 插件",
+            "store": "商店",
+            "tag": "标签"
         },
+        "store_no_match": "没有插件符合这些筛选条件。",
+        "store_refresh": "刷新",
+        "store_refreshing": "正在刷新…",
         "store_search": {
+            "clear": "清除搜索",
             "label": "搜索"
         },
         "store_sort": {
@@ -219,6 +356,7 @@
             "desc": "所有插件的源代码都可从 GitHub 上的 SteamDeckHomebrew/decky-plugin-database 存储库中获得。",
             "label": "源代码"
         },
+        "store_stale": "无法访问 {{url}}。正在显示其 {{when}} 的已保存列表。",
         "store_tabs": {
             "about": "关于",
             "alph_asce": "字母排序 (Z 到 A)",
@@ -227,32 +365,92 @@
             "date_desc": "更新时间倒序",
             "downloads_asce": "下载量正序",
             "downloads_desc": "下载量倒序",
-            "title": "浏览"
+            "title": "浏览",
+            "updated_asce": "最久未更新的在前",
+            "updated_desc": "最近更新的在前"
         },
         "store_testing_cta": "请考虑测试新插件以帮助 Decky Loader 团队！",
         "store_testing_warning": {
             "desc": "你可以使用该商店频道以体验最新版本的插件。 请在插件 Github 页面留言以使插件可以正式面向所有用户。",
             "label": "欢迎来到商店测试频道"
-        }
+        },
+        "store_unavailable": "无法访问 {{url}}。正在显示其他商店的插件。"
     },
     "StoreSelect": {
+        "add_store": "添加商店",
         "custom_store": {
             "label": "自定义商店",
             "url_label": "URL"
         },
+        "edit_store": "编辑商店",
+        "name_label": "显示名称（可选）",
+        "prerelease_stores": {
+            "desc": "它们的版本显示在稳定版本之后。按 X 更改顺序。",
+            "label": "预发布商店"
+        },
+        "prereleases": {
+            "desc": "同时显示预发布版本、预发布商店的插件，以及已添加仓库的 GitHub 预发布版本。",
+            "label": "包含预发布版本"
+        },
+        "remove_store_button": "移除",
+        "remove_store_desc": "这将从当前商店列表中移除 {{url}}。",
+        "remove_store_title": "移除 {{name}}？",
         "store_channel": {
             "custom": "自定义",
             "default": "默认",
             "label": "商店通道",
             "testing": "测试"
-        }
+        },
+        "stores": {
+            "desc": "当两个商店有同一个插件时，由排在前面的商店提供。按 X 更改顺序。",
+            "label": "稳定版插件商店"
+        },
+        "url_duplicate": "此 URL 已在某个商店列表中。",
+        "url_invalid": "请输入 http:// 或 https:// URL。",
+        "url_label": "商店 URL 或 GitHub 仓库（https://github.com/owner/repo）"
     },
     "Testing": {
+        "author": "作者：{{author}}",
         "download": "下载",
+        "draft": "草稿",
         "error": "安装 PR 时出错",
+        "fork": "Fork",
         "header": "以下版本的 Decky Loader 是根据开放的第三方 Pull Request 构建的。Decky Loader 团队尚未验证这些版本的功能或安全性，且它们可能已经过期。",
+        "info": "查看 PR",
+        "install": "安装",
+        "installed": "已安装",
+        "installed_build": "已安装：PR #{{id}} - {{title}}",
+        "installing": "正在安装...",
+        "items": "PR",
+        "load_error": "无法加载开放的 PR",
+        "loader_header": "Decky Loader PR",
         "loading": "正在加载尚未合并的 Pull Request ...",
-        "start_download_toast": "正在下载 PR #{{id}}"
+        "no_longer_published": "此构建已不再发布。",
+        "no_prs": "未找到开放的 PR",
+        "not_in_store": "你的商店中没有此插件",
+        "opened": "创建于 {{date}}",
+        "plugins_desc": "已安装插件的作者发布的测试构建。",
+        "plugins_failed": "无法检查：{{names}}",
+        "plugins_header": "插件 PR",
+        "plugins_loading": "正在查找插件测试构建...",
+        "plugins_none": "你已安装的插件目前都没有发布测试构建。",
+        "refresh": "刷新",
+        "reloading": "正在重新加载 Decky Loader...",
+        "return_to_store": "返回商店版本",
+        "root": "root",
+        "sort": {
+            "author": "作者",
+            "label": "排序方式",
+            "number": "PR 编号",
+            "opened": "创建时间",
+            "title": "标题",
+            "updated": "更新时间"
+        },
+        "sort_ascending": "升序排序",
+        "sort_descending": "降序排序",
+        "start_download_toast": "正在下载 PR #{{id}}",
+        "store_unavailable": "有插件商店没有响应。请连接互联网后重试。",
+        "updated": "更新于 {{date}}"
     },
     "TitleView": {
         "decky_store_desc": "打开 Decky 商店",
@@ -264,8 +462,10 @@
         "patch_notes_desc": "补丁说明",
         "updates": {
             "check_button": "检查更新",
+            "check_failed": "无法检查更新",
             "checking": "检查中",
             "cur_version": "当前版本: {{ver}}",
+            "failed": "Decky 更新失败",
             "install_button": "安装更新",
             "label": "更新",
             "lat_version": "已是最新版本: {{ver}} 运行中",

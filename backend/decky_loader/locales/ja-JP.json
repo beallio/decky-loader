@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "アップデートを確認できませんでした。チャンネルを選び直して再試行してください。",
             "label": "アップデートチャンネル",
             "prerelease": "プレリリース",
+            "save_failed": "アップデートチャンネルを保存できませんでした。",
             "stable": "安定",
             "testing": "テスト"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "次の操作を順番に試してください。解決しない問題は github.com/beallio/decky-loader/issues で報告してください。",
+        "actions_title": "操作",
+        "check_for_updates": "アップデートを確認",
+        "check_updates": "Decky のアップデートを確認",
+        "checking_for_updates": "アップデートを確認中...",
+        "component_stack": "コンポーネントスタック:",
+        "debug_desc": "ネットワーク上の誰でも Steam をデバッグできるようにします (SSH は有効になりません)",
+        "debug_failed": "リモートデバッグを開始できませんでした: {{error}}",
+        "debug_ready": "Decky が停止するまでリモートデバッグを利用できます。",
+        "debug_ssh_note": "SSH は変更されません。必要な場合はデスクトップモードで別途設定してください。",
+        "debugger_url": "デバッガー: http://{{ip}}:8081",
+        "decky_version": "Decky バージョン: {{version}}",
+        "disable_all_plugins": "すべてのプラグインを無効化",
+        "disable_all_plugins_desc": "すべてのプラグインを無効にします",
+        "disable_decky": "Decky を無効化",
+        "disable_decky_until_boot": "次回起動まで Decky を無効化",
+        "disable_or_uninstall": "原因と思われるプラグインを無効化またはアンインストール",
+        "disable_plugin": "{{name}} を無効化",
+        "disabling_plugin": "{{name}} を無効化中...",
+        "disabling_plugins": "プラグインを無効化中...",
+        "enable_debug": "有効にする",
+        "error_reference": "エラー参照: {{identifier}}",
+        "likely_source": "このエラーは {{source}} で発生した可能性があります。",
+        "reloading_ui": "UI を再読み込み中...",
+        "render_error": "このコンテンツの描画中にエラーが発生しました。",
+        "restart_decky": "Decky を再起動",
+        "restart_steam": "Steam を再起動",
+        "restarting_decky": "Decky を再起動中...",
+        "restarting_steam": "Steam を再起動中...",
+        "retry": "再試行",
+        "retry_or_restart": "操作を再試行するか再起動してください",
+        "running_actions": "操作を実行中...",
+        "starting_debug": "リモートデバッグを開始中...",
+        "stopping_decky": "Decky を停止中...",
+        "trace": "トレース",
+        "uninstall_plugin": "{{name}} をアンインストール",
+        "uninstalling_plugin": "{{name}} をアンインストール中...",
+        "update_complete": "アップデート完了。再起動中...",
+        "update_in_progress": "アップデート中... {{percentage}}%",
+        "update_to": "{{version}} にアップデート"
     },
     "Developer": {
         "5secreload": "5秒以内に再読み込みされます",
@@ -58,6 +102,7 @@
             "reinstall": "再インストール {{name}} {{version}}",
             "update": "アップデート {{name}} {{version}}"
         },
+        "failed": "プラグインをインストールできませんでした",
         "ok_button": {
             "idle": "確認",
             "loading": "作業中"
@@ -74,26 +119,37 @@
     "PluginCard": {
         "plugin_downgrade": "ダウングレード",
         "plugin_full_access": "このプラグインはSteam Deckの全てのアクセス権を持ちます。",
+        "plugin_full_access_info": "root 権限とは",
         "plugin_install": "インストール",
         "plugin_no_desc": "説明はありません。",
         "plugin_overwrite": "上書き",
+        "plugin_prerelease": "プレリリース版",
         "plugin_reinstall": "再インストール",
+        "plugin_source": "プラグインの GitHub ページを開く",
+        "plugin_store_shadowed": "リストで上位のストアが応答しませんでした。このプラグインは通常そちらのストアのものかもしれません。",
         "plugin_update": "アップデート",
+        "plugin_updated": "{{date}} に更新",
         "plugin_version_label": "プラグインバージョン"
     },
+    "PluginDisableModal": {
+        "failed": "{{name}} を無効化できませんでした"
+    },
     "PluginInstallModal": {
+        "close": "閉じる",
         "downgrade": {
             "button_idle": "ダウングレード",
             "button_processing": "ダウングレード中",
             "desc": "{{artifact}}をVer {{version}} にダウングレードしてもよろしいですか？",
             "title": "{{artifact}}をダウングレード"
         },
+        "failed": "{{artifact}} をインストールできませんでした",
         "install": {
             "button_idle": "インストール",
             "button_processing": "インストール中",
             "desc": "{{artifact}} {{version}} をインストールしてもよろしいですか？",
             "title": "{{artifact}} をインストール"
         },
+        "leaves_testing": "この操作はプルリクエストのビルドを置き換えます。ビルドがプラグインの保存データに加えた変更は元に戻しません。",
         "no_hash": "このプラグインにはハッシュがありません。ご自身の責任でインストールしてください。",
         "not_installed": "(インストールされていません)",
         "overwrite": {
@@ -108,6 +164,10 @@
             "desc": "{{artifact}} {{version}} を再インストールしてもよろしいですか?",
             "title": "{{artifact}} を再インストール"
         },
+        "source": "ソース: {{source}}",
+        "stays_disabled": "このプラグインはインストール後も無効のままです。",
+        "testing_build": "{{repository}} の PR #{{id}}: {{title}} ({{author}}、コミット {{commit}})",
+        "testing_warning": "Decky はこのテストビルドを審査していません。エラーや有害なコードを含む可能性があり、プラグインの保存データを変更してストア版が読み取れなくなることがあります。",
         "update": {
             "button_idle": "アップデート",
             "button_processing": "アップデート中",
@@ -116,11 +176,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "すべて無効化",
+        "enable_all": "すべて有効化",
         "freeze": "アップデートを凍結",
         "hide": "クイックアクセス: 非表示",
         "no_plugin": "プラグインがインストールされていません!",
         "plugin_actions": "プラグインアクション",
         "reinstall": "再インストール",
+        "reinstall_not_found": "この正確なバージョンを提供するストアはありません。",
+        "reinstall_store_unavailable": "応答しないプラグインストアがあります。インターネットに接続して再試行してください。",
         "reload": "再読み込み",
         "show": "クイックアクセス: 表示",
         "unfreeze": "アップデートを許可",
@@ -135,17 +199,23 @@
         "decky_title": "Decky",
         "decky_update_available": "{{tag_name}} のアップデートが利用可能です!",
         "error": "エラー",
+        "plugin_backend_error": "Decky は {{name}} を起動できませんでした。理由は上に表示されています。Decky 設定のプラグインセクションでこのプラグインを更新または削除してください。",
+        "plugin_backend_retry": "再試行",
         "plugin_error_uninstall": "{{name}} プラグインを読み込む際に上記のような例外が発生しました。 これは通常、SteamUIの最新バージョンに合ったプラグインのアップデートが必要な場合に発生します。Decky設定のプラグインセクションでアップデートがあるかどうかを確認するか、アンインストールをお試しください。",
         "plugin_load_error": {
             "message": "プラグイン {{name}} の読み込みエラー",
             "toast": "{{name}} の読み込みエラー"
         },
+        "plugin_main_error": "{{name}} は起動時にエラーを報告しました。一部の機能が動作しない可能性があります。",
         "plugin_uninstall": {
             "button": "アンインストール",
             "desc": "{{name}} をアンインストールしてもよろしいですか?",
             "title": "{{name}} をアンインストール"
         },
         "plugin_update_other": "{{count}} 個のプラグインのアップデートが利用可能です!"
+    },
+    "PluginUninstallModal": {
+        "failed": "{{name}} をアンインストールできませんでした"
     },
     "PluginView": {
         "hidden_other": "{{count}} 個のプラグインがこのリストから非表示になっています"
@@ -156,11 +226,40 @@
             "label": "リモート CEF デバッグを許可する"
         }
     },
+    "RootInfoModal": {
+        "button_close": "閉じる",
+        "desc_definition": "root は Steam Deck での最高レベルの権限です。root 権限を持つプラグインは、すべてのファイルと設定を読み取り、変更でき、任意のコマンドを実行し、システムに永続的な変更を加えることができます。",
+        "desc_review": "root プラグインは、信頼できる作者とストアからのみインストールしてください。デバイスの安全はご自身の責任です。",
+        "desc_usage": "一部のプラグインは動作に root が必要です。例えば、Steam Deck のハードウェアを調整するプラグインは、通常のユーザー権限ではその設定を変更できません。",
+        "title": "root 権限とは"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "{{name}} がこのデバイスの完全な制御を得ることを理解しました",
+        "button_cancel": "キャンセル",
+        "button_checking": "パスワードを確認中...",
+        "button_install": "root としてインストール",
+        "button_update": "root としてアップデート",
+        "button_wait": "{{timer}} 秒お待ちください",
+        "desc": "{{name}} {{version}} には root が必要です。root プラグインはこのデバイスの完全な制御を持ち、すべてのファイル、アカウント、設定を読み取り、変更でき、他のソフトウェアもインストールできます。Decky はその動作を制限できません。プラグインの作者と入手元を信頼できる場合のみ続行してください。",
+        "expired": "{{name}} はインストールされませんでした: root の確認がタイムアウトしました",
+        "failed": "{{name}} の root 確認に応答できませんでした",
+        "password": "sudo パスワード",
+        "source": "{{host}} からダウンロード",
+        "title": "{{name}} は root として実行されます",
+        "wrong_password": "sudo パスワードが違います。もう一度お試しください。"
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "コンソールを開く",
             "desc": "CEFコンソールを開きます。デバッグ目的でのみ使用してください。これらの項目は危険な可能性があるので、プラグイン開発者であるか、開発者のガイドに従う場合のみ使用する必要があります。",
             "label": "CEFコンソール"
+        },
+        "disable_backups": {
+            "desc1": "デスクトップおよびコマンドラインでのインストールとアップデート時に ~/decky-user-backups アーカイブの作成をスキップします。既存のアーカイブは削除されません。",
+            "desc2": "インストールで問題が発生したときに、プラグインと設定の自動アーカイブがない状態になります。",
+            "label": "インストーラーのバックアップを無効化",
+            "read_failed": "バックアップ設定を読み取れませんでした。スイッチに保存値が表示されない場合があります。",
+            "save_failed": "バックアップ設定を保存できませんでした。もう一度お試しください。"
         },
         "header": "その他",
         "react_devtools": {
@@ -170,11 +269,16 @@
         },
         "third_party_plugins": {
             "button_install": "インストール",
+            "button_review": "プラグインを確認",
+            "button_url": "URL を入力",
             "button_zip": "開く",
+            "checking": "プラグインをダウンロードして確認中…",
             "header": "サードパーティプラグイン",
             "label_desc": "URL",
             "label_url": "URLからプラグインをインストール",
-            "label_zip": "ZIPファイルからプラグインをインストール"
+            "label_zip": "ZIPファイルからプラグインをインストール",
+            "url_failed": "プラグインの URL を開けませんでした",
+            "zip_failed": "プラグインの ZIP を開けませんでした"
         },
         "valve_internal": {
             "desc1": "Valveの内部開発者メニューを有効にします。",
@@ -201,6 +305,15 @@
         "other": {
             "header": "その他"
         },
+        "plugin_stores": {
+            "header": "プラグインストア"
+        },
+        "right_stick_navigation": {
+            "desc": "右スティックで Steam メニューと Decky を操作します",
+            "label": "右スティック操作",
+            "read_failed": "右スティック設定を読み取れませんでした。スイッチに保存値が表示されない場合があります。",
+            "save_failed": "右スティック設定を保存できませんでした。もう一度お試しください。"
+        },
         "updates": {
             "header": "アップデート"
         }
@@ -222,15 +335,39 @@
             "start": "初期化中",
             "uninstalling_previous": "以前のコピーのアンインストール"
         },
+        "store_cache": {
+            "age": "ストアリストは {{when}} に更新",
+            "next": "自動更新 {{when}}"
+        },
         "store_contrib": {
             "desc": "Decky Plugin Storeに貢献したい場合は、GitHubのSteamDeckHomebrew/decky-plugin-templateリポジトリを確認してください。 開発と配布に関する情報は README で入手できます。",
             "label": "貢献"
         },
+        "store_count_filtered_other": "{{count}} 個中 {{shown}} 個のプラグインを表示",
+        "store_count_other": "{{count}} 個のプラグイン",
         "store_filter": {
+            "all_plugins": "すべてのプラグイン",
+            "all_stores": "すべてのストア",
+            "all_tags": "すべてのタグ",
+            "clear_all": "すべてのフィルターを解除",
+            "github": "ソースコード",
+            "github_yes": "GitHub リンクあり",
+            "installed": "インストール済み",
+            "installed_no": "未インストール",
+            "installed_yes": "インストール済み",
             "label": "フィルター",
-            "label_def": "すべて"
+            "label_def": "すべて",
+            "root": "root 権限",
+            "root_hide": "root プラグインを非表示",
+            "root_only": "root プラグインのみ",
+            "store": "ストア",
+            "tag": "タグ"
         },
+        "store_no_match": "このフィルターに一致するプラグインはありません。",
+        "store_refresh": "更新",
+        "store_refreshing": "更新中…",
         "store_search": {
+            "clear": "検索をクリア",
             "label": "検索"
         },
         "store_sort": {
@@ -241,6 +378,7 @@
             "desc": "すべてのプラグインのソース コードは、GitHubのSteamDeckHomebrew/decky-plugin-databaseリポジトリで入手できます。",
             "label": "ソースコード"
         },
+        "store_stale": "{{url}} に接続できませんでした。{{when}} の保存済みリストを表示しています。",
         "store_tabs": {
             "about": "概要",
             "alph_asce": "アルファベット(Z to A)",
@@ -249,32 +387,92 @@
             "date_desc": "新しい順",
             "downloads_asce": "ダウンロード数が少ない順",
             "downloads_desc": "ダウンロード数が多い順",
-            "title": "閲覧"
+            "title": "閲覧",
+            "updated_asce": "更新が古い順",
+            "updated_desc": "更新が新しい順"
         },
         "store_testing_cta": "Decky Loaderチームを支援するために、新しいプラグインのテストを検討してください!",
         "store_testing_warning": {
             "desc": "このストアチャンネルを使用して、最先端のプラグイン バージョンをテストできます。 すべてのユーザーがプラグインを更新できるように、必ずGitHubにフィードバックを残してください。",
             "label": "テストストア チャンネルへようこそ"
-        }
+        },
+        "store_unavailable": "{{url}} に接続できませんでした。他のストアのプラグインを表示しています。"
     },
     "StoreSelect": {
+        "add_store": "ストアを追加",
         "custom_store": {
             "label": "カスタムストア",
             "url_label": "URL"
         },
+        "edit_store": "ストアを編集",
+        "name_label": "表示名 (任意)",
+        "prerelease_stores": {
+            "desc": "これらのバージョンは安定版の後に表示されます。X を押して順序を変更します。",
+            "label": "プレリリースストア"
+        },
+        "prereleases": {
+            "desc": "プレリリース版、プレリリースストアのプラグイン、追加したリポジトリの GitHub プレリリースも表示します。",
+            "label": "プレリリースを含める"
+        },
+        "remove_store_button": "削除",
+        "remove_store_desc": "{{url}} をこのストアリストから削除します。",
+        "remove_store_title": "{{name}} を削除しますか?",
         "store_channel": {
             "custom": "カスタム",
             "default": "デフォルト",
             "label": "ストアチャンネル",
             "testing": "テスト"
-        }
+        },
+        "stores": {
+            "desc": "2 つのストアに同じプラグインがある場合、上位のストアのものが使われます。X を押して順序を変更します。",
+            "label": "安定版プラグインストア"
+        },
+        "url_duplicate": "この URL は既にストアリストにあります。",
+        "url_invalid": "http:// または https:// の URL を入力してください。",
+        "url_label": "ストア URL または GitHub リポジトリ (https://github.com/owner/repo)"
     },
     "Testing": {
+        "author": "{{author}} 作",
         "download": "ダウンロード",
+        "draft": "ドラフト",
         "error": "PRのインストールエラー",
+        "fork": "フォーク",
         "header": "Decky Loaderの以下のバージョンは、公開されているサードパーティのPull Requestからビルドされたものです。 Decky Loaderチームはその機能や安全性を検証しておらず、内容も古い可能性があります。",
+        "info": "プルリクエストを表示",
+        "install": "インストール",
+        "installed": "インストール済み",
+        "installed_build": "インストール済み: PR #{{id}} - {{title}}",
+        "installing": "インストール中...",
+        "items": "プルリクエスト",
+        "load_error": "公開中のプルリクエストを読み込めませんでした",
+        "loader_header": "Decky Loader プルリクエスト",
         "loading": "Pull Requestの読み込み中...",
-        "start_download_toast": "PR #{{id}}のダウンロード中"
+        "no_longer_published": "このビルドはもう公開されていません。",
+        "no_prs": "公開中の PR が見つかりません",
+        "not_in_store": "お使いのストアにこのプラグインはありません",
+        "opened": "{{date}} に作成",
+        "plugins_desc": "インストール済みプラグインの作者が公開しているテストビルドです。",
+        "plugins_failed": "確認できませんでした: {{names}}",
+        "plugins_header": "プラグインのプルリクエスト",
+        "plugins_loading": "プラグインのテストビルドを検索中...",
+        "plugins_none": "インストール済みのプラグインでテストビルドを公開しているものはありません。",
+        "refresh": "更新",
+        "reloading": "Decky Loader を再読み込み中...",
+        "return_to_store": "ストア版に戻す",
+        "root": "root",
+        "sort": {
+            "author": "作者",
+            "label": "並べ替え",
+            "number": "PR 番号",
+            "opened": "作成日",
+            "title": "タイトル",
+            "updated": "更新日"
+        },
+        "sort_ascending": "昇順で並べ替え",
+        "sort_descending": "降順で並べ替え",
+        "start_download_toast": "PR #{{id}}のダウンロード中",
+        "store_unavailable": "応答しないプラグインストアがあります。インターネットに接続して再試行してください。",
+        "updated": "{{date}} に更新"
     },
     "TitleView": {
         "decky_store_desc": "Deckyストアを開く",
@@ -286,8 +484,10 @@
         "patch_notes_desc": "パッチノート",
         "updates": {
             "check_button": "アップデートを確認",
+            "check_failed": "アップデートを確認できませんでした",
             "checking": "確認中",
             "cur_version": "現在のバージョン: {{ver}}",
+            "failed": "Decky のアップデートに失敗しました",
             "install_button": "アップデートをインストール",
             "label": "アップデート",
             "lat_version": "アップデート: {{ver}} を実行中",

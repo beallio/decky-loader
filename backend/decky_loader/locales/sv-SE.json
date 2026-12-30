@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "Kunde inte söka efter uppdateringar. Välj kanalen igen för att försöka på nytt.",
             "label": "Uppdateringskanal",
             "prerelease": "Förhandsversion",
+            "save_failed": "Kunde inte spara uppdateringskanalen.",
             "stable": "Stabil",
             "testing": "Testning"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "Prova dessa åtgärder i ordning. Rapportera olösta problem på github.com/beallio/decky-loader/issues.",
+        "actions_title": "Åtgärder",
+        "check_for_updates": "Sök efter uppdateringar",
+        "check_updates": "Sök efter Decky-uppdateringar",
+        "checking_for_updates": "Söker efter uppdateringar...",
+        "component_stack": "Komponentstack:",
+        "debug_desc": "Tillåt vem som helst i ditt nätverk att felsöka Steam (utan SSH)",
+        "debug_failed": "Kunde inte starta fjärrfelsökning: {{error}}",
+        "debug_ready": "Fjärrfelsökning är redo tills Decky stoppas.",
+        "debug_ssh_note": "SSH är oförändrat. Ställ in det separat i skrivbordsläget vid behov.",
+        "debugger_url": "Felsökare: http://{{ip}}:8081",
+        "decky_version": "Decky-version: {{version}}",
+        "disable_all_plugins": "Inaktivera alla insticksmoduler",
+        "disable_all_plugins_desc": "Inaktivera alla insticksmoduler",
+        "disable_decky": "Inaktivera Decky",
+        "disable_decky_until_boot": "Inaktivera Decky till nästa start",
+        "disable_or_uninstall": "Inaktivera eller avinstallera den misstänkta insticksmodulen",
+        "disable_plugin": "Inaktivera {{name}}",
+        "disabling_plugin": "Inaktiverar {{name}}...",
+        "disabling_plugins": "Inaktiverar insticksmoduler...",
+        "enable_debug": "Aktivera",
+        "error_reference": "Felreferens: {{identifier}}",
+        "likely_source": "Det här felet uppstod troligen i {{source}}.",
+        "reloading_ui": "Läser in gränssnittet igen...",
+        "render_error": "Ett fel uppstod när det här innehållet skulle visas.",
+        "restart_decky": "Starta om Decky",
+        "restart_steam": "Starta om Steam",
+        "restarting_decky": "Startar om Decky...",
+        "restarting_steam": "Startar om Steam...",
+        "retry": "Försök igen",
+        "retry_or_restart": "Försök igen eller starta om",
+        "running_actions": "Kör åtgärder...",
+        "starting_debug": "Startar fjärrfelsökning...",
+        "stopping_decky": "Stoppar Decky...",
+        "trace": "Spårning",
+        "uninstall_plugin": "Avinstallera {{name}}",
+        "uninstalling_plugin": "Avinstallerar {{name}}...",
+        "update_complete": "Uppdateringen är klar. Startar om...",
+        "update_in_progress": "Uppdatering pågår... {{percentage}} %",
+        "update_to": "Uppdatera till {{version}}"
     },
     "Developer": {
         "5secreload": "Uppdaterar om 5 sekunder",
@@ -58,6 +102,7 @@
             "reinstall": "Installera om {{name}} {{version}}",
             "update": "Uppdatera {{name}} {{version}}"
         },
+        "failed": "Kunde inte installera insticksmodulerna",
         "ok_button": {
             "idle": "Bekräfta",
             "loading": "Arbetar"
@@ -80,26 +125,37 @@
     "PluginCard": {
         "plugin_downgrade": "Nedgradera",
         "plugin_full_access": "Denna insticksmodul har full åtkomst till din Steam Deck.",
+        "plugin_full_access_info": "Vad root-åtkomst innebär",
         "plugin_install": "Installera",
         "plugin_no_desc": "Ingen beskrivning angavs.",
         "plugin_overwrite": "Skriv över",
+        "plugin_prerelease": "förhandsversion",
         "plugin_reinstall": "Installera om",
+        "plugin_source": "Öppna insticksmodulens GitHub-sida",
+        "plugin_store_shadowed": "En affär högre upp i din lista svarade inte. Den här insticksmodulen kommer troligen vanligtvis därifrån.",
         "plugin_update": "Uppdatera",
+        "plugin_updated": "Uppdaterad {{date}}",
         "plugin_version_label": "Version av insticksmodul"
     },
+    "PluginDisableModal": {
+        "failed": "Kunde inte inaktivera {{name}}"
+    },
     "PluginInstallModal": {
+        "close": "Stäng",
         "downgrade": {
             "button_idle": "Nedgradera",
             "button_processing": "Nedgraderar",
             "desc": "Är du säker på att du vill nedgradera {{artifact}} till version {{version}}?",
             "title": "Nedgradera {{artifact}}"
         },
+        "failed": "Kunde inte installera {{artifact}}",
         "install": {
             "button_idle": "Installera",
             "button_processing": "Installerar",
             "desc": "Är du säker på att du vill installera {{artifact}} {{version}}?",
             "title": "Installera {{artifact}}"
         },
+        "leaves_testing": "Det här ersätter pull request-bygget. Det ångrar inte ändringar som bygget gjort i insticksmodulens sparade data.",
         "no_hash": "Denna insticksmodul har inte någon kontrollsumma. Du installerar den på egen risk.",
         "not_installed": "(inte installerad)",
         "overwrite": {
@@ -114,6 +170,10 @@
             "desc": "Är du säker på att du vill installera om {{artifact}} {{version}}?",
             "title": "Installera om {{artifact}}"
         },
+        "source": "Källa: {{source}}",
+        "stays_disabled": "Insticksmodulen förblir inaktiverad efter installationen.",
+        "testing_build": "Pull request #{{id}} från {{repository}}: {{title}} (av {{author}}, commit {{commit}})",
+        "testing_warning": "Decky har inte granskat det här testbygget. Det kan innehålla fel eller skadlig kod och kan ändra insticksmodulens sparade data så att affärsversionen inte kan läsa dem.",
         "update": {
             "button_idle": "Uppdatera",
             "button_processing": "Uppdaterar",
@@ -122,11 +182,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "Inaktivera alla",
+        "enable_all": "Aktivera alla",
         "freeze": "Frys uppdateringar",
         "hide": "Snabbåtkomst: Dölj",
         "no_plugin": "Inga insticksmoduler installerade!",
         "plugin_actions": "Åtgärder för insticksmodul",
         "reinstall": "Installera om",
+        "reinstall_not_found": "Ingen affär listar den här exakta versionen.",
+        "reinstall_store_unavailable": "En insticksmodulsaffär svarade inte. Anslut till internet och försök igen.",
         "reload": "Uppdatera",
         "show": "Snabbåtkomst: Visa",
         "unfreeze": "Tillåt uppdateringar",
@@ -142,11 +206,14 @@
         "decky_title": "Decky",
         "decky_update_available": "Uppdatering till {{tag_name}} finns!",
         "error": "Fel",
+        "plugin_backend_error": "Decky kunde inte starta {{name}}. Orsaken visas ovan. Uppdatera eller ta bort den här insticksmodulen i Decky-inställningarna under Insticksmoduler.",
+        "plugin_backend_retry": "Försök igen",
         "plugin_error_uninstall": "Inläsning av {{name}} orsakade ett undantag som visas nedan. Detta betyder oftast att insticksmodulen kräver en uppdatering för den nya versionen av SteamUI. Kontrollera om en uppdatering finns eller fundera på att ta bort den i Decky-inställningarna, under insticksmoduler.",
         "plugin_load_error": {
             "message": "Fel vid inläsning av insticksmodulen {{name}}",
             "toast": "Fel vid inläsning {{name}}"
         },
+        "plugin_main_error": "{{name}} rapporterade ett fel när den startade. Vissa funktioner kanske inte fungerar.",
         "plugin_uninstall": {
             "button": "Avinstallera",
             "desc": "Är du säker på att du vill avinstallera {{name}}?",
@@ -154,6 +221,9 @@
         },
         "plugin_update_one": "Uppdateringar tillgängliga för 1 insticksmodul!",
         "plugin_update_other": "Uppdateringar tillgängliga för {{count}} insticksmoduler!"
+    },
+    "PluginUninstallModal": {
+        "failed": "Kunde inte avinstallera {{name}}"
     },
     "PluginView": {
         "hidden_one": "1 insticksmodul är dold från denna lista",
@@ -165,11 +235,40 @@
             "label": "Tillåt fjärr-CEF-felsökning"
         }
     },
+    "RootInfoModal": {
+        "button_close": "Stäng",
+        "desc_definition": "Root är den högsta behörighetsnivån på din Steam Deck. En insticksmodul med root-åtkomst kan läsa och ändra varje fil och inställning, köra vilket kommando som helst och göra permanenta ändringar i systemet.",
+        "desc_review": "Installera bara root-insticksmoduler från författare och affärer som du litar på. Du ansvarar för säkerheten på din enhet.",
+        "desc_usage": "Vissa insticksmoduler behöver root för att fungera. En insticksmodul som till exempel justerar Steam Decks hårdvara kan inte ändra de inställningarna med vanliga användarbehörigheter.",
+        "title": "Vad root-åtkomst innebär"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "Jag förstår att {{name}} får full kontroll över den här enheten",
+        "button_cancel": "Avbryt",
+        "button_checking": "Kontrollerar lösenordet...",
+        "button_install": "Installera som root",
+        "button_update": "Uppdatera som root",
+        "button_wait": "Vänta {{timer}} sekunder",
+        "desc": "{{name}} {{version}} kräver root. En root-insticksmodul har full kontroll över den här enheten: den kan läsa och ändra varje fil, konto och inställning samt installera andra program. Decky kan inte begränsa vad den gör. Fortsätt bara om du litar på insticksmodulens författare och platsen den kommer från.",
+        "expired": "{{name}} installerades inte: root-bekräftelsen tog för lång tid",
+        "failed": "Kunde inte besvara root-bekräftelsen för {{name}}",
+        "password": "sudo-lösenord",
+        "source": "Hämtad från {{host}}",
+        "title": "{{name}} kommer att köras som root",
+        "wrong_password": "Fel sudo-lösenord. Försök igen."
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Öppna konsoll",
             "desc": "Öppnar CEF-konsollen. Endast användbart för felsökningssyften. Saker här är potentiellt farliga och bör endast användas om du utvecklar insticksmoduler.",
             "label": "CEF-konsoll"
+        },
+        "disable_backups": {
+            "desc1": "Hoppar över att skapa arkiv i ~/decky-user-backups vid installationer och uppdateringar från skrivbordet och kommandoraden. Befintliga arkiv raderas inte.",
+            "desc2": "Du har inget automatiskt arkiv av dina insticksmoduler och inställningar om en installation går fel.",
+            "label": "Inaktivera installationsbackuper",
+            "read_failed": "Kunde inte läsa backupinställningen. Reglaget kanske inte visar det sparade värdet.",
+            "save_failed": "Kunde inte spara backupinställningen. Försök igen."
         },
         "header": "Övrigt",
         "react_devtools": {
@@ -179,11 +278,16 @@
         },
         "third_party_plugins": {
             "button_install": "Installera",
+            "button_review": "Granska insticksmodul",
+            "button_url": "Ange URL",
             "button_zip": "Bläddra",
+            "checking": "Hämtar och kontrollerar insticksmodul…",
             "header": "Insticksmoduler från tredjepart",
             "label_desc": "URL",
             "label_url": "Installera insticksmodul från URL",
-            "label_zip": "Installera insticksmodul från ZIP-fil"
+            "label_zip": "Installera insticksmodul från ZIP-fil",
+            "url_failed": "Kunde inte öppna insticksmodulens URL",
+            "zip_failed": "Kunde inte öppna insticksmodulens ZIP"
         },
         "valve_internal": {
             "desc1": "Aktiverar Valves interna utvecklarmeny.",
@@ -210,6 +314,15 @@
         "other": {
             "header": "Övrigt"
         },
+        "plugin_stores": {
+            "header": "Insticksmodulsaffärer"
+        },
+        "right_stick_navigation": {
+            "desc": "Använd den högra styrspaken för att navigera i Steams menyer och Decky",
+            "label": "Navigering med höger styrspak",
+            "read_failed": "Kunde inte läsa inställningen för höger styrspak. Reglaget kanske inte visar det sparade värdet.",
+            "save_failed": "Kunde inte spara inställningen för höger styrspak. Försök igen."
+        },
         "updates": {
             "header": "Uppdateringar"
         }
@@ -231,15 +344,41 @@
             "start": "Initierar",
             "uninstalling_previous": "Avinstallerar tidigare kopia"
         },
+        "store_cache": {
+            "age": "Affärslistan uppdaterades {{when}}",
+            "next": "automatisk uppdatering {{when}}"
+        },
         "store_contrib": {
             "desc": "Om du vill bidra till Deckys insticksmoduler, titta in i förrådet SteamDeckHomebrew/decky-plugin-template på GitHub. Information om utveckling och distribution finns tillgänglig i filen README.",
             "label": "Bidra"
         },
+        "store_count_filtered_one": "Visar {{shown}} av {{count}} insticksmodul",
+        "store_count_filtered_other": "Visar {{shown}} av {{count}} insticksmoduler",
+        "store_count_one": "1 insticksmodul",
+        "store_count_other": "{{count}} insticksmoduler",
         "store_filter": {
+            "all_plugins": "Alla insticksmoduler",
+            "all_stores": "Alla affärer",
+            "all_tags": "Alla taggar",
+            "clear_all": "Rensa alla filter",
+            "github": "Källkod",
+            "github_yes": "Har GitHub-länk",
+            "installed": "Installerad",
+            "installed_no": "Inte installerad",
+            "installed_yes": "Installerad",
             "label": "Filtrera",
-            "label_def": "Alla"
+            "label_def": "Alla",
+            "root": "Root-åtkomst",
+            "root_hide": "Dölj root-insticksmoduler",
+            "root_only": "Endast root-insticksmoduler",
+            "store": "Affär",
+            "tag": "Tagg"
         },
+        "store_no_match": "Inga insticksmoduler matchar dessa filter.",
+        "store_refresh": "Uppdatera",
+        "store_refreshing": "Uppdaterar…",
         "store_search": {
+            "clear": "Rensa sökningen",
             "label": "Sök"
         },
         "store_sort": {
@@ -250,6 +389,7 @@
             "desc": "All källkod för insticksmoduler finns tillgänglig i förrådet SteamDeckHomebrew/decky-plugin-database på GitHub.",
             "label": "Källkod"
         },
+        "store_stale": "Kunde inte nå {{url}}. Visar den sparade listan ({{when}}).",
         "store_tabs": {
             "about": "Om",
             "alph_asce": "Alfabetisk (Z till A)",
@@ -258,32 +398,92 @@
             "date_desc": "Senaste först",
             "downloads_asce": "Minst hämtade först",
             "downloads_desc": "Mest hämtade först",
-            "title": "Bläddra"
+            "title": "Bläddra",
+            "updated_asce": "Äldst uppdaterade",
+            "updated_desc": "Senast uppdaterade"
         },
         "store_testing_cta": "Överväg att testa nya insticksmoduler för att hjälpa Decky Loader-teamet!",
         "store_testing_warning": {
             "desc": "Du kan använda denna kanal för att testa de absolut senaste versionerna. Tänk på att ge återkoppling på GitHub så att insticksmodulen kan uppdateras för alla användare.",
             "label": "Välkommen till testkanalen"
-        }
+        },
+        "store_unavailable": "Kunde inte nå {{url}}. Visar insticksmoduler från de andra affärerna."
     },
     "StoreSelect": {
+        "add_store": "Lägg till affär",
         "custom_store": {
             "label": "Anpassad affär",
             "url_label": "URL"
         },
+        "edit_store": "Redigera affär",
+        "name_label": "Visningsnamn (valfritt)",
+        "prerelease_stores": {
+            "desc": "Deras versioner visas efter de stabila versionerna. Tryck på X för att ändra ordningen.",
+            "label": "Förhandsversionsaffärer"
+        },
+        "prereleases": {
+            "desc": "Visa även förhandsversioner och insticksmoduler från förhandsversionsaffärerna samt GitHub-förhandsversioner för tillagda förråd.",
+            "label": "Inkludera förhandsversioner"
+        },
+        "remove_store_button": "Ta bort",
+        "remove_store_desc": "Det här tar bort {{url}} från den här affärslistan.",
+        "remove_store_title": "Ta bort {{name}}?",
         "store_channel": {
             "custom": "Anpassad",
             "default": "Standard",
             "label": "Affärskanal",
             "testing": "Testning"
-        }
+        },
+        "stores": {
+            "desc": "När två affärer har samma insticksmodul tillhandahåller affären högre upp den. Tryck på X för att ändra ordningen.",
+            "label": "Stabila insticksmodulsaffärer"
+        },
+        "url_duplicate": "Den här URL:en finns redan i en affärslista.",
+        "url_invalid": "Ange en http://- eller https://-URL.",
+        "url_label": "Affärens URL eller GitHub-förråd (https://github.com/owner/repo)"
     },
     "Testing": {
+        "author": "av {{author}}",
         "download": "Hämta",
+        "draft": "Utkast",
         "error": "Fel vid installation av PR",
+        "fork": "Fork",
         "header": "Följande versioner av Decky Loader byggs från öppnade Pull Requests från tredjepart. Decky Loader-teamet har inte verifierat deras funktionalitet eller säkerhet och de kan vara utdaterade.",
+        "info": "Visa pull request",
+        "install": "Installera",
+        "installed": "Installerad",
+        "installed_build": "Installerad: PR #{{id}} - {{title}}",
+        "installing": "Installerar...",
+        "items": "Pull requests",
+        "load_error": "Kunde inte läsa in öppna pull requests",
+        "loader_header": "Pull requests för Decky Loader",
         "loading": "Läser in öppnade Pull Requests...",
-        "start_download_toast": "Hämtar PR #{{id}}"
+        "no_longer_published": "Det här bygget publiceras inte längre.",
+        "no_prs": "Inga öppna PR hittades",
+        "not_in_store": "Dina affärer har inte den här insticksmodulen",
+        "opened": "Öppnad {{date}}",
+        "plugins_desc": "Testbyggen som författarna till dina installerade insticksmoduler publicerar.",
+        "plugins_failed": "Kunde inte kontrollera: {{names}}",
+        "plugins_header": "Pull requests för insticksmoduler",
+        "plugins_loading": "Letar efter testbyggen för insticksmoduler...",
+        "plugins_none": "Ingen av dina installerade insticksmoduler publicerar testbyggen just nu.",
+        "refresh": "Uppdatera",
+        "reloading": "Läser in Decky Loader igen...",
+        "return_to_store": "Återgå till affärsversionen",
+        "root": "Root",
+        "sort": {
+            "author": "Författare",
+            "label": "Sortera efter",
+            "number": "PR-nummer",
+            "opened": "Öppnad",
+            "title": "Titel",
+            "updated": "Uppdaterad"
+        },
+        "sort_ascending": "Sortera stigande",
+        "sort_descending": "Sortera fallande",
+        "start_download_toast": "Hämtar PR #{{id}}",
+        "store_unavailable": "En insticksmodulsaffär svarade inte. Anslut till internet och försök igen.",
+        "updated": "Uppdaterad {{date}}"
     },
     "TitleView": {
         "decky_store_desc": "Öppna Decky-affär",
@@ -295,8 +495,10 @@
         "patch_notes_desc": "Patch-anteckningar",
         "updates": {
             "check_button": "Leta efter uppdateringar",
+            "check_failed": "Kunde inte söka efter uppdateringar",
             "checking": "Letar",
             "cur_version": "Aktuell version: {{ver}}",
+            "failed": "Decky-uppdateringen misslyckades",
             "install_button": "Installera uppdatering",
             "label": "Uppdateringar",
             "lat_version": "Uppdaterad: kör {{ver}}",

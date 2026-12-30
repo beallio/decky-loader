@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "تعذر التحقق من وجود تحديثات. أعد اختيار القناة للمحاولة مرة أخرى.",
             "label": "قناة التحديثات",
             "prerelease": "الإصدار التجريبي",
+            "save_failed": "تعذر حفظ قناة التحديثات.",
             "stable": "إصدار مستقر",
             "testing": "إصدار تحت الإختبار"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "جرّب هذه الإجراءات بالترتيب. أبلغ عن المشكلات غير المحلولة على github.com/beallio/decky-loader/issues.",
+        "actions_title": "الإجراءات",
+        "check_for_updates": "التحقق من التحديثات",
+        "check_updates": "التحقق من تحديثات Decky",
+        "checking_for_updates": "جارٍ التحقق من التحديثات...",
+        "component_stack": "مكدس المكونات:",
+        "debug_desc": "السماح لأي شخص على شبكتك بتصحيح أخطاء Steam (دون SSH)",
+        "debug_failed": "تعذر بدء تصحيح الأخطاء عن بُعد: {{error}}",
+        "debug_ready": "تصحيح الأخطاء عن بُعد جاهز حتى يتوقف Decky.",
+        "debug_ssh_note": "SSH دون تغيير. قم بإعداده بشكل منفصل في وضع سطح المكتب عند الحاجة.",
+        "debugger_url": "أداة التصحيح: http://{{ip}}:8081",
+        "decky_version": "إصدار Decky: {{version}}",
+        "disable_all_plugins": "تعطيل جميع الإضافات",
+        "disable_all_plugins_desc": "تعطيل جميع الإضافات",
+        "disable_decky": "تعطيل Decky",
+        "disable_decky_until_boot": "تعطيل Decky حتى التشغيل التالي",
+        "disable_or_uninstall": "تعطيل الإضافة المشتبه بها أو إزالة تنصيبها",
+        "disable_plugin": "تعطيل {{name}}",
+        "disabling_plugin": "جارٍ تعطيل {{name}}...",
+        "disabling_plugins": "جارٍ تعطيل الإضافات...",
+        "enable_debug": "تفعيل",
+        "error_reference": "مرجع الخطأ: {{identifier}}",
+        "likely_source": "من المحتمل أن هذا الخطأ حدث في {{source}}.",
+        "reloading_ui": "جارٍ إعادة تحميل الواجهة...",
+        "render_error": "حدث خطأ أثناء عرض هذا المحتوى.",
+        "restart_decky": "إعادة تشغيل Decky",
+        "restart_steam": "إعادة تشغيل Steam",
+        "restarting_decky": "جارٍ إعادة تشغيل Decky...",
+        "restarting_steam": "جارٍ إعادة تشغيل Steam...",
+        "retry": "إعادة المحاولة",
+        "retry_or_restart": "أعد محاولة الإجراء أو أعد التشغيل",
+        "running_actions": "جارٍ تنفيذ الإجراءات...",
+        "starting_debug": "جارٍ بدء تصحيح الأخطاء عن بُعد...",
+        "stopping_decky": "جارٍ إيقاف Decky...",
+        "trace": "التتبع",
+        "uninstall_plugin": "إزالة تنصيب {{name}}",
+        "uninstalling_plugin": "جارٍ إزالة تنصيب {{name}}...",
+        "update_complete": "اكتمل التحديث. جارٍ إعادة التشغيل...",
+        "update_in_progress": "التحديث قيد التنفيذ... {{percentage}}%",
+        "update_to": "التحديث إلى {{version}}"
     },
     "Developer": {
         "5secreload": "إعادة التحميل في 5 ثواني"
@@ -47,6 +91,7 @@
             "reinstall": "إعادة تنصيب {{name}} {{version}}",
             "update": "تحديث {{name}} إلى {{version}}"
         },
+        "failed": "تعذر تنصيب الإضافات",
         "ok_button": {
             "idle": "تأكيد"
         },
@@ -79,23 +124,38 @@
     },
     "PluginCard": {
         "plugin_full_access": "هذه الإضافة لديها الصلاحية للوصول لمحتويات Steam Deck.",
+        "plugin_full_access_info": "ما تعنيه صلاحيات root",
         "plugin_install": "تنصيب",
         "plugin_no_desc": "لا يوجد وصف متاح.",
+        "plugin_prerelease": "إصدار أولي",
+        "plugin_source": "فتح صفحة الإضافة على GitHub",
+        "plugin_store_shadowed": "لم يستجب متجر أعلى في قائمتك. قد تأتي هذه الإضافة عادةً من هناك.",
+        "plugin_updated": "تم التحديث في {{date}}",
         "plugin_version_label": "رقم إصدار الإضافة"
     },
+    "PluginDisableModal": {
+        "failed": "تعذر تعطيل {{name}}"
+    },
     "PluginInstallModal": {
+        "close": "إغلاق",
+        "failed": "تعذر تنصيب {{artifact}}",
         "install": {
             "button_idle": "تنصيب",
             "button_processing": "يتم التنصيب",
             "desc": "هل أنت متأكد من رغبتك في تنصيب {{artifact}} {{version}}؟",
             "title": "تنصيب {{artifact}}"
         },
+        "leaves_testing": "يستبدل هذا إصدار طلب السحب. لا يتراجع عن التغييرات التي أجراها هذا الإصدار على البيانات المحفوظة للإضافة.",
         "reinstall": {
             "button_idle": "إعادة تنصيب",
             "button_processing": "تتم إعادة التنصيب",
             "desc": "هل أنت متأكد من رغبتك في إعادة تنصيب {{artifact}} {{version}}؟",
             "title": "إعادة تنصيب {{artifact}}"
         },
+        "source": "المصدر: {{source}}",
+        "stays_disabled": "ستبقى الإضافة معطلة بعد التنصيب.",
+        "testing_build": "طلب السحب #{{id}} من {{repository}}: {{title}} (بواسطة {{author}}، commit {{commit}})",
+        "testing_warning": "لم تتحقق Decky من هذا الإصدار التجريبي. قد يحتوي على أخطاء أو شيفرة ضارة، وقد يغيّر البيانات المحفوظة للإضافة بحيث لا يتمكن إصدار المتجر من قراءتها.",
         "update": {
             "button_idle": "تحديث",
             "button_processing": "يتم التحديث",
@@ -104,8 +164,12 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "تعطيل الكل",
+        "enable_all": "تفعيل الكل",
         "hide": "إخفاء من قائمة الوصول السريع",
         "reinstall": "إعادة التنصيب",
+        "reinstall_not_found": "لا يوجد متجر يحتوي على هذا الإصدار بالتحديد.",
+        "reinstall_store_unavailable": "لم يستجب أحد متاجر الإضافات. اتصل بالإنترنت وحاول مرة أخرى.",
         "reload": "إعادة التحميل",
         "show": "إظهار في قائمة الوصول السريع",
         "unfreeze": "السماح بالتحديثات",
@@ -124,6 +188,9 @@
     "PluginLoader": {
         "decky_title": "Decky",
         "error": "خطا",
+        "plugin_backend_error": "تعذر على Decky بدء {{name}}. يظهر السبب أعلاه. قم بتحديث هذه الإضافة أو إزالتها في إعدادات Decky، في قسم الإضافات.",
+        "plugin_backend_retry": "إعادة المحاولة",
+        "plugin_main_error": "أبلغت {{name}} عن خطأ أثناء بدء التشغيل. قد لا تعمل بعض ميزاتها.",
         "plugin_uninstall": {
             "button": "إزالة التنصيب",
             "title": "إزالة التنصيب {{name}}"
@@ -135,6 +202,9 @@
         "plugin_update_two": "",
         "plugin_update_zero": ""
     },
+    "PluginUninstallModal": {
+        "failed": "تعذر إزالة تنصيب {{name}}"
+    },
     "PluginView": {
         "hidden_few": "",
         "hidden_many": "",
@@ -143,14 +213,172 @@
         "hidden_two": "",
         "hidden_zero": ""
     },
+    "RootInfoModal": {
+        "button_close": "إغلاق",
+        "desc_definition": "root هو أعلى مستوى صلاحيات على Steam Deck الخاص بك. الإضافة التي تملك صلاحيات root يمكنها قراءة وتغيير كل ملف وإعداد، وتشغيل أي أمر، وإجراء تغييرات دائمة على النظام.",
+        "desc_review": "لا تقم بتنصيب إضافات root إلا من مؤلفين ومتاجر تثق بها. أنت مسؤول عن أمان جهازك.",
+        "desc_usage": "بعض الإضافات تحتاج إلى root لأداء مهامها. على سبيل المثال، الإضافة التي تضبط عتاد Steam Deck لا يمكنها تغيير تلك الإعدادات بصلاحيات مستخدم عادية.",
+        "title": "ما تعنيه صلاحيات root"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "أفهم أن {{name}} ستحصل على تحكم كامل بهذا الجهاز",
+        "button_cancel": "إلغاء",
+        "button_checking": "جارٍ التحقق من كلمة المرور...",
+        "button_install": "تنصيب كـ root",
+        "button_update": "تحديث كـ root",
+        "button_wait": "يرجى الانتظار {{timer}} ثانية",
+        "desc": "{{name}} {{version}} تحتاج إلى root. إضافة root تملك تحكمًا كاملًا بهذا الجهاز: يمكنها قراءة وتغيير كل ملف وحساب وإعداد، وتنصيب برامج أخرى. لا تستطيع Decky تقييد ما تفعله. تابع فقط إذا كنت تثق بمؤلف الإضافة والمكان الذي جاءت منه.",
+        "expired": "لم يتم تنصيب {{name}}: انتهت مهلة تأكيد root",
+        "failed": "تعذر الرد على تأكيد root الخاص بـ {{name}}",
+        "password": "كلمة مرور sudo",
+        "source": "تنزيل من {{host}}",
+        "title": "سيتم تشغيل {{name}} كـ root",
+        "wrong_password": "كلمة مرور sudo غير صحيحة. حاول مرة أخرى."
+    },
     "SettingsDeveloperIndex": {
+        "disable_backups": {
+            "desc1": "يتجاهل إنشاء أرشيفات ~/decky-user-backups أثناء التنصيب والتحديث من سطح المكتب وسطر الأوامر. لا يتم حذف الأرشيفات الموجودة.",
+            "desc2": "لن يكون لديك أرشيف تلقائي لإضافاتك وإعداداتك إذا فشل التنصيب.",
+            "label": "تعطيل النسخ الاحتياطية للمثبّت",
+            "read_failed": "تعذرت قراءة إعداد النسخ الاحتياطية. قد لا يعرض المفتاح القيمة المحفوظة.",
+            "save_failed": "تعذر حفظ إعداد النسخ الاحتياطية. حاول مرة أخرى."
+        },
         "header": "أخرى",
         "react_devtools": {
             "ip_label": "عنوان الشبكة"
         },
         "third_party_plugins": {
             "button_install": "تنصيب",
-            "button_zip": "تصفح"
+            "button_review": "مراجعة الإضافة",
+            "button_url": "أدخل URL",
+            "button_zip": "تصفح",
+            "checking": "جارٍ تنزيل الإضافة والتحقق منها…",
+            "url_failed": "تعذر فتح URL الإضافة",
+            "zip_failed": "تعذر فتح ملف ZIP الإضافة"
+        }
+    },
+    "SettingsGeneralIndex": {
+        "plugin_stores": {
+            "header": "متاجر الإضافات"
+        },
+        "right_stick_navigation": {
+            "desc": "استخدم عصا التحكم اليمنى للتنقل في قوائم Steam وDecky",
+            "label": "التنقل بعصا التحكم اليمنى",
+            "read_failed": "تعذرت قراءة إعداد عصا التحكم اليمنى. قد لا يعرض المفتاح القيمة المحفوظة.",
+            "save_failed": "تعذر حفظ إعداد عصا التحكم اليمنى. حاول مرة أخرى."
+        }
+    },
+    "Store": {
+        "store_cache": {
+            "age": "تم تحديث قائمة المتجر {{when}}",
+            "next": "تحديث تلقائي {{when}}"
+        },
+        "store_count_few": "{{count}} إضافات",
+        "store_count_filtered_few": "عرض {{shown}} من {{count}} إضافات",
+        "store_count_filtered_many": "عرض {{shown}} من {{count}} إضافة",
+        "store_count_filtered_one": "عرض {{shown}} من {{count}} إضافة",
+        "store_count_filtered_other": "عرض {{shown}} من {{count}} إضافة",
+        "store_count_filtered_two": "عرض {{shown}} من إضافتين",
+        "store_count_filtered_zero": "عرض {{shown}} من {{count}} إضافة",
+        "store_count_many": "{{count}} إضافة",
+        "store_count_one": "إضافة واحدة",
+        "store_count_other": "{{count}} إضافة",
+        "store_count_two": "إضافتان",
+        "store_count_zero": "{{count}} إضافة",
+        "store_filter": {
+            "all_plugins": "جميع الإضافات",
+            "all_stores": "جميع المتاجر",
+            "all_tags": "جميع الوسوم",
+            "clear_all": "مسح جميع عوامل التصفية",
+            "github": "الكود المصدري",
+            "github_yes": "يحتوي على رابط GitHub",
+            "installed": "مثبتة",
+            "installed_no": "غير مثبتة",
+            "installed_yes": "مثبتة",
+            "root": "صلاحيات root",
+            "root_hide": "إخفاء إضافات root",
+            "root_only": "إضافات root فقط",
+            "store": "المتجر",
+            "tag": "الوسم"
+        },
+        "store_no_match": "لا توجد إضافات تطابق عوامل التصفية هذه.",
+        "store_refresh": "تحديث",
+        "store_refreshing": "جارٍ التحديث…",
+        "store_search": {
+            "clear": "مسح البحث"
+        },
+        "store_stale": "تعذر الوصول إلى {{url}}. يتم عرض القائمة المحفوظة ({{when}}).",
+        "store_tabs": {
+            "updated_asce": "الأقدم تحديثًا",
+            "updated_desc": "الأحدث تحديثًا"
+        },
+        "store_unavailable": "تعذر الوصول إلى {{url}}. يتم عرض الإضافات من المتاجر الأخرى."
+    },
+    "StoreSelect": {
+        "add_store": "إضافة متجر",
+        "edit_store": "تعديل المتجر",
+        "name_label": "اسم العرض (اختياري)",
+        "prerelease_stores": {
+            "desc": "تظهر إصداراتها بعد الإصدارات المستقرة. اضغط X لتغيير الترتيب.",
+            "label": "متاجر الإصدارات الأولية"
+        },
+        "prereleases": {
+            "desc": "إظهار الإصدارات الأولية والإضافات من متاجر الإصدارات الأولية، وكذلك الإصدارات الأولية على GitHub للمستودعات المضافة.",
+            "label": "تضمين الإصدارات الأولية"
+        },
+        "remove_store_button": "إزالة",
+        "remove_store_desc": "تؤدي هذه العملية إلى إزالة {{url}} من قائمة المتاجر هذه.",
+        "remove_store_title": "إزالة {{name}}؟",
+        "stores": {
+            "desc": "عندما يحتوي متجران على الإضافة نفسها، يوفّرها المتجر الأعلى. اضغط X لتغيير الترتيب.",
+            "label": "متاجر الإضافات المستقرة"
+        },
+        "url_duplicate": "هذا URL موجود بالفعل في قائمة المتاجر.",
+        "url_invalid": "أدخل URL يبدأ بـ http:// أو https://.",
+        "url_label": "URL المتجر أو مستودع GitHub (https://github.com/owner/repo)"
+    },
+    "Testing": {
+        "author": "بواسطة {{author}}",
+        "draft": "مسودة",
+        "fork": "Fork",
+        "info": "عرض طلب السحب",
+        "install": "تنصيب",
+        "installed": "مثبتة",
+        "installed_build": "المثبت: PR #{{id}} - {{title}}",
+        "installing": "جارٍ التنصيب...",
+        "items": "طلبات السحب",
+        "load_error": "تعذر تحميل طلبات السحب المفتوحة",
+        "loader_header": "طلبات سحب Decky Loader",
+        "no_longer_published": "لم يعد هذا الإصدار منشورًا.",
+        "no_prs": "لم يتم العثور على PR مفتوحة",
+        "not_in_store": "متاجرك لا تحتوي على هذه الإضافة",
+        "opened": "فُتح في {{date}}",
+        "plugins_desc": "إصدارات تجريبية ينشرها مؤلفو إضافاتك المثبتة.",
+        "plugins_failed": "تعذر التحقق من: {{names}}",
+        "plugins_header": "طلبات سحب الإضافات",
+        "plugins_loading": "جارٍ البحث عن إصدارات تجريبية للإضافات...",
+        "plugins_none": "لا تنشر أي من إضافاتك المثبتة إصدارات تجريبية الآن.",
+        "refresh": "تحديث",
+        "reloading": "جارٍ إعادة تحميل Decky Loader...",
+        "return_to_store": "العودة إلى إصدار المتجر",
+        "root": "root",
+        "sort": {
+            "author": "المؤلف",
+            "label": "الترتيب حسب",
+            "number": "رقم PR",
+            "opened": "تاريخ الفتح",
+            "title": "العنوان",
+            "updated": "تاريخ التحديث"
+        },
+        "sort_ascending": "ترتيب تصاعدي",
+        "sort_descending": "ترتيب تنازلي",
+        "store_unavailable": "لم يستجب أحد متاجر الإضافات. اتصل بالإنترنت وحاول مرة أخرى.",
+        "updated": "تم التحديث في {{date}}"
+    },
+    "Updater": {
+        "updates": {
+            "check_failed": "تعذر التحقق من التحديثات",
+            "failed": "فشل تحديث Decky"
         }
     }
 }

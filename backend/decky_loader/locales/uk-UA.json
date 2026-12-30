@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "Не вдалося перевірити наявність оновлень. Виберіть канал ще раз, щоб повторити спробу.",
             "label": "Канал оновлень",
             "prerelease": "Передреліз",
+            "save_failed": "Не вдалося зберегти канал оновлень.",
             "stable": "Стабільний",
             "testing": "Тестовий"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "Виконайте ці дії по черзі. Про невирішені проблеми повідомте на github.com/beallio/decky-loader/issues.",
+        "actions_title": "Дії",
+        "check_for_updates": "Перевірити оновлення",
+        "check_updates": "Перевірити оновлення Decky",
+        "checking_for_updates": "Перевірка оновлень...",
+        "component_stack": "Стек компонентів:",
+        "debug_desc": "Дозволити будь-кому у вашій мережі налагоджувати Steam (без SSH)",
+        "debug_failed": "Не вдалося запустити віддалене налагодження: {{error}}",
+        "debug_ready": "Віддалене налагодження доступне до зупинки Decky.",
+        "debug_ssh_note": "SSH не змінюється. За потреби налаштуйте його окремо в режимі робочого столу.",
+        "debugger_url": "Налагоджувач: http://{{ip}}:8081",
+        "decky_version": "Версія Decky: {{version}}",
+        "disable_all_plugins": "Вимкнути всі плагіни",
+        "disable_all_plugins_desc": "Вимкнути всі плагіни",
+        "disable_decky": "Вимкнути Decky",
+        "disable_decky_until_boot": "Вимкнути Decky до наступного перезавантаження",
+        "disable_or_uninstall": "Вимкніть або видаліть підозрілий плагін",
+        "disable_plugin": "Вимкнути {{name}}",
+        "disabling_plugin": "Вимкнення {{name}}...",
+        "disabling_plugins": "Вимкнення плагінів...",
+        "enable_debug": "Увімкнути",
+        "error_reference": "Код помилки: {{identifier}}",
+        "likely_source": "Імовірно, помилка виникла в {{source}}.",
+        "reloading_ui": "Перезавантаження інтерфейсу...",
+        "render_error": "Сталася помилка під час відображення цього вмісту.",
+        "restart_decky": "Перезапустити Decky",
+        "restart_steam": "Перезапустити Steam",
+        "restarting_decky": "Перезапуск Decky...",
+        "restarting_steam": "Перезапуск Steam...",
+        "retry": "Повторити",
+        "retry_or_restart": "Повторіть дію або перезапустіть",
+        "running_actions": "Виконання дій...",
+        "starting_debug": "Запуск віддаленого налагодження...",
+        "stopping_decky": "Зупинка Decky...",
+        "trace": "Трасування",
+        "uninstall_plugin": "Видалити {{name}}",
+        "uninstalling_plugin": "Видалення {{name}}...",
+        "update_complete": "Оновлення завершено. Перезапуск...",
+        "update_in_progress": "Триває оновлення... {{percentage}}%",
+        "update_to": "Оновити до {{version}}"
     },
     "Developer": {
         "5secreload": "Перезавантаження за 5 секунд",
@@ -58,6 +102,7 @@
             "reinstall": "Перевстановити {{name}} {{version}}",
             "update": "Оновити {{name}} до {{version}}"
         },
+        "failed": "Не вдалося встановити плагіни",
         "ok_button": {
             "idle": "Підтвердити",
             "loading": "Опрацювання"
@@ -86,26 +131,37 @@
     "PluginCard": {
         "plugin_downgrade": "Понизити",
         "plugin_full_access": "Цей плагін має повний доступ до вашого Steam Deck.",
+        "plugin_full_access_info": "Що означає доступ root",
         "plugin_install": "Встановити",
         "plugin_no_desc": "Опис не надано.",
         "plugin_overwrite": "Перезаписати",
+        "plugin_prerelease": "передреліз",
         "plugin_reinstall": "Перевстановити",
+        "plugin_source": "Відкрити сторінку плагіна на GitHub",
+        "plugin_store_shadowed": "Магазин вище у списку не відповів. Зазвичай цей плагін може постачатися звідти.",
         "plugin_update": "Оновити",
+        "plugin_updated": "Оновлено {{date}}",
         "plugin_version_label": "Версія плагіна"
     },
+    "PluginDisableModal": {
+        "failed": "Не вдалося вимкнути {{name}}"
+    },
     "PluginInstallModal": {
+        "close": "Закрити",
         "downgrade": {
             "button_idle": "Понизити",
             "button_processing": "Пониження",
             "desc": "Ви впевнені, що хочете понизити {{artifact}} до версії {{version}}?",
             "title": "Понизити {{artifact}}"
         },
+        "failed": "Не вдалося встановити {{artifact}}",
         "install": {
             "button_idle": "Встановити",
             "button_processing": "Встановлення",
             "desc": "Ви впевнені, що хочете встановити {{artifact}} {{version}}?",
             "title": "Встановити {{artifact}}"
         },
+        "leaves_testing": "Це замінить збірку з pull request. При цьому не скасовуються зміни, які збірка внесла до збережених даних плагіна.",
         "no_hash": "Цей плагін не має хешу, ви встановлюєте його на власний ризик.",
         "not_installed": "(не встановлено)",
         "overwrite": {
@@ -120,6 +176,10 @@
             "desc": "Ви впевнені, що хочете перевстановити {{artifact}} {{version}}?",
             "title": "Перевстановити {{artifact}}"
         },
+        "source": "Джерело: {{source}}",
+        "stays_disabled": "Після встановлення плагін залишиться вимкненим.",
+        "testing_build": "Pull request #{{id}} з {{repository}}: {{title}} (автор {{author}}, коміт {{commit}})",
+        "testing_warning": "Decky не перевіряв цю тестову збірку. Вона може містити помилки або шкідливий код і змінити збережені дані плагіна так, що версія з магазину не зможе їх прочитати.",
         "update": {
             "button_idle": "Оновити",
             "button_processing": "Оновлення",
@@ -128,11 +188,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "Вимкнути всі",
+        "enable_all": "Увімкнути всі",
         "freeze": "Заморозити оновлення",
         "hide": "Швидкий доступ: Приховати",
         "no_plugin": "Плагінів не встановлено!",
         "plugin_actions": "Дії плагінів",
         "reinstall": "Перевстановити",
+        "reinstall_not_found": "Жоден магазин не пропонує цю версію.",
+        "reinstall_store_unavailable": "Один із магазинів плагінів не відповів. Підключіться до інтернету та повторіть спробу.",
         "reload": "Перезавантажити",
         "show": "Швидкий доступ: Показати",
         "unfreeze": "Дозволити оновлення",
@@ -149,11 +213,14 @@
         "decky_title": "Decky",
         "decky_update_available": "Доступне оновлення до {{tag_name}}!",
         "error": "Помилка",
+        "plugin_backend_error": "Decky не вдалося запустити {{name}}. Причину показано вище. Оновіть або видаліть цей плагін у налаштуваннях Decky, у розділі «Плагіни».",
+        "plugin_backend_retry": "Повторити",
         "plugin_error_uninstall": "Завантаження {{name}} спровокувало помилку показану вище. Зазвичай це означає, що плагін вимагає оновлення до нової версії SteamUI. Перевірте чи таке оновлення доступне або виконайте його видалення у налаштуваннях Decky, у секції Плагіни.",
         "plugin_load_error": {
             "message": "Помилка завантаження плагіна {{name}}",
             "toast": "Помилка завантаження {{name}}"
         },
+        "plugin_main_error": "{{name}} повідомив про помилку під час запуску. Деякі його функції можуть не працювати.",
         "plugin_uninstall": {
             "button": "Видалення",
             "desc": "Ви впевнені, що хочете видалити {{name}}?",
@@ -162,6 +229,9 @@
         "plugin_update_few": "Доступне оновлення для {{count}} плагіни!",
         "plugin_update_many": "Доступне оновлення для {{count}} плагінів!",
         "plugin_update_one": "Доступне оновлення для {{count}} плагіна!"
+    },
+    "PluginUninstallModal": {
+        "failed": "Не вдалося видалити {{name}}"
     },
     "PluginView": {
         "hidden_few": "{{count}} плагінів приховано з цього списку",
@@ -174,11 +244,40 @@
             "label": "Дозволити віддалений CEF-дебагінг"
         }
     },
+    "RootInfoModal": {
+        "button_close": "Закрити",
+        "desc_definition": "Root — це найвищий рівень дозволів на вашому Steam Deck. Плагін із доступом root може читати й змінювати всі файли та налаштування, виконувати будь-які команди та вносити постійні зміни в систему.",
+        "desc_review": "Встановлюйте плагіни з доступом root лише від авторів і магазинів, яким довіряєте. Ви відповідаєте за безпеку свого пристрою.",
+        "desc_usage": "Деяким плагінам root потрібен для роботи. Наприклад, плагін для налаштування апаратного забезпечення Steam Deck не може змінити ці параметри зі звичайними правами користувача.",
+        "title": "Що означає доступ root"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "Я розумію, що {{name}} отримує повний контроль над цим пристроєм",
+        "button_cancel": "Скасувати",
+        "button_checking": "Перевірка пароля...",
+        "button_install": "Встановити з правами root",
+        "button_update": "Оновити з правами root",
+        "button_wait": "Зачекайте {{timer}} с",
+        "desc": "{{name}} {{version}} потребує root. Плагін із доступом root має повний контроль над цим пристроєм: він може читати й змінювати всі файли, облікові записи та налаштування, а також встановлювати інше програмне забезпечення. Decky не може обмежити його дії. Продовжуйте, лише якщо ви довіряєте автору плагіна та джерелу, з якого його отримано.",
+        "expired": "{{name}} не встановлено: час підтвердження доступу root минув",
+        "failed": "Не вдалося відповісти на підтвердження доступу root для {{name}}",
+        "password": "Пароль sudo",
+        "source": "Завантаження з {{host}}",
+        "title": "{{name}} запускатиметься з правами root",
+        "wrong_password": "Неправильний пароль sudo. Спробуйте ще раз."
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Відкрити консоль",
             "desc": "Відкрити CEF-консоль. Корисно тільки для дебагу. Ця штука потенційно небезпечна і повинна використовувати виключно якщо ви розробник плагіна, або якщо розробник спрямував вас сюди.",
             "label": "CEF-консоль"
+        },
+        "disable_backups": {
+            "desc1": "Пропускає створення архівів ~/decky-user-backups під час встановлення та оновлення через робочий стіл і командний рядок. Наявні архіви не видаляються.",
+            "desc2": "Якщо встановлення не вдасться, у вас не буде автоматичного архіву плагінів і налаштувань.",
+            "label": "Вимкнути резервні копії інсталятора",
+            "read_failed": "Не вдалося прочитати налаштування резервних копій. Перемикач може не показувати збережене значення.",
+            "save_failed": "Не вдалося зберегти налаштування резервних копій. Спробуйте ще раз."
         },
         "header": "Інше",
         "react_devtools": {
@@ -188,11 +287,16 @@
         },
         "third_party_plugins": {
             "button_install": "Встановити",
+            "button_review": "Перевірити плагін",
+            "button_url": "Ввести URL",
             "button_zip": "Огляд",
+            "checking": "Завантаження та перевірка плагіна…",
             "header": "Сторонні плагіни",
             "label_desc": "URL",
             "label_url": "Встановити плагін з URL",
-            "label_zip": "Встановити плагін з ZIP-файлу"
+            "label_zip": "Встановити плагін з ZIP-файлу",
+            "url_failed": "Не вдалося відкрити URL плагіна",
+            "zip_failed": "Не вдалося відкрити ZIP-файл плагіна"
         },
         "valve_internal": {
             "desc1": "Вмикає внутрішнє розробницьке меню Valve.",
@@ -219,6 +323,15 @@
         "other": {
             "header": "Інше"
         },
+        "plugin_stores": {
+            "header": "Магазини плагінів"
+        },
+        "right_stick_navigation": {
+            "desc": "Використовувати правий стік для навігації в меню Steam і Decky",
+            "label": "Навігація правим стіком",
+            "read_failed": "Не вдалося прочитати налаштування правого стіка. Перемикач може не показувати збережене значення.",
+            "save_failed": "Не вдалося зберегти налаштування правого стіка. Спробуйте ще раз."
+        },
         "updates": {
             "header": "Оновлення"
         }
@@ -240,15 +353,45 @@
             "start": "Ініціалізація",
             "uninstalling_previous": "Видалення попередньої копії"
         },
+        "store_cache": {
+            "age": "Список магазину оновлено {{when}}",
+            "next": "автооновлення {{when}}"
+        },
         "store_contrib": {
             "desc": "Якщо ви бажаєте додати щось у Decky Plugin Store, завітайте у репозиторій SteamDeckHomebrew/decky-plugin-template на GitHub. Інформація про розробку та поширення доступна у README.",
             "label": "Зробити внесок"
         },
+        "store_count_few": "{{count}} плагіни",
+        "store_count_filtered_few": "Показано {{shown}} з {{count}} плагінів",
+        "store_count_filtered_many": "Показано {{shown}} з {{count}} плагінів",
+        "store_count_filtered_one": "Показано {{shown}} з {{count}} плагіна",
+        "store_count_filtered_other": "Показано {{shown}} з {{count}} плагіна",
+        "store_count_many": "{{count}} плагінів",
+        "store_count_one": "{{count}} плагін",
+        "store_count_other": "{{count}} плагіна",
         "store_filter": {
+            "all_plugins": "Усі плагіни",
+            "all_stores": "Усі магазини",
+            "all_tags": "Усі теги",
+            "clear_all": "Скинути всі фільтри",
+            "github": "Вихідний код",
+            "github_yes": "Є посилання на GitHub",
+            "installed": "Встановлені",
+            "installed_no": "Не встановлено",
+            "installed_yes": "Встановлено",
             "label": "Фільтр",
-            "label_def": "Усе"
+            "label_def": "Усе",
+            "root": "Доступ root",
+            "root_hide": "Сховати плагіни з доступом root",
+            "root_only": "Лише плагіни з доступом root",
+            "store": "Магазин",
+            "tag": "Тег"
         },
+        "store_no_match": "Немає плагінів, що відповідають цим фільтрам.",
+        "store_refresh": "Оновити",
+        "store_refreshing": "Оновлення…",
         "store_search": {
+            "clear": "Очистити пошук",
             "label": "Пошук"
         },
         "store_sort": {
@@ -259,6 +402,7 @@
             "desc": "Код усіх плагінів доступний у репозиторії SteamDeckHomebrew/decky-plugin-database на GitHub.",
             "label": "Вихідний код"
         },
+        "store_stale": "Не вдалося підключитися до {{url}}. Показано збережений список ({{when}}).",
         "store_tabs": {
             "about": "Інформація",
             "alph_asce": "За алфавітом (Z до A)",
@@ -267,32 +411,92 @@
             "date_desc": "Спочатку найновіші",
             "downloads_asce": "Спочатку найменш завантажені",
             "downloads_desc": "Спочатку найчастіше завантажувані",
-            "title": "Огляд"
+            "title": "Огляд",
+            "updated_asce": "Найдавніше оновлені",
+            "updated_desc": "Нещодавно оновлені"
         },
         "store_testing_cta": "Розгляньте можливість тестування нових плагінів, щоб допомогти команді Decky Loader!",
         "store_testing_warning": {
             "desc": "Ви можете використовувати цей канал магазину для тестування найновіших (експериментальних) версій плагінів. Обов’язково залишайте відгук на GitHub, щоб плагін можна було оновити для всіх користувачів.",
             "label": "Ласкаво просимо до каналу тестування магазину"
-        }
+        },
+        "store_unavailable": "Не вдалося підключитися до {{url}}. Показано плагіни з інших магазинів."
     },
     "StoreSelect": {
+        "add_store": "Додати магазин",
         "custom_store": {
             "label": "Власний магазин",
             "url_label": "URL"
         },
+        "edit_store": "Редагувати магазин",
+        "name_label": "Відображувана назва (необов’язково)",
+        "prerelease_stores": {
+            "desc": "Їхні версії показуються після стабільних версій. Натисніть X, щоб змінити порядок.",
+            "label": "Передрелізні магазини"
+        },
+        "prereleases": {
+            "desc": "Також показувати передрелізні версії та плагіни з передрелізних магазинів, а також передрелізи GitHub доданих репозиторіїв.",
+            "label": "Включати передрелізи"
+        },
+        "remove_store_button": "Видалити",
+        "remove_store_desc": "Це видалить {{url}} з цього списку магазинів.",
+        "remove_store_title": "Видалити {{name}}?",
         "store_channel": {
             "custom": "Власний",
             "default": "За замовчуванням",
             "label": "Канал магазину",
             "testing": "Тестування"
-        }
+        },
+        "stores": {
+            "desc": "Якщо два магазини містять один і той самий плагін, його надає магазин, розташований вище. Натисніть X, щоб змінити порядок.",
+            "label": "Стабільні магазини плагінів"
+        },
+        "url_duplicate": "Цей URL уже є у списку магазинів.",
+        "url_invalid": "Введіть URL, що починається з http:// або https://.",
+        "url_label": "URL магазину або репозиторій GitHub (https://github.com/owner/repo)"
     },
     "Testing": {
+        "author": "від {{author}}",
         "download": "Завантажити",
+        "draft": "Чернетка",
         "error": "Помилка встановлення PR",
+        "fork": "Форк",
         "header": "Наведені нижче версії Decky Loader зібрані з відкритих сторонніх Pull Request. Команда Decky Loader не перевіряла їхню функціональність або безпеку, і вони можуть бути застарілими.",
+        "info": "Відкрити pull request",
+        "install": "Встановити",
+        "installed": "Встановлено",
+        "installed_build": "Встановлено: PR #{{id}} — {{title}}",
+        "installing": "Встановлення...",
+        "items": "Pull requests",
+        "load_error": "Не вдалося завантажити відкриті pull requests",
+        "loader_header": "Pull requests Decky Loader",
         "loading": "Завантаження відкритих Pull Request...",
-        "start_download_toast": "Завантаження PR #{{id}}"
+        "no_longer_published": "Ця збірка більше не опублікована.",
+        "no_prs": "Відкритих PR не знайдено",
+        "not_in_store": "У ваших магазинах немає цього плагіна",
+        "opened": "Відкрито {{date}}",
+        "plugins_desc": "Тестові збірки, які публікують автори встановлених у вас плагінів.",
+        "plugins_failed": "Не вдалося перевірити: {{names}}",
+        "plugins_header": "Pull requests плагінів",
+        "plugins_loading": "Пошук тестових збірок плагінів...",
+        "plugins_none": "Жоден із встановлених плагінів зараз не публікує тестові збірки.",
+        "refresh": "Оновити",
+        "reloading": "Перезавантаження Decky Loader...",
+        "return_to_store": "Повернутися до версії з магазину",
+        "root": "Root",
+        "sort": {
+            "author": "Автор",
+            "label": "Сортувати за",
+            "number": "Номер PR",
+            "opened": "Відкрито",
+            "title": "Назва",
+            "updated": "Оновлено"
+        },
+        "sort_ascending": "За зростанням",
+        "sort_descending": "За спаданням",
+        "start_download_toast": "Завантаження PR #{{id}}",
+        "store_unavailable": "Один із магазинів плагінів не відповів. Підключіться до інтернету та повторіть спробу.",
+        "updated": "Оновлено {{date}}"
     },
     "TitleView": {
         "decky_store_desc": "Відкрити Decky Store",
@@ -304,8 +508,10 @@
         "patch_notes_desc": "Перелік змін",
         "updates": {
             "check_button": "Перевірити оновлення",
+            "check_failed": "Не вдалося перевірити оновлення",
             "checking": "Перевірка",
             "cur_version": "Поточна версія: {{ver}}",
+            "failed": "Не вдалося оновити Decky",
             "install_button": "Встановити оновлення",
             "label": "Оновлення",
             "lat_version": "Оновлено: використовується {{ver}}",

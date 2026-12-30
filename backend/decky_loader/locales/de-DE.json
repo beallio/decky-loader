@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "Aktualisierungen konnten nicht geprüft werden. Wähle den Kanal erneut, um es noch einmal zu versuchen.",
             "label": "Updatekanal",
             "prerelease": "Vorabveröffentlichung",
+            "save_failed": "Der Updatekanal konnte nicht gespeichert werden.",
             "stable": "Standard",
             "testing": "Test"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "Versuche diese Schritte der Reihe nach. Melde ungelöste Probleme unter github.com/beallio/decky-loader/issues.",
+        "actions_title": "Aktionen",
+        "check_for_updates": "Nach Aktualisierungen suchen",
+        "check_updates": "Nach Decky-Aktualisierungen suchen",
+        "checking_for_updates": "Suche nach Aktualisierungen...",
+        "component_stack": "Komponenten-Stack:",
+        "debug_desc": "Erlaubt jedem in deinem Netzwerk, Steam zu debuggen (ohne SSH)",
+        "debug_failed": "Remote-Debugging konnte nicht gestartet werden: {{error}}",
+        "debug_ready": "Remote-Debugging ist bereit, bis Decky beendet wird.",
+        "debug_ssh_note": "SSH bleibt unverändert. Richte es bei Bedarf separat im Desktop-Modus ein.",
+        "debugger_url": "Debugger: http://{{ip}}:8081",
+        "decky_version": "Decky-Version: {{version}}",
+        "disable_all_plugins": "Alle Erweiterungen deaktivieren",
+        "disable_all_plugins_desc": "Alle Erweiterungen deaktivieren",
+        "disable_decky": "Decky deaktivieren",
+        "disable_decky_until_boot": "Decky bis zum nächsten Neustart deaktivieren",
+        "disable_or_uninstall": "Verdächtige Erweiterung deaktivieren oder deinstallieren",
+        "disable_plugin": "{{name}} deaktivieren",
+        "disabling_plugin": "{{name}} wird deaktiviert...",
+        "disabling_plugins": "Erweiterungen werden deaktiviert...",
+        "enable_debug": "Aktivieren",
+        "error_reference": "Fehlerreferenz: {{identifier}}",
+        "likely_source": "Dieser Fehler ist wahrscheinlich in {{source}} aufgetreten.",
+        "reloading_ui": "UI wird neu geladen...",
+        "render_error": "Beim Darstellen dieses Inhalts ist ein Fehler aufgetreten.",
+        "restart_decky": "Decky neu starten",
+        "restart_steam": "Steam neu starten",
+        "restarting_decky": "Decky wird neu gestartet...",
+        "restarting_steam": "Steam wird neu gestartet...",
+        "retry": "Erneut versuchen",
+        "retry_or_restart": "Aktion erneut versuchen oder neu starten",
+        "running_actions": "Aktionen werden ausgeführt...",
+        "starting_debug": "Remote-Debugging wird gestartet...",
+        "stopping_decky": "Decky wird beendet...",
+        "trace": "Trace",
+        "uninstall_plugin": "{{name}} deinstallieren",
+        "uninstalling_plugin": "{{name}} wird deinstalliert...",
+        "update_complete": "Aktualisierung abgeschlossen. Wird neu gestartet...",
+        "update_in_progress": "Aktualisierung läuft... {{percentage}} %",
+        "update_to": "Auf {{version}} aktualisieren"
     },
     "Developer": {
         "5secreload": "Neu laden in 5 Sekunden",
@@ -58,6 +102,7 @@
             "reinstall": "{{name}} {{version}} neu installieren",
             "update": "{{name}} auf {{version}} aktualisieren"
         },
+        "failed": "Die Erweiterungen konnten nicht installiert werden",
         "ok_button": {
             "idle": "Bestätigen",
             "loading": "An der Arbeit"
@@ -80,26 +125,37 @@
     "PluginCard": {
         "plugin_downgrade": "Downgrade",
         "plugin_full_access": "Diese Erweiterung hat uneingeschränkten Zugriff auf dein Steam Deck.",
+        "plugin_full_access_info": "Was Root-Zugriff bedeutet",
         "plugin_install": "Installieren",
         "plugin_no_desc": "Keine Beschreibung angegeben.",
         "plugin_overwrite": "Überschreiben",
+        "plugin_prerelease": "Vorabversion",
         "plugin_reinstall": "Neu installieren",
+        "plugin_source": "GitHub-Seite der Erweiterung öffnen",
+        "plugin_store_shadowed": "Ein höher in deiner Liste stehender Store hat nicht geantwortet. Diese Erweiterung dürfte normalerweise von dort stammen.",
         "plugin_update": "Aktualisierung",
+        "plugin_updated": "Aktualisiert {{date}}",
         "plugin_version_label": "Erweiterungs Version"
     },
+    "PluginDisableModal": {
+        "failed": "{{name}} konnte nicht deaktiviert werden"
+    },
     "PluginInstallModal": {
+        "close": "Schließen",
         "downgrade": {
             "button_idle": "Downgrade",
             "button_processing": "Downgrade läuft",
             "desc": "Möchtest du {{artifact}} wirklich auf Version {{version}} downgraden?",
             "title": "Downgrade {{artifact}}"
         },
+        "failed": "{{artifact}} konnte nicht installiert werden",
         "install": {
             "button_idle": "Installieren",
             "button_processing": "Wird installiert",
             "desc": "Bist du dir sicher, dass du {{artifact}} {{version}} installieren willst?",
             "title": "Installiere {{artifact}}"
         },
+        "leaves_testing": "Dies ersetzt den Pull-Request-Build. Änderungen, die der Build an den gespeicherten Daten der Erweiterung vorgenommen hat, werden nicht rückgängig gemacht.",
         "no_hash": "Diese Erweiterung besitzt keine Prüfsumme, Installation auf eigene Gefahr.",
         "not_installed": "(nicht installiert)",
         "overwrite": {
@@ -114,6 +170,10 @@
             "desc": "Bist du dir sicher, dass du {{artifact}} {{version}} neu installieren willst?",
             "title": "Neu installation {{artifact}}"
         },
+        "source": "Quelle: {{source}}",
+        "stays_disabled": "Die Erweiterung bleibt nach der Installation deaktiviert.",
+        "testing_build": "Pull-Request #{{id}} aus {{repository}}: {{title}} (von {{author}}, Commit {{commit}})",
+        "testing_warning": "Decky hat diesen Test-Build nicht geprüft. Er kann Fehler oder schädlichen Code enthalten und die gespeicherten Daten der Erweiterung so verändern, dass die Store-Version sie nicht mehr lesen kann.",
         "update": {
             "button_idle": "Aktualisieren",
             "button_processing": "Wird aktualisiert",
@@ -122,11 +182,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "Alle deaktivieren",
+        "enable_all": "Alle aktivieren",
         "freeze": "Updates einfrieren",
         "hide": "Schnellzugriff: Ausblenden",
         "no_plugin": "Keine Erweiterungen installiert!",
         "plugin_actions": "Erweiterungs Aktionen",
         "reinstall": "Neu installieren",
+        "reinstall_not_found": "Kein Store führt genau diese Version auf.",
+        "reinstall_store_unavailable": "Ein Erweiterungs-Store hat nicht geantwortet. Stelle eine Internetverbindung her und versuche es erneut.",
         "reload": "Neu laden",
         "show": "Schnellzugriff: Anzeigen",
         "unfreeze": "Updates erlauben",
@@ -142,11 +206,14 @@
         "decky_title": "Decky",
         "decky_update_available": "Eine neue Version ({{tag_name}}) ist verfügbar!",
         "error": "Fehler",
+        "plugin_backend_error": "Decky konnte {{name}} nicht starten. Der Grund wird oben angezeigt. Aktualisiere oder entferne diese Erweiterung in den Decky-Einstellungen im Bereich Erweiterungen.",
+        "plugin_backend_retry": "Erneut versuchen",
         "plugin_error_uninstall": "Das Laden von {{name}} hat einen Fehler verursacht. Dies bedeutet normalerweise, dass die Erweiterung ein Update für die neue Version von SteamUI benötigt. Prüfe in den Decky-Einstellungen im Bereich Erweiterungen, ob ein Update vorhanden ist.",
         "plugin_load_error": {
             "message": "Fehler beim Laden von {{name}}",
             "toast": "Fehler beim Laden von {{name}}"
         },
+        "plugin_main_error": "{{name}} hat beim Starten einen Fehler gemeldet. Einige Funktionen funktionieren möglicherweise nicht.",
         "plugin_uninstall": {
             "button": "Deinstallieren",
             "desc": "Bist du dir sicher, dass du {{name}} deinstallieren willst?",
@@ -154,6 +221,9 @@
         },
         "plugin_update_one": "1 Erweiterung kann aktualisiert werden!",
         "plugin_update_other": "{{count}} Erweiterungen können aktualisiert werden!"
+    },
+    "PluginUninstallModal": {
+        "failed": "{{name}} konnte nicht deinstalliert werden"
     },
     "PluginView": {
         "hidden_one": "{{count}} Plugin ist in dieser Liste ausgeblendet",
@@ -165,11 +235,40 @@
             "label": "Remote CEF Debugging Zugriff"
         }
     },
+    "RootInfoModal": {
+        "button_close": "Schließen",
+        "desc_definition": "Root ist die höchste Berechtigungsstufe auf deinem Steam Deck. Eine Erweiterung mit Root-Zugriff kann jede Datei und jede Einstellung lesen und ändern, jeden Befehl ausführen und dauerhafte Änderungen am System vornehmen.",
+        "desc_review": "Installiere Root-Erweiterungen nur von Autoren und Stores, denen du vertraust. Du bist für die Sicherheit deines Geräts verantwortlich.",
+        "desc_usage": "Einige Erweiterungen benötigen Root, um zu funktionieren. Eine Erweiterung, die beispielsweise die Hardware des Steam Deck abstimmt, kann diese Einstellungen nicht mit normalen Benutzerberechtigungen ändern.",
+        "title": "Was Root-Zugriff bedeutet"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "Ich verstehe, dass {{name}} die volle Kontrolle über dieses Gerät erhält",
+        "button_cancel": "Abbrechen",
+        "button_checking": "Passwort wird geprüft...",
+        "button_install": "Als Root installieren",
+        "button_update": "Als Root aktualisieren",
+        "button_wait": "Bitte warte {{timer}} Sekunden",
+        "desc": "{{name}} {{version}} benötigt Root. Eine Root-Erweiterung hat die volle Kontrolle über dieses Gerät: Sie kann jede Datei, jedes Konto und jede Einstellung lesen und ändern und andere Software installieren. Decky kann nicht begrenzen, was sie tut. Fahre nur fort, wenn du dem Autor der Erweiterung und der Herkunft vertraust.",
+        "expired": "{{name}} wurde nicht installiert: Die Root-Bestätigung ist abgelaufen",
+        "failed": "Die Root-Bestätigung für {{name}} konnte nicht beantwortet werden",
+        "password": "sudo-Passwort",
+        "source": "Heruntergeladen von {{host}}",
+        "title": "{{name}} wird als Root ausgeführt",
+        "wrong_password": "Falsches sudo-Passwort. Versuche es erneut."
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Konsole öffnen",
             "desc": "Öffnet die CEF Konsole. Nur für Debugzwecke. Dinge hier sind potentiell gefährlich und sollten nur durch oder unter Anleitung von Pluginentwickler/innen geschehen.",
             "label": "CEF Konsole"
+        },
+        "disable_backups": {
+            "desc1": "Überspringt das Erstellen von Archiven in ~/decky-user-backups bei Installationen und Aktualisierungen über den Desktop und die Kommandozeile. Vorhandene Archive werden nicht gelöscht.",
+            "desc2": "Wenn bei einer Installation etwas schiefgeht, hast du kein automatisches Archiv deiner Erweiterungen und Einstellungen.",
+            "label": "Installer-Backups deaktivieren",
+            "read_failed": "Die Backup-Einstellung konnte nicht gelesen werden. Der Schalter zeigt möglicherweise nicht den gespeicherten Wert an.",
+            "save_failed": "Die Backup-Einstellung konnte nicht gespeichert werden. Versuche es erneut."
         },
         "header": "Sonstiges",
         "react_devtools": {
@@ -179,11 +278,16 @@
         },
         "third_party_plugins": {
             "button_install": "Installieren",
+            "button_review": "Erweiterung prüfen",
+            "button_url": "URL eingeben",
             "button_zip": "Durchsuchen",
+            "checking": "Erweiterung wird heruntergeladen und geprüft…",
             "header": "Erweiterungen von Drittanbietern",
             "label_desc": "URL",
             "label_url": "Installiere Erweiterung via URL",
-            "label_zip": "Installiere Erweiterung via ZIP Datei"
+            "label_zip": "Installiere Erweiterung via ZIP Datei",
+            "url_failed": "Die URL der Erweiterung konnte nicht geöffnet werden",
+            "zip_failed": "Die ZIP-Datei der Erweiterung konnte nicht geöffnet werden"
         },
         "valve_internal": {
             "desc1": "Aktiviert das Valve-interne Entwickler Menü.",
@@ -210,6 +314,15 @@
         "other": {
             "header": "Sonstiges"
         },
+        "plugin_stores": {
+            "header": "Erweiterungs-Stores"
+        },
+        "right_stick_navigation": {
+            "desc": "Mit dem rechten Stick durch Steam-Menüs und Decky navigieren",
+            "label": "Navigation mit rechtem Stick",
+            "read_failed": "Die Einstellung für den rechten Stick konnte nicht gelesen werden. Der Schalter zeigt möglicherweise nicht den gespeicherten Wert an.",
+            "save_failed": "Die Einstellung für den rechten Stick konnte nicht gespeichert werden. Versuche es erneut."
+        },
         "updates": {
             "header": "Aktualisierungen"
         }
@@ -231,15 +344,41 @@
             "start": "Initialisieren",
             "uninstalling_previous": "Vorherige Kopie deinstallieren"
         },
+        "store_cache": {
+            "age": "Store-Liste aktualisiert {{when}}",
+            "next": "Automatische Aktualisierung {{when}}"
+        },
         "store_contrib": {
             "desc": "Wenn du Erweiterungen im Decky Store veröffentlichen willst, besuche die SteamDeckHomebrew/decky-plugin-template Repository auf GitHub. Informationen rund um Entwicklung und Veröffentlichung findest du in der README.",
             "label": "Mitwirken"
         },
+        "store_count_filtered_one": "Angezeigt: {{shown}} von {{count}} Erweiterung",
+        "store_count_filtered_other": "Angezeigt: {{shown}} von {{count}} Erweiterungen",
+        "store_count_one": "1 Erweiterung",
+        "store_count_other": "{{count}} Erweiterungen",
         "store_filter": {
+            "all_plugins": "Alle Erweiterungen",
+            "all_stores": "Alle Stores",
+            "all_tags": "Alle Tags",
+            "clear_all": "Alle Filter löschen",
+            "github": "Quellcode",
+            "github_yes": "Hat GitHub-Link",
+            "installed": "Installiert",
+            "installed_no": "Nicht installiert",
+            "installed_yes": "Installiert",
             "label": "Filter",
-            "label_def": "Alle"
+            "label_def": "Alle",
+            "root": "Root-Zugriff",
+            "root_hide": "Root-Erweiterungen ausblenden",
+            "root_only": "Nur Root-Erweiterungen",
+            "store": "Store",
+            "tag": "Tag"
         },
+        "store_no_match": "Keine Erweiterungen entsprechen diesen Filtern.",
+        "store_refresh": "Aktualisieren",
+        "store_refreshing": "Wird aktualisiert…",
         "store_search": {
+            "clear": "Suche löschen",
             "label": "Suche"
         },
         "store_sort": {
@@ -250,6 +389,7 @@
             "desc": "Jeder Erweiterungs Quellcode ist in der SteamDeckHomebrew/decky-plugin-database Repository auf GitHub verfügbar.",
             "label": "Quellcode"
         },
+        "store_stale": "{{url}} konnte nicht erreicht werden. Angezeigt wird die gespeicherte Liste ({{when}}).",
         "store_tabs": {
             "about": "Über",
             "alph_asce": "Alphabetisch (Z zu A)",
@@ -258,32 +398,92 @@
             "date_desc": "Neuste Zuerst",
             "downloads_asce": "Wenigste Downloads Zuerst",
             "downloads_desc": "Meiste Downloads Zuerst",
-            "title": "Durchstöbern"
+            "title": "Durchstöbern",
+            "updated_asce": "Zuletzt aktualisiert (älteste)",
+            "updated_desc": "Zuletzt aktualisiert (neueste)"
         },
         "store_testing_cta": "Unterstütze das Decky Loader Team mit dem Testen von neuen Erweiterungen!",
         "store_testing_warning": {
             "desc": "Du kannst diesen Store Kanal nutzen, um brandneue Testversionen von Plugins auszuprobieren. Denk daran Feedback auf GitHub zu hinterlassen, sodass das Plugin für alle Nutzer verbessert werden kann.",
             "label": "Willkommen zum Test Store Kanal"
-        }
+        },
+        "store_unavailable": "{{url}} konnte nicht erreicht werden. Angezeigt werden Erweiterungen aus den anderen Stores."
     },
     "StoreSelect": {
+        "add_store": "Store hinzufügen",
         "custom_store": {
             "label": "Benutzerdefiniertes Store",
             "url_label": "URL"
         },
+        "edit_store": "Store bearbeiten",
+        "name_label": "Anzeigename (optional)",
+        "prerelease_stores": {
+            "desc": "Ihre Versionen erscheinen nach den stabilen Versionen. Drücke X, um die Reihenfolge zu ändern.",
+            "label": "Pre-release-Stores"
+        },
+        "prereleases": {
+            "desc": "Zeigt zusätzlich Vorabversionen und Erweiterungen aus den Pre-release-Stores sowie GitHub-Vorabversionen hinzugefügter Repositories an.",
+            "label": "Vorabversionen einbeziehen"
+        },
+        "remove_store_button": "Entfernen",
+        "remove_store_desc": "Dadurch wird {{url}} aus dieser Store-Liste entfernt.",
+        "remove_store_title": "{{name}} entfernen?",
         "store_channel": {
             "custom": "Benutzerdefiniert",
             "default": "Standard",
             "label": "Store Kanal",
             "testing": "Test"
-        }
+        },
+        "stores": {
+            "desc": "Wenn zwei Stores dieselbe Erweiterung anbieten, liefert der höher stehende Store sie. Drücke X, um die Reihenfolge zu ändern.",
+            "label": "Stabile Erweiterungs-Stores"
+        },
+        "url_duplicate": "Diese URL ist bereits in einer Store-Liste.",
+        "url_invalid": "Gib eine http://- oder https://-URL ein.",
+        "url_label": "Store-URL oder GitHub-Repository (https://github.com/owner/repo)"
     },
     "Testing": {
+        "author": "von {{author}}",
         "download": "Download",
+        "draft": "Entwurf",
         "error": "Fehler beim Installieren von PR",
+        "fork": "Fork",
         "header": "Die folgenden Versionen von Decky Loader wurden aus offenen Pull Requests von Dritten erstellt. Das Decky Loader-Team hat ihre Funktionalität oder Sicherheit nicht überprüft, und sie können veraltet sein.",
+        "info": "Pull-Request ansehen",
+        "install": "Installieren",
+        "installed": "Installiert",
+        "installed_build": "Installiert: PR #{{id}} – {{title}}",
+        "installing": "Wird installiert...",
+        "items": "Pull-Requests",
+        "load_error": "Offene Pull-Requests konnten nicht geladen werden",
+        "loader_header": "Decky Loader Pull-Requests",
         "loading": "Offene Pull Requests laden...",
-        "start_download_toast": "Herunterladen von PR #{{id}}"
+        "no_longer_published": "Dieser Build wird nicht mehr veröffentlicht.",
+        "no_prs": "Keine offenen PRs gefunden",
+        "not_in_store": "Deine Stores enthalten diese Erweiterung nicht",
+        "opened": "Geöffnet am {{date}}",
+        "plugins_desc": "Test-Builds, die die Entwickler deiner installierten Erweiterungen veröffentlichen.",
+        "plugins_failed": "Prüfung fehlgeschlagen: {{names}}",
+        "plugins_header": "Pull-Requests für Erweiterungen",
+        "plugins_loading": "Suche nach Test-Builds für Erweiterungen...",
+        "plugins_none": "Keine deiner installierten Erweiterungen veröffentlicht derzeit Test-Builds.",
+        "refresh": "Aktualisieren",
+        "reloading": "Decky Loader wird neu geladen...",
+        "return_to_store": "Zur Store-Version zurückkehren",
+        "root": "Root",
+        "sort": {
+            "author": "Autor",
+            "label": "Sortieren nach",
+            "number": "PR-Nummer",
+            "opened": "Geöffnet",
+            "title": "Titel",
+            "updated": "Aktualisiert"
+        },
+        "sort_ascending": "Aufsteigend sortieren",
+        "sort_descending": "Absteigend sortieren",
+        "start_download_toast": "Herunterladen von PR #{{id}}",
+        "store_unavailable": "Ein Erweiterungs-Store hat nicht geantwortet. Stelle eine Internetverbindung her und versuche es erneut.",
+        "updated": "Aktualisiert {{date}}"
     },
     "TitleView": {
         "decky_store_desc": "Decky Store Öffnen",
@@ -295,8 +495,10 @@
         "patch_notes_desc": "Patchnotizen",
         "updates": {
             "check_button": "Auf Aktualisierungen prüfen",
+            "check_failed": "Aktualisierungen konnten nicht geprüft werden",
             "checking": "Wird überprüft",
             "cur_version": "Aktualle Version: {{ver}}",
+            "failed": "Decky-Aktualisierung fehlgeschlagen",
             "install_button": "Aktualisierung installieren",
             "label": "Aktualisierungen",
             "lat_version": "{{ver}} ist die aktuellste",

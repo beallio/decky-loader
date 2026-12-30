@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "업데이트를 확인할 수 없습니다. 채널을 다시 선택하여 재시도하세요.",
             "label": "업데이트 배포 채널",
             "prerelease": "사전 출시",
+            "save_failed": "업데이트 채널을 저장할 수 없습니다.",
             "stable": "안정",
             "testing": "테스트"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "다음 작업을 순서대로 시도하세요. 해결되지 않는 문제는 github.com/beallio/decky-loader/issues에 보고하세요.",
+        "actions_title": "작업",
+        "check_for_updates": "업데이트 확인",
+        "check_updates": "Decky 업데이트 확인",
+        "checking_for_updates": "업데이트 확인 중...",
+        "component_stack": "구성 요소 스택:",
+        "debug_desc": "네트워크의 모든 사용자가 Steam을 디버그할 수 있도록 허용 (SSH는 제외)",
+        "debug_failed": "원격 디버그를 시작할 수 없습니다: {{error}}",
+        "debug_ready": "Decky가 중지될 때까지 원격 디버그를 사용할 수 있습니다.",
+        "debug_ssh_note": "SSH는 변경되지 않습니다. 필요하면 데스크톱 모드에서 따로 설정하세요.",
+        "debugger_url": "디버거: http://{{ip}}:8081",
+        "decky_version": "Decky 버전: {{version}}",
+        "disable_all_plugins": "모든 플러그인 비활성화",
+        "disable_all_plugins_desc": "모든 플러그인을 비활성화합니다",
+        "disable_decky": "Decky 비활성화",
+        "disable_decky_until_boot": "다음 부팅까지 Decky 비활성화",
+        "disable_or_uninstall": "의심되는 플러그인 비활성화 또는 설치 제거",
+        "disable_plugin": "{{name}} 비활성화",
+        "disabling_plugin": "{{name}} 비활성화 중...",
+        "disabling_plugins": "플러그인 비활성화 중...",
+        "enable_debug": "활성화",
+        "error_reference": "오류 참조: {{identifier}}",
+        "likely_source": "이 오류는 {{source}}에서 발생했을 가능성이 높습니다.",
+        "reloading_ui": "UI 다시 로드 중...",
+        "render_error": "이 콘텐츠를 렌더링하는 중 오류가 발생했습니다.",
+        "restart_decky": "Decky 재시작",
+        "restart_steam": "Steam 재시작",
+        "restarting_decky": "Decky 재시작 중...",
+        "restarting_steam": "Steam 재시작 중...",
+        "retry": "재시도",
+        "retry_or_restart": "작업 재시도 또는 재시작",
+        "running_actions": "작업 실행 중...",
+        "starting_debug": "원격 디버그 시작 중...",
+        "stopping_decky": "Decky 중지 중...",
+        "trace": "추적",
+        "uninstall_plugin": "{{name}} 설치 제거",
+        "uninstalling_plugin": "{{name}} 설치 제거 중...",
+        "update_complete": "업데이트 완료. 재시작 중...",
+        "update_in_progress": "업데이트 중... {{percentage}}%",
+        "update_to": "{{version}}(으)로 업데이트"
     },
     "Developer": {
         "5secreload": "5초 내로 다시 로드 됩니다",
@@ -56,6 +100,7 @@
             "reinstall": "{{name}} {{version}} 재설치",
             "update": "{{name}}의 {{version}} 업데이트 설치"
         },
+        "failed": "플러그인을 설치할 수 없습니다",
         "ok_button": {
             "idle": "확인",
             "loading": "작업 중"
@@ -69,17 +114,28 @@
     },
     "PluginCard": {
         "plugin_full_access": "이 플러그인은 Steam Deck의 모든 접근 권한을 가집니다.",
+        "plugin_full_access_info": "root 권한의 의미",
         "plugin_install": "설치",
         "plugin_no_desc": "플러그인 설명이 제공되지 않았습니다.",
+        "plugin_prerelease": "사전 출시",
+        "plugin_source": "플러그인의 GitHub 페이지 열기",
+        "plugin_store_shadowed": "목록에서 더 위에 있는 스토어가 응답하지 않았습니다. 이 플러그인은 원래 해당 스토어에서 제공되었을 수 있습니다.",
+        "plugin_updated": "{{date}}에 업데이트됨",
         "plugin_version_label": "플러그인 버전"
     },
+    "PluginDisableModal": {
+        "failed": "{{name}}을(를) 비활성화할 수 없습니다"
+    },
     "PluginInstallModal": {
+        "close": "닫기",
+        "failed": "{{artifact}}을(를) 설치할 수 없습니다",
         "install": {
             "button_idle": "설치",
             "button_processing": "설치 중",
             "desc": "{{artifact}} {{version}}을(를) 설치하겠습니까?",
             "title": "{{artifact}} 설치"
         },
+        "leaves_testing": "이 작업은 PR 빌드를 대체합니다. 해당 빌드가 플러그인의 저장된 데이터에 적용한 변경 사항은 되돌리지 않습니다.",
         "no_hash": "이 플러그인은 해시 확인을 하지 않습니다, 설치에 따른 위험은 사용자가 감수해야 합니다.",
         "reinstall": {
             "button_idle": "재설치",
@@ -87,6 +143,10 @@
             "desc": "{{artifact}} {{version}}을(를) 재설치하겠습니까?",
             "title": "{{artifact}} 재설치"
         },
+        "source": "출처: {{source}}",
+        "stays_disabled": "설치 후에도 플러그인은 비활성화 상태로 유지됩니다.",
+        "testing_build": "{{repository}}의 PR #{{id}}: {{title}} ({{author}}, 커밋 {{commit}})",
+        "testing_warning": "Decky는 이 테스트 빌드를 검토하지 않았습니다. 오류나 유해한 코드가 포함될 수 있으며, 플러그인의 저장된 데이터를 변경하여 스토어 버전이 읽을 수 없게 만들 수 있습니다.",
         "update": {
             "button_idle": "업데이트",
             "button_processing": "업데이트 중",
@@ -95,11 +155,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "모두 비활성화",
+        "enable_all": "모두 활성화",
         "freeze": "업데이트 일시 중지",
         "hide": "빠른 액세스 메뉴: 숨김",
         "no_plugin": "설치된 플러그인이 없습니다!",
         "plugin_actions": "플러그인 동작",
         "reinstall": "재설치",
+        "reinstall_not_found": "이 정확한 버전을 제공하는 스토어가 없습니다.",
+        "reinstall_store_unavailable": "응답하지 않은 플러그인 스토어가 있습니다. 인터넷에 연결한 후 다시 시도하세요.",
         "reload": "다시 로드",
         "show": "빠른 액세스 메뉴: 표시",
         "unfreeze": "업데이트 허용",
@@ -114,17 +178,23 @@
         "decky_title": "Decky",
         "decky_update_available": "{{tag_name}} 업데이트를 설치할 수 있습니다!",
         "error": "오류",
+        "plugin_backend_error": "Decky가 {{name}}을(를) 시작할 수 없습니다. 원인은 위에 표시되어 있습니다. Decky 설정의 플러그인 섹션에서 이 플러그인을 업데이트하거나 설치 제거하세요.",
+        "plugin_backend_retry": "재시도",
         "plugin_error_uninstall": "{{name}} 플러그인을 불러올 때 위와 같은 예외가 발생했습니다. 이는 보통 SteamUI 최신 버전에 맞는 플러그인 업데이트가 필요할 때 발생합니다. Decky 설정의 플러그인 섹션에서 업데이트가 있는지 확인하거나 설치 제거를 시도 해 보세요.",
         "plugin_load_error": {
             "message": "{{name}} 플러그인 불러오기 오류",
             "toast": "{{name}} 불러오기 오류"
         },
+        "plugin_main_error": "{{name}}이(가) 시작 중 오류를 보고했습니다. 일부 기능이 작동하지 않을 수 있습니다.",
         "plugin_uninstall": {
             "button": "설치 제거",
             "desc": "{{name}}을(를) 설치 제거하겠습니까?",
             "title": "{{name}} 설치 제거"
         },
         "plugin_update_other": "플러그인 {{count}}개를 업데이트 할 수 있습니다!"
+    },
+    "PluginUninstallModal": {
+        "failed": "{{name}}을(를) 설치 제거할 수 없습니다"
     },
     "PluginView": {
         "hidden_other": "플러그인 {{count}}개 숨김"
@@ -135,11 +205,40 @@
             "label": "리모트 CEF 디버그 허용"
         }
     },
+    "RootInfoModal": {
+        "button_close": "닫기",
+        "desc_definition": "root는 Steam Deck의 최고 권한입니다. root 권한이 있는 플러그인은 모든 파일과 설정을 읽고 변경할 수 있으며, 모든 명령을 실행하고 시스템에 영구적인 변경을 가할 수 있습니다.",
+        "desc_review": "root 플러그인은 신뢰하는 개발자와 스토어에서만 설치하세요. 기기의 보안은 사용자 본인의 책임입니다.",
+        "desc_usage": "일부 플러그인은 작동에 root가 필요합니다. 예를 들어 Steam Deck 하드웨어를 조정하는 플러그인은 일반 사용자 권한으로는 해당 설정을 변경할 수 없습니다.",
+        "title": "root 권한의 의미"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "{{name}}이(가) 이 기기를 완전히 제어하게 된다는 것을 이해합니다",
+        "button_cancel": "취소",
+        "button_checking": "비밀번호 확인 중...",
+        "button_install": "root로 설치",
+        "button_update": "root로 업데이트",
+        "button_wait": "{{timer}}초 기다려 주세요",
+        "desc": "{{name}} {{version}}에는 root가 필요합니다. root 플러그인은 이 기기의 모든 권한을 가지며 모든 파일, 계정 및 설정을 읽고 변경하고 다른 소프트웨어를 설치할 수 있습니다. Decky는 그 동작을 제한할 수 없습니다. 플러그인 개발자와 출처를 신뢰하는 경우에만 계속하세요.",
+        "expired": "{{name}}이(가) 설치되지 않았습니다: root 확인 시간이 초과되었습니다",
+        "failed": "{{name}}의 root 확인에 응답할 수 없습니다",
+        "password": "sudo 비밀번호",
+        "source": "{{host}}에서 다운로드",
+        "title": "{{name}}이(가) root로 실행됩니다",
+        "wrong_password": "sudo 비밀번호가 틀렸습니다. 다시 시도하세요."
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "콘솔 열기",
             "desc": "CEF 콘솔을 엽니다. 디버그 전용입니다. 이 항목들은 위험 가능성이 있으므로 플러그인 개발자이거나 개발자의 가이드를 따를 경우에만 사용해야 합니다.",
             "label": "CEF 콘솔"
+        },
+        "disable_backups": {
+            "desc1": "데스크톱 및 명령줄 설치와 업데이트 중에 ~/decky-user-backups 아카이브 생성을 건너뜁니다. 기존 아카이브는 삭제되지 않습니다.",
+            "desc2": "설치에 문제가 생기면 플러그인과 설정의 자동 아카이브가 없게 됩니다.",
+            "label": "설치 프로그램 백업 비활성화",
+            "read_failed": "백업 설정을 읽을 수 없습니다. 스위치에 저장된 값이 표시되지 않을 수 있습니다.",
+            "save_failed": "백업 설정을 저장할 수 없습니다. 다시 시도하세요."
         },
         "header": "기타",
         "react_devtools": {
@@ -149,11 +248,16 @@
         },
         "third_party_plugins": {
             "button_install": "설치",
+            "button_review": "플러그인 검토",
+            "button_url": "URL 입력",
             "button_zip": "검색",
+            "checking": "플러그인 다운로드 및 확인 중…",
             "header": "서드파티 플러그인",
             "label_desc": "URL",
             "label_url": "URL에서 플러그인 설치",
-            "label_zip": "ZIP 파일에서 플러그인 설치"
+            "label_zip": "ZIP 파일에서 플러그인 설치",
+            "url_failed": "플러그인 URL을 열 수 없습니다",
+            "zip_failed": "플러그인 ZIP을 열 수 없습니다"
         },
         "valve_internal": {
             "desc1": "Valve 내부 개발자 메뉴를 활성화합니다.",
@@ -180,6 +284,15 @@
         "other": {
             "header": "기타"
         },
+        "plugin_stores": {
+            "header": "플러그인 스토어"
+        },
+        "right_stick_navigation": {
+            "desc": "오른쪽 스틱으로 Steam 메뉴와 Decky를 탐색합니다",
+            "label": "오른쪽 스틱 탐색",
+            "read_failed": "오른쪽 스틱 설정을 읽을 수 없습니다. 스위치에 저장된 값이 표시되지 않을 수 있습니다.",
+            "save_failed": "오른쪽 스틱 설정을 저장할 수 없습니다. 다시 시도하세요."
+        },
         "updates": {
             "header": "업데이트"
         }
@@ -200,15 +313,39 @@
             "start": "초기화 중",
             "uninstalling_previous": "이전 복사본 설치 제거 중"
         },
+        "store_cache": {
+            "age": "스토어 목록이 {{when}}에 업데이트됨",
+            "next": "자동 새로 고침 {{when}}"
+        },
         "store_contrib": {
             "desc": "Decky 플러그인 스토어에 기여하고 싶다면 SteamDeckHomebrew/decky-plugin-template Github 저장소를 확인하세요. 개발 및 배포에 대한 정보는 README에서 확인할 수 있습니다.",
             "label": "기여하기"
         },
+        "store_count_filtered_other": "플러그인 {{count}}개 중 {{shown}}개 표시",
+        "store_count_other": "플러그인 {{count}}개",
         "store_filter": {
+            "all_plugins": "모든 플러그인",
+            "all_stores": "모든 스토어",
+            "all_tags": "모든 태그",
+            "clear_all": "모든 필터 지우기",
+            "github": "소스 코드",
+            "github_yes": "GitHub 링크 있음",
+            "installed": "설치됨",
+            "installed_no": "설치 안 됨",
+            "installed_yes": "설치됨",
             "label": "필터",
-            "label_def": "모두"
+            "label_def": "모두",
+            "root": "root 권한",
+            "root_hide": "root 플러그인 숨기기",
+            "root_only": "root 플러그인만",
+            "store": "스토어",
+            "tag": "태그"
         },
+        "store_no_match": "이 필터와 일치하는 플러그인이 없습니다.",
+        "store_refresh": "새로 고침",
+        "store_refreshing": "새로 고침 중…",
         "store_search": {
+            "clear": "검색 지우기",
             "label": "검색"
         },
         "store_sort": {
@@ -219,6 +356,7 @@
             "desc": "모든 플러그인 소스 코드는 SteamDeckHomebrew/decky-plugin-database Github 저장소에서 확인할 수 있습니다.",
             "label": "소스 코드"
         },
+        "store_stale": "{{url}}에 연결할 수 없습니다. {{when}}에 저장된 목록을 표시합니다.",
         "store_tabs": {
             "about": "정보",
             "alph_asce": "알파벳순 (Z-A)",
@@ -227,32 +365,92 @@
             "date_desc": "최신 순",
             "downloads_asce": "다운로드 수 낮은 순",
             "downloads_desc": "다운로드 많은 순",
-            "title": "검색"
+            "title": "검색",
+            "updated_asce": "업데이트 오래된 순",
+            "updated_desc": "업데이트 최신 순"
         },
         "store_testing_cta": "새로운 플러그인을 테스트하여 Decky Loader 팀을 도와주세요!",
         "store_testing_warning": {
             "desc": "이 스토어 채널을 사용하여 가장 최신 버전의 플러그인을 테스트할 수 있습니다. GitHub에 피드백을 남겨서 모든 사용자가 업데이트 할 수 있게 해주세요.",
             "label": "테스트 스토어 채널에 오신 것을 환영합니다"
-        }
+        },
+        "store_unavailable": "{{url}}에 연결할 수 없습니다. 다른 스토어의 플러그인을 표시합니다."
     },
     "StoreSelect": {
+        "add_store": "스토어 추가",
         "custom_store": {
             "label": "사용자 지정 스토어",
             "url_label": "URL"
         },
+        "edit_store": "스토어 편집",
+        "name_label": "표시 이름 (선택 사항)",
+        "prerelease_stores": {
+            "desc": "해당 버전은 안정 버전 뒤에 표시됩니다. X를 눌러 순서를 변경하세요.",
+            "label": "사전 출시 스토어"
+        },
+        "prereleases": {
+            "desc": "사전 출시 버전과 사전 출시 스토어의 플러그인, 추가한 저장소의 GitHub 사전 출시도 표시합니다.",
+            "label": "사전 출시 포함"
+        },
+        "remove_store_button": "제거",
+        "remove_store_desc": "이 스토어 목록에서 {{url}}을(를) 제거합니다.",
+        "remove_store_title": "{{name}}을(를) 제거하시겠습니까?",
         "store_channel": {
             "custom": "사용자 지정",
             "default": "기본",
             "label": "스토어 배포 채널",
             "testing": "테스트"
-        }
+        },
+        "stores": {
+            "desc": "두 스토어에 같은 플러그인이 있으면 위쪽 스토어가 제공합니다. X를 눌러 순서를 변경하세요.",
+            "label": "안정 버전 플러그인 스토어"
+        },
+        "url_duplicate": "이 URL은 이미 스토어 목록에 있습니다.",
+        "url_invalid": "http:// 또는 https:// URL을 입력하세요.",
+        "url_label": "스토어 URL 또는 GitHub 저장소 (https://github.com/owner/repo)"
     },
     "Testing": {
+        "author": "{{author}} 작성",
         "download": "다운로드",
+        "draft": "초안",
         "error": "PR 설치 오류",
+        "fork": "포크",
         "header": "다음 버전의 Decky Loader는 서드 파티 PR를 사용하여 빌드 되엇습니다. Decky Loader 팀은 해당 버전의 작동 여부와 안전성을 확인하지 않았으며 최신 버전이 아닐 수 도 있습니다.",
+        "info": "PR 보기",
+        "install": "설치",
+        "installed": "설치됨",
+        "installed_build": "설치됨: PR #{{id}} - {{title}}",
+        "installing": "설치 중...",
+        "items": "PR",
+        "load_error": "열린 PR을 불러올 수 없습니다",
+        "loader_header": "Decky Loader PR",
         "loading": "열린 PR 로딩 중...",
-        "start_download_toast": "PR #{{id}} 다운로드 중"
+        "no_longer_published": "이 빌드는 더 이상 게시되지 않습니다.",
+        "no_prs": "열린 PR을 찾을 수 없습니다",
+        "not_in_store": "스토어에 이 플러그인이 없습니다",
+        "opened": "{{date}}에 생성됨",
+        "plugins_desc": "설치된 플러그인의 개발자가 게시하는 테스트 빌드입니다.",
+        "plugins_failed": "확인할 수 없습니다: {{names}}",
+        "plugins_header": "플러그인 PR",
+        "plugins_loading": "플러그인 테스트 빌드 찾는 중...",
+        "plugins_none": "설치된 플러그인 중 현재 테스트 빌드를 게시하는 플러그인이 없습니다.",
+        "refresh": "새로 고침",
+        "reloading": "Decky Loader 다시 로드 중...",
+        "return_to_store": "스토어 버전으로 돌아가기",
+        "root": "root",
+        "sort": {
+            "author": "작성자",
+            "label": "정렬 기준",
+            "number": "PR 번호",
+            "opened": "생성일",
+            "title": "제목",
+            "updated": "업데이트일"
+        },
+        "sort_ascending": "오름차순 정렬",
+        "sort_descending": "내림차순 정렬",
+        "start_download_toast": "PR #{{id}} 다운로드 중",
+        "store_unavailable": "응답하지 않은 플러그인 스토어가 있습니다. 인터넷에 연결한 후 다시 시도하세요.",
+        "updated": "{{date}}에 업데이트됨"
     },
     "TitleView": {
         "decky_store_desc": "Decky 스토어 열기",
@@ -264,8 +462,10 @@
         "patch_notes_desc": "패치 노트",
         "updates": {
             "check_button": "업데이트 확인",
+            "check_failed": "업데이트를 확인할 수 없습니다",
             "checking": "확인 중",
             "cur_version": "현재 버전: {{ver}}",
+            "failed": "Decky 업데이트에 실패했습니다",
             "install_button": "업데이트 설치",
             "label": "업데이트",
             "lat_version": "최신 상태: {{ver}} 실행 중",
