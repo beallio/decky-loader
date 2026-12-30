@@ -25,11 +25,16 @@ import {
   sanitizeStoreNames,
   sortStorePlugins,
   storeLabel,
+  storeResultState,
+  storeURLError,
   tagGroups,
   updateStoreNames,
+  validateStorePlugins,
+  validatedStorePlugins,
   versionsFromPluginList,
   withoutPrereleases,
 } from '../../frontend/src/storeSources.ts';
+import { cardScrollDelta } from '../../frontend/src/components/store/cardScroll.ts';
 
 const official = { url: OFFICIAL_STORE, prerelease: false };
 const testing = { url: OFFICIAL_TESTING_STORE, prerelease: true };
@@ -181,6 +186,222 @@ test('a plugin missing from an answering higher store updates from the lower sto
   ];
   assert.equal(providerVersion(results, 'Only')?.store, OFFICIAL_TESTING_STORE);
   assert.equal(providerVersion(results, 'constructor'), null);
+});
+
+test('invalid store rows and versions are dropped, keeping valid data', () => {
+  const good = plugin('Good', '2.0.0', '1.0.0');
+  const mixed = {
+    ...plugin('Mixed'),
+    versions: [
+      { name: '1.0.0', hash: 'h', artifact: null },
+      { name: '', hash: 'h' },
+      { name: '2.0.0' },
+      { name: '3.0.0', hash: 'h', artifact: 5 },
+      { name: '3.1.0', hash: 'h', artifact: '' },
+      { name: '4.0.0', hash: 'h', artifact: 'https://example.com/p.zip' },
+      { name: '5.0.0', artifact: 'https://example.com/no-checksum.zip' },
+    ],
+  };
+  const { plugins, dropped } = validateStorePlugins([
+    good,
+    null,
+    { ...plugin('No tags', '1.0.0'), tags: undefined },
+    { ...plugin('Bad tags', '1.0.0'), tags: ['root', 5] },
+    { ...plugin('No versions'), versions: [] },
+    { ...plugin('Bad version'), versions: [{ name: '1.0.0' }] },
+    mixed,
+  ]);
+  assert.deepEqual(
+    plugins.map((p) => [p.name, p.tags]),
+    [
+      ['Good', good.tags],
+      ['No tags', []],
+      ['Bad tags', ['root']],
+      ['Mixed', mixed.tags],
+    ],
+  );
+  assert.deepEqual(
+    plugins[3].versions.map((v) => [v.name, v.artifact]),
+    [
+      ['1.0.0', null],
+      ['4.0.0', 'https://example.com/p.zip'],
+      ['5.0.0', 'https://example.com/no-checksum.zip'],
+    ],
+  );
+  assert.equal(plugins[3].versions[2].hash, '');
+  assert.equal(dropped, 7);
+  assert.deepEqual(validateStorePlugins({ not: 'a list' }), { plugins: [], dropped: 1 });
+});
+
+test('one warning reports the unusable entries dropped for a store', () => {
+  const warnings: string[] = [];
+  const original = console.warn;
+  console.warn = (...args: unknown[]) => warnings.push(args.map(String).join(' '));
+  try {
+    const plugins = validatedStorePlugins(OFFICIAL_STORE, [
+      plugin('Good', '1.0.0'),
+      null,
+      { ...plugin('No versions'), versions: [] },
+    ]);
+    assert.deepEqual(
+      plugins.map((p) => p.name),
+      ['Good'],
+    );
+  } finally {
+    console.warn = original;
+  }
+  assert.equal(warnings.length, 1);
+  assert.ok(warnings[0].includes(OFFICIAL_STORE) && warnings[0].includes('2'));
+});
+
+test('old saved rows and versions are validated before use', async () => {
+  const now = 10 * STORE_CACHE_MS;
+  const saved = {
+    ...plugin('Saved', '2.0.0'),
+    versions: [...plugin('Saved', '2.0.0').versions, { name: '', hash: 'h' }, { name: '1.0.0' }],
+  };
+  const cache = memoryCache([
+    [OFFICIAL_STORE, { fetchedAt: now, plugins: [saved, { ...plugin('No tags'), tags: undefined }] }],
+  ]);
+  const warnings: string[] = [];
+  const original = console.warn;
+  console.warn = (...args: unknown[]) => warnings.push(args.map(String).join(' '));
+  try {
+    const { results, fetchedAt } = await loadWithCache([official], async () => [], 1000, cache, now, false);
+    assert.deepEqual(
+      results[0].value!.map((p) => p.name),
+      ['Saved'],
+    );
+    assert.deepEqual(
+      results[0].value![0].versions.map((v) => v.name),
+      ['2.0.0'],
+    );
+    assert.equal(fetchedAt, now);
+  } finally {
+    console.warn = original;
+  }
+  assert.equal(warnings.length, 1);
+  assert.ok(warnings[0].includes(OFFICIAL_STORE));
+});
+
+test('an answer without one usable entry keeps the saved list and counts as a failure', async () => {
+  const now = 10 * STORE_CACHE_MS;
+  const errorPage = async () => [{ error: 'maintenance' }] as any;
+  const cache = memoryCache([[OFFICIAL_STORE, { fetchedAt: 1, plugins: [plugin('Saved', '1.0.0')] }]]);
+  const kept = await loadWithCache([official], errorPage, 1000, cache, now, false);
+  assert.deepEqual(
+    kept.results[0].value!.map((p) => p.name),
+    ['Saved'],
+  );
+  assert.deepEqual(kept.stale, [{ url: OFFICIAL_STORE, fetchedAt: 1 }]);
+  assert.equal(cache.saved.get(OFFICIAL_STORE)!.fetchedAt, 1);
+
+  const none = await loadWithCache([official], errorPage, 1000, memoryCache([]), now, false);
+  assert.equal(none.results[0].value, null);
+  assert.equal(none.fetchedAt, null);
+
+  const empty = await loadWithCache([official], async () => [], 1000, memoryCache([]), now, false);
+  assert.deepEqual(empty.results[0].value, []);
+});
+
+test('a fresh store list is validated before it is cached', async () => {
+  const now = 10 * STORE_CACHE_MS;
+  const cache = memoryCache([]);
+  const raw = [
+    plugin('Good', '1.0.0'),
+    { ...plugin('No versions'), versions: [] },
+    { ...plugin('No tags'), tags: undefined },
+  ] as any;
+  const warnings: string[] = [];
+  const original = console.warn;
+  console.warn = (...args: unknown[]) => warnings.push(args.map(String).join(' '));
+  try {
+    const { results } = await loadWithCache([official], async () => raw, 1000, cache, now, false);
+    assert.deepEqual(
+      results[0].value!.map((p) => p.name),
+      ['Good'],
+    );
+    assert.deepEqual(
+      cache.saved.get(OFFICIAL_STORE)!.plugins.map((p) => p.name),
+      ['Good'],
+    );
+  } finally {
+    console.warn = original;
+  }
+  assert.equal(warnings.length, 1);
+});
+
+test('versions keep their own store author and root flag after merging', () => {
+  const first = { ...plugin('P', '2.0.0'), author: 'Alice', tags: [] };
+  const second = { ...plugin('P', '1.0.0'), author: 'Bob', tags: ['root'] };
+  const { plugins } = mergePluginLists([
+    { source: official, value: [first] },
+    { source: testing, value: [second] },
+  ]);
+  assert.deepEqual(
+    plugins[0].versions.map(({ name, author, root, store }) => [name, author, root, store]),
+    [
+      ['2.0.0', 'Alice', false, OFFICIAL_STORE],
+      ['1.0.0', 'Bob', true, OFFICIAL_TESTING_STORE],
+    ],
+  );
+  const reversed = mergePluginLists([
+    { source: official, value: [{ ...plugin('Q', '1.0.0'), author: 'Ann', tags: ['root'] }] },
+    { source: testing, value: [{ ...plugin('Q', '2.0.0'), author: 'Ben', tags: [] }] },
+  ]).plugins[0];
+  assert.deepEqual(
+    reversed.versions.map(({ name, author, root }) => [name, author, root]),
+    [
+      ['1.0.0', 'Ann', true],
+      ['2.0.0', 'Ben', false],
+    ],
+  );
+});
+
+test('store result state separates unavailable, partial failure and no matches', () => {
+  const empty = { pluginCount: 0, shownCount: 0, failed: [] as string[], stale: [] as unknown[], fetchedAt: null };
+  assert.equal(storeResultState({ ...empty, failed: [OFFICIAL_STORE] }), 'unavailable');
+  assert.equal(
+    storeResultState({ ...empty, failed: [OFFICIAL_STORE], stale: [{ url: OFFICIAL_STORE }] }),
+    'unavailable',
+  );
+  assert.equal(storeResultState({ ...empty, failed: [OFFICIAL_STORE], fetchedAt: 100 }), 'no_match');
+  assert.equal(
+    storeResultState({
+      pluginCount: 2,
+      shownCount: 2,
+      failed: [OFFICIAL_STORE],
+      stale: [],
+      fetchedAt: 100,
+    }),
+    'partial',
+  );
+  assert.equal(
+    storeResultState({
+      pluginCount: 2,
+      shownCount: 2,
+      failed: [],
+      stale: [{ url: OFFICIAL_STORE }],
+      fetchedAt: null,
+    }),
+    'partial',
+  );
+  assert.equal(
+    storeResultState({ pluginCount: 2, shownCount: 0, failed: [], stale: [], fetchedAt: 100 }),
+    'no_match',
+  );
+  assert.equal(
+    storeResultState({ pluginCount: 2, shownCount: 2, failed: [], stale: [], fetchedAt: 100 }),
+    'ready',
+  );
+});
+
+test('card scroll moves only as far as needed to show title and focused control', () => {
+  const visible = { visibleTop: 98, visibleBottom: 494 };
+  assert.equal(cardScrollDelta({ ...visible, titleTop: 33, controlTop: 155, controlBottom: 195 }), -65);
+  assert.equal(cardScrollDelta({ ...visible, titleTop: 120, controlTop: 414, controlBottom: 454 }), 0);
+  assert.equal(cardScrollDelta({ ...visible, titleTop: 300, controlTop: 470, controlBottom: 510 }), 16);
+  assert.equal(cardScrollDelta({ ...visible, titleTop: 300, controlTop: 480, controlBottom: 800 }), 202);
 });
 
 test('the merged list keeps the provider and adds lower-store versions after its own', () => {
@@ -518,6 +739,18 @@ test('storeLabel uses custom names with fallback and ignores prototype keys', ()
   assert.equal(storeLabel('constructor', {}), 'constructor');
   assert.equal(storeLabel('toString', {}), 'toString');
   assert.equal(storeLabel('__proto__', {}), '__proto__');
+});
+
+test('storeURLError rejects invalid URLs and duplicates in either store list', () => {
+  const taken = [OFFICIAL_STORE, OFFICIAL_TESTING_STORE];
+  assert.equal(storeURLError('', '', taken), 'invalid');
+  assert.equal(storeURLError('ftp://example.com', '', taken), 'invalid');
+  assert.equal(storeURLError('https://example.com/a b', '', taken), 'invalid');
+  assert.equal(storeURLError(`  ${OFFICIAL_STORE}  `, '', taken), 'duplicate');
+  assert.equal(storeURLError(OFFICIAL_TESTING_STORE, '', taken), 'duplicate');
+  assert.equal(storeURLError(OFFICIAL_STORE, OFFICIAL_STORE, taken), null);
+  assert.equal(storeURLError('https://new.example/plugins.json', '', taken), null);
+  assert.equal(storeURLError('https://new.example/plugins.json', OFFICIAL_STORE, taken), null);
 });
 
 test('sanitizeStoreNames trims values, enforces length limit, and drops invalid or prototype entries', () => {

@@ -28,6 +28,7 @@ import {
   restoreStoreView,
   sortStorePlugins,
   storeLabel,
+  storeResultState,
   tagGroups,
 } from '../../storeSources';
 import { getSetting, setSetting } from '../../utils/settings';
@@ -100,6 +101,20 @@ const relativeTime = (ms: number) => {
   const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
   const minutes = Math.round(ms / 60000);
   return Math.abs(minutes) < 60 ? format.format(minutes, 'minute') : format.format(Math.round(ms / 3600000), 'hour');
+};
+
+const RefreshButton: FC<{ refreshing: boolean; onRefresh: () => void }> = ({ refreshing, onRefresh }) => {
+  const { t } = useTranslation();
+  return (
+    <DialogButton
+      style={{ width: 'auto', minWidth: 0, height: '32px', padding: '0 16px', whiteSpace: 'nowrap' }}
+      onClick={onRefresh}
+    >
+      <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <FaSyncAlt /> {refreshing ? t('Store.store_refreshing') : t('Store.store_refresh')}
+      </span>
+    </DialogButton>
+  );
 };
 
 const CacheAge: FC<{ fetchedAt: number; staleUrl?: string; storeNames?: Record<string, string> }> = ({
@@ -277,6 +292,16 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
       direction,
     );
   }, [pluginList, viewLoaded, selectedSort, searchFieldValue, JSON.stringify(activeFilters), installedNames]);
+  const resultState =
+    pluginList && shownPlugins
+      ? storeResultState({
+          pluginCount: pluginList.length,
+          shownCount: shownPlugins.length,
+          failed: failedStores,
+          stale: staleStores,
+          fetchedAt,
+        })
+      : null;
 
   const filterDropdown = (
     key: keyof StoreFilters,
@@ -303,6 +328,9 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
       <style>{`
               .deckyStoreCardInstallContainer > .Panel {
                 padding: 0;
+              }
+              .deckyStoreCardRootInfo:not(.gpfocus):not(:focus):not(:hover) {
+                color: ${UI_COLORS.warning};
               }
             `}</style>
       <Focusable style={{ display: 'flex', flexDirection: 'column', gap: '10px', margin: '0 20px 20px' }}>
@@ -372,14 +400,7 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
           >
             {t('Store.store_filter.clear_all')}
           </DialogButton>
-          <DialogButton
-            style={{ width: 'auto', minWidth: 0, height: '32px', padding: '0 16px', whiteSpace: 'nowrap' }}
-            onClick={() => !refreshing && load(true)}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <FaSyncAlt /> {refreshing ? t('Store.store_refreshing') : t('Store.store_refresh')}
-            </span>
-          </DialogButton>
+          <RefreshButton refreshing={refreshing} onRefresh={() => !refreshing && load(true)} />
         </Focusable>
         {fetchedAt !== null && <CacheAge key={fetchedAt} fetchedAt={fetchedAt} />}
       </Focusable>
@@ -416,46 +437,58 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
           </span>
         </div>
       )}
-      {staleStores.map(({ url, fetchedAt: savedAt }) => (
-        <div
-          key={url}
-          style={{
-            marginLeft: '20px',
-            marginRight: '20px',
-            marginBottom: '20px',
-            padding: '8px 12px',
-            color: UI_COLORS.warning,
-            background: UI_COLORS.warningBg,
-            border: `2px solid ${UI_COLORS.warningBorder}`,
-            borderRadius: '4px',
-          }}
-        >
-          <CacheAge fetchedAt={savedAt} staleUrl={url} storeNames={storeNames} />
-        </div>
-      ))}
+      {resultState !== 'unavailable' &&
+        staleStores.map(({ url, fetchedAt: savedAt }) => (
+          <div
+            key={url}
+            style={{
+              marginLeft: '20px',
+              marginRight: '20px',
+              marginBottom: '20px',
+              padding: '8px 12px',
+              color: UI_COLORS.warning,
+              background: UI_COLORS.warningBg,
+              border: `2px solid ${UI_COLORS.warningBorder}`,
+              borderRadius: '4px',
+            }}
+          >
+            <CacheAge fetchedAt={savedAt} staleUrl={url} storeNames={storeNames} />
+          </div>
+        ))}
       {/* No retry button: a button that disappears loses the controller focus; Refresh retries. */}
       {storeError && (
         <div role="alert" style={ERROR_BANNER}>
           {storeError === 'update_required' ? t('Store.errors.update_required') : t('Store.errors.load_failed')}
         </div>
       )}
-      {failedStores.map((url) => (
-        <div key={url} style={ERROR_BANNER}>
-          {/* React escapes the text; i18next escaping would show "/" as "&#x2F;". */}
-          {t('Store.store_unavailable', {
-            url: storeLabel(url, storeNames),
-            interpolation: { escapeValue: false },
-          })}
-        </div>
-      ))}
+      {resultState !== 'unavailable' &&
+        failedStores.map((url) => (
+          <div key={url} style={ERROR_BANNER}>
+            {/* React escapes the text; i18next escaping would show "/" as "&#x2F;". */}
+            {t('Store.store_unavailable', {
+              url: storeLabel(url, storeNames),
+              interpolation: { escapeValue: false },
+            })}
+          </div>
+        ))}
       <div>
-        {!shownPlugins ? (
+        {resultState === 'unavailable' ? (
+          storeError ? null : (
+            <div
+              role="alert"
+              style={{ ...ERROR_BANNER, marginTop: '20px', display: 'flex', alignItems: 'center', gap: '12px' }}
+            >
+              <span style={{ flexGrow: 1 }}>{t('Store.errors.load_failed')}</span>
+              <RefreshButton refreshing={refreshing} onRefresh={() => !refreshing && load(true)} />
+            </div>
+          )
+        ) : !shownPlugins ? (
           !pluginList && storeError ? null : (
             <div style={{ height: '100%' }}>
               <SteamSpinner background="transparent" />
             </div>
           )
-        ) : shownPlugins.length === 0 ? (
+        ) : resultState === 'no_match' ? (
           <div style={{ margin: '40px 20px', textAlign: 'center', color: UI_COLORS.textSub }}>
             {t('Store.store_no_match')}
           </div>

@@ -46,6 +46,82 @@ export interface MergedStorePlugin extends StorePlugin {
   stores: string[];
 }
 
+const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+
+/**
+ * Fork: a store list or saved list is external data. Keep only usable rows and versions, and
+ * count the entries that were dropped so the caller can warn once for the store.
+ */
+export function validateStorePlugins(value: unknown): { plugins: StorePlugin[]; dropped: number } {
+  if (!Array.isArray(value)) return { plugins: [], dropped: 1 };
+  const plugins: StorePlugin[] = [];
+  let dropped = 0;
+  for (const row of value) {
+    if (typeof row !== 'object' || row === null || Array.isArray(row)) {
+      dropped += 1;
+      continue;
+    }
+    const data = row as Record<string, unknown>;
+    if (!isNonEmptyString(data.name) || !Array.isArray(data.versions)) {
+      dropped += 1;
+      continue;
+    }
+    const versions: StorePluginVersion[] = [];
+    for (const rawVersion of data.versions) {
+      if (typeof rawVersion !== 'object' || rawVersion === null || Array.isArray(rawVersion)) {
+        dropped += 1;
+        continue;
+      }
+      const item = rawVersion as Record<string, unknown>;
+      if (
+        !isNonEmptyString(item.name) ||
+        // The hash also names the official download; with an own link it is only the checksum.
+        (!isNonEmptyString(item.hash) && !isNonEmptyString(item.artifact)) ||
+        (item.artifact !== undefined && item.artifact !== null && !isNonEmptyString(item.artifact))
+      ) {
+        dropped += 1;
+        continue;
+      }
+      const version: StorePluginVersion = {
+        name: item.name,
+        hash: isNonEmptyString(item.hash) ? item.hash : '',
+        artifact: item.artifact as string | null | undefined,
+      };
+      if (typeof item.created === 'string') version.created = item.created;
+      if (typeof item.prerelease === 'boolean') version.prerelease = item.prerelease;
+      if (typeof item.store === 'string') version.store = item.store;
+      if (typeof item.author === 'string') version.author = item.author;
+      if (typeof item.root === 'boolean') version.root = item.root;
+      versions.push(version);
+    }
+    if (!versions.length) {
+      if (!data.versions.length) dropped += 1;
+      continue;
+    }
+    const plugin: StorePlugin = {
+      id: typeof data.id === 'number' && Number.isFinite(data.id) ? data.id : 0,
+      name: data.name,
+      versions,
+      author: typeof data.author === 'string' ? data.author : '',
+      description: typeof data.description === 'string' ? data.description : '',
+      tags: Array.isArray(data.tags) ? data.tags.filter((tag) => typeof tag === 'string') : [],
+      image_url: typeof data.image_url === 'string' ? data.image_url : '',
+    };
+    if (typeof data.created === 'string') plugin.created = data.created;
+    if (typeof data.updated === 'string') plugin.updated = data.updated;
+    if (typeof data.downloads === 'number' && Number.isFinite(data.downloads)) plugin.downloads = data.downloads;
+    plugins.push(plugin);
+  }
+  return { plugins, dropped };
+}
+
+/** Validate one store's list and log one warning when entries were dropped. */
+export function validatedStorePlugins(url: string, value: unknown): StorePlugin[] {
+  const { plugins, dropped } = validateStorePlugins(value);
+  if (dropped) console.warn(`Store ${url}: skipped ${dropped} unusable plugin entries`);
+  return plugins;
+}
+
 const UNSAFE_STORE_NAME_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function sanitizeStoreNames(value: unknown): Record<string, string> {
@@ -73,6 +149,16 @@ export function updateStoreNames(
     else delete next[newURL];
   }
   return next;
+}
+
+export function storeURLError(
+  url: string,
+  initialURL: string,
+  takenURLs: readonly string[],
+): 'invalid' | 'duplicate' | null {
+  const trimmed = url.trim();
+  if (!/^https?:\/\/\S+$/.test(trimmed)) return 'invalid';
+  return trimmed !== initialURL.trim() && takenURLs.includes(trimmed) ? 'duplicate' : null;
 }
 
 export function storeLabel(url: string, names?: Record<string, string>): string {
@@ -273,6 +359,7 @@ export function mergePluginLists(results: SourceResult<StorePlugin[]>[]): {
       continue;
     }
     for (const plugin of value) {
+      const root = plugin.tags.includes('root');
       // Before duplicate versions are dropped: a lower store may hold the only GitHub download of a version.
       for (const version of plugin.versions ?? []) {
         const url = githubRepoUrl(version.artifact);
@@ -282,6 +369,8 @@ export function mergePluginLists(results: SourceResult<StorePlugin[]>[]): {
       }
       const versions: StorePluginVersion[] = (plugin.versions ?? []).map((version) => ({
         ...version,
+        author: plugin.author,
+        root,
         store: source.url,
         prerelease: source.prerelease || version.prerelease === true,
       }));
@@ -433,7 +522,18 @@ export async function loadWithCache(
   stale: { url: string; fetchedAt: number }[];
   fetchedAt: number | null;
 }> {
-  const saved = new Map(sources.map((source) => [source.url, cache.get(source.url)]));
+  // An answer without one usable entry is an error page, not an empty store.
+  const usable = (url: string, value: unknown) => {
+    const plugins = validatedStorePlugins(url, value);
+    return plugins.length || (Array.isArray(value) && !value.length) ? plugins : null;
+  };
+  const saved = new Map(
+    sources.map((source) => {
+      const list = cache.get(source.url);
+      const plugins = list && usable(source.url, list.plugins);
+      return [source.url, plugins ? { ...list, plugins } : null] as const;
+    }),
+  );
   // A list from the future (the clock went back) counts as expired.
   const current = (url: string) => {
     const list = saved.get(url);
@@ -455,7 +555,8 @@ export async function loadWithCache(
   const results = sources.map((source) => {
     let list = current(source.url);
     if (!list) {
-      const value = answered.get(source.url);
+      const answer = answered.get(source.url);
+      const value = answer && usable(source.url, answer);
       if (!value) {
         const old = saved.get(source.url);
         if (old) stale.push({ url: source.url, fetchedAt: old.fetchedAt });
@@ -535,6 +636,28 @@ export function filterStorePlugins(
       (!filters.root || plugin.tags.includes('root') === (filters.root === 'only')) &&
       (!filters.github || plugin.repoUrl !== null),
   );
+}
+
+/** Whether Store has no usable data, only filtered-out plugins, a failed/cached store, or a complete list. */
+export type StoreResultState = 'unavailable' | 'no_match' | 'partial' | 'ready';
+
+export function storeResultState({
+  pluginCount,
+  shownCount,
+  failed,
+  stale,
+  fetchedAt,
+}: {
+  pluginCount: number;
+  shownCount: number;
+  failed: readonly string[];
+  stale: readonly unknown[];
+  fetchedAt: number | null;
+}): StoreResultState {
+  if (fetchedAt === null && pluginCount === 0) return 'unavailable';
+  if (shownCount === 0) return 'no_match';
+  if (failed.length > 0 || stale.length > 0) return 'partial';
+  return 'ready';
 }
 
 /** Saved sort and filters from an earlier visit; anything unknown or malformed becomes the default. */

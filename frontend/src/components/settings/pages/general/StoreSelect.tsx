@@ -15,7 +15,13 @@ import { useTranslation } from 'react-i18next';
 import { FaEdit, FaPlus, FaTrash } from 'react-icons/fa';
 
 import { getStoreSettings, saveStoreSettings } from '../../../../store';
-import { MAX_STORE_NAME_LENGTH, StoreSettings, storeLabel, updateStoreNames } from '../../../../storeSources';
+import {
+  MAX_STORE_NAME_LENGTH,
+  StoreSettings,
+  storeLabel,
+  storeURLError,
+  updateStoreNames,
+} from '../../../../storeSources';
 import { ICON_BUTTON_STYLE, UI_COLORS } from '../../../../utils/uiStyles';
 
 // Fork: an ordered list of stores (higher stores win) and a separate pre-release list,
@@ -33,24 +39,60 @@ const StoreURLModal: FC<{
   const [url, setURL] = useState(initialURL);
   const [name, setName] = useState(initialName);
   const trimmed = url.trim();
-  const valid = /^https?:\/\/\S+$/.test(trimmed) && (trimmed === initialURL || !takenURLs.includes(trimmed));
+  const urlError = storeURLError(url, initialURL, takenURLs);
+  const urlErrorText =
+    urlError === 'duplicate'
+      ? t('StoreSelect.url_duplicate')
+      : urlError === 'invalid' && url
+        ? t('StoreSelect.url_invalid')
+        : undefined;
   return (
     <ConfirmModal
       strTitle={title}
-      bOKDisabled={!valid}
+      bOKDisabled={urlError !== null}
       closeModal={closeModal}
       onOK={() => {
         onSave(trimmed, name.trim());
         closeModal?.();
       }}
     >
-      <TextField label={t('StoreSelect.url_label')} value={url} onChange={(e) => setURL(e.target.value)} />
+      <TextField
+        label={t('StoreSelect.url_label')}
+        description={urlErrorText}
+        value={url}
+        onChange={(e) => setURL(e.target.value)}
+      />
       <TextField
         label={t('StoreSelect.name_label')}
         placeholder={trimmed ? storeLabel(trimmed) : ''}
         value={name}
         onChange={(e) => setName(e.target.value.slice(0, MAX_STORE_NAME_LENGTH))}
       />
+    </ConfirmModal>
+  );
+};
+
+const RemoveStoreModal: FC<{
+  name: string;
+  url: string;
+  onRemove(): void;
+  closeModal?(): void;
+}> = ({ name, url, onRemove, closeModal }) => {
+  const { t } = useTranslation();
+  return (
+    <ConfirmModal
+      strTitle={t('StoreSelect.remove_store_title', { name, interpolation: { escapeValue: false } })}
+      strOKButtonText={t('StoreSelect.remove_store_button')}
+      bDestructiveWarning
+      closeModal={closeModal}
+      onOK={() => {
+        onRemove();
+        closeModal?.();
+      }}
+    >
+      <div style={{ overflowWrap: 'anywhere' }}>
+        {t('StoreSelect.remove_store_desc', { url, interpolation: { escapeValue: false } })}
+      </div>
     </ConfirmModal>
   );
 };
@@ -125,10 +167,24 @@ const StoreList: FC<{
       onRemove:
         urls.length > minimum
           ? () => {
-              addButton.current?.focus();
-              onChange(
-                urls.filter((other) => other !== url),
-                updateStoreNames(storeNames, url, null),
+              let confirmed = false;
+              const modal = showModal(
+                <RemoveStoreModal
+                  name={storeLabel(url, storeNames)}
+                  url={url}
+                  onRemove={() => {
+                    confirmed = true;
+                    addButton.current?.focus();
+                    onChange(
+                      urls.filter((other) => other !== url),
+                      updateStoreNames(storeNames, url, null),
+                    );
+                  }}
+                />,
+              );
+              modal.ClosedPromise.then(
+                () => confirmed && addButton.current?.focus(),
+                () => confirmed && addButton.current?.focus(),
               );
             }
           : undefined,
