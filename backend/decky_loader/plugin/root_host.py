@@ -58,7 +58,9 @@ SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 class RootHostError(Exception):
-    pass
+    def __init__(self, message: str, *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 def _check_entry(info: os.stat_result, owner_uid: int, relative: str) -> None:
@@ -548,7 +550,10 @@ class Host:
                 raise RootHostError("request must be a JSON object")
             return self.handle(cast(dict[str, Any], request))
         except (RootHostError, OSError, ValueError, KeyError, TypeError) as error:
-            return {"ok": False, "error": str(error)}
+            response: dict[str, Any] = {"ok": False, "error": str(error)}
+            if isinstance(error, RootHostError) and error.code is not None:
+                response["code"] = error.code
+            return response
 
     # Requests
 
@@ -562,6 +567,8 @@ class Host:
             return self.list_plugins()
         if operation == "start":
             return self.start(request)
+        if operation == "check_password":
+            return self.check_password(request)
         if operation == "install":
             return self.install(request)
         if operation == "commit_install":
@@ -617,7 +624,7 @@ class Host:
             version = get_loader_version()
         except Exception:
             version = None
-        return {"ok": True, "op": "hello", "protocol": PROTOCOL, "version": version, "pid": os.getpid(), "updating": updating}
+        return {"ok": True, "op": "hello", "protocol": PROTOCOL, "version": version, "pid": os.getpid(), "updating": updating, "password_check": True}
 
     # Runtime updates
 
@@ -704,14 +711,7 @@ class Host:
         if any(running == directory for running, _ in self.directories.values()):
             raise RootHostError(f"{directory} is running; stop it first")
         # The password is the only approval: any download with its SHA-256 may be installed.
-        wait = self.password_retry_at - time.monotonic()
-        if wait > 0:
-            raise RootHostError(f"wait {math.ceil(wait)} seconds after a wrong sudo password")
-        try:
-            _check_password(self.config, request.get("password"))
-        except RootHostError:
-            self.password_retry_at = time.monotonic() + _PASSWORD_RETRY_SECONDS
-            raise
+        self._verify_password(request)
         self._commit_pending_install(directory)
         archive = _download(artifact, _MAX_ARCHIVE_BYTES)
         if hashlib.sha256(archive).hexdigest() != sha256:
@@ -772,6 +772,25 @@ class Host:
         if transaction is not None:
             response["transaction"] = transaction
         return response
+
+    def _verify_password(self, request: dict[str, Any]) -> None:
+        wait = self.password_retry_at - time.monotonic()
+        if wait > 0:
+            raise RootHostError(
+                f"wait {math.ceil(wait)} seconds after a wrong sudo password",
+                code="password_wait",
+            )
+        try:
+            _check_password(self.config, request.get("password"))
+        except RootHostError as error:
+            self.password_retry_at = time.monotonic() + _PASSWORD_RETRY_SECONDS
+            if str(error) == "wrong sudo password":
+                raise RootHostError("wrong sudo password", code="wrong_password") from error
+            raise
+
+    def check_password(self, request: dict[str, Any]) -> dict[str, Any]:
+        self._verify_password(request)
+        return {"ok": True, "op": "password_checked"}
 
     def _pending_install(
         self, request: dict[str, Any],

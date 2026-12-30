@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::{
     io::AsyncWriteExt,
-    sync::{Mutex, oneshot},
+    sync::{Mutex, mpsc, oneshot},
 };
 use uuid::Uuid;
 use zip::ZipArchive;
@@ -19,6 +19,7 @@ use zip::ZipArchive;
 use crate::{
     backend::{Backend, RpcError, dedupe_names},
     platform, plugin_testing,
+    root_host::PasswordCheckFailure,
     workers::WorkerError,
 };
 
@@ -237,10 +238,55 @@ struct PluginCandidate {
 /// How long a root install waits for the user to answer the confirmation box.
 const ROOT_CONFIRM_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
 
+enum PasswordCheck {
+    Accepted,
+    Rejected(RpcError),
+    Failed(RpcError),
+}
+
+enum RootPromptAnswer {
+    Accepted(String),
+    Cancelled,
+    Failed(RpcError),
+}
+
+struct PromptSubmission {
+    password: String,
+    reply: oneshot::Sender<Result<(), RpcError>>,
+}
+
+struct PromptEntry {
+    submissions: mpsc::UnboundedSender<PromptSubmission>,
+    checking: bool,
+}
+
 /// Root installs and updates that wait for the user to confirm them in the UI
 /// with the sudo password.
 struct RootPrompts {
-    waiting: Mutex<HashMap<String, oneshot::Sender<Option<String>>>>,
+    waiting: Mutex<HashMap<String, PromptEntry>>,
+}
+
+fn ended_prompt_error(id: &str) -> RpcError {
+    RpcError::Error {
+        name: "Cancelled".into(),
+        message: format!("The root plugin prompt {id} has ended"),
+        traceback: None,
+    }
+}
+
+fn clone_rpc_error(error: &RpcError) -> RpcError {
+    match error {
+        RpcError::Error {
+            name,
+            message,
+            traceback,
+        } => RpcError::Error {
+            name: name.clone(),
+            message: message.clone(),
+            traceback: traceback.clone(),
+        },
+        RpcError::Stopped => RpcError::Stopped,
+    }
 }
 
 impl RootPrompts {
@@ -250,27 +296,127 @@ impl RootPrompts {
         }
     }
 
-    /// Registers a prompt, lets `show` display it, and waits for the password.
-    /// A refusal, or no answer within `limit`, gives `None`.
-    async fn ask(&self, limit: std::time::Duration, show: impl FnOnce(&str)) -> Option<String> {
+    /// Registers a prompt, checks each submitted password, and keeps the same
+    /// prompt open after a rejected password. Cancel, failure or expiry ends it.
+    async fn ask<F, Fut>(
+        &self,
+        limit: std::time::Duration,
+        show: impl FnOnce(&str),
+        mut verify: F,
+    ) -> RootPromptAnswer
+    where
+        F: FnMut(String) -> Fut,
+        Fut: Future<Output = PasswordCheck>,
+    {
         let id = Uuid::new_v4().to_string();
-        let (sender, receiver) = oneshot::channel();
-        self.waiting.lock().await.insert(id.clone(), sender);
+        let (sender, mut receiver) = mpsc::unbounded_channel();
+        self.waiting.lock().await.insert(
+            id.clone(),
+            PromptEntry {
+                submissions: sender,
+                checking: false,
+            },
+        );
         show(&id);
-        let answer = tokio::time::timeout(limit, receiver).await;
+        let deadline = tokio::time::Instant::now() + limit;
+        let outcome = loop {
+            let submission = match tokio::time::timeout_at(deadline, receiver.recv()).await {
+                Ok(Some(submission)) => submission,
+                _ => break RootPromptAnswer::Cancelled,
+            };
+            let PromptSubmission { password, reply } = submission;
+            let check = verify(password.clone()).await;
+            match check {
+                PasswordCheck::Accepted => {
+                    // Removing the prompt decides between this answer and a cancel at the same time.
+                    let active = self.waiting.lock().await.remove(&id).is_some();
+                    if active && tokio::time::Instant::now() < deadline {
+                        let _ = reply.send(Ok(()));
+                        break RootPromptAnswer::Accepted(password);
+                    }
+                    let _ = reply.send(Err(ended_prompt_error(&id)));
+                    break RootPromptAnswer::Cancelled;
+                }
+                PasswordCheck::Rejected(error) => {
+                    let active = self.waiting.lock().await.contains_key(&id);
+                    if !active || tokio::time::Instant::now() >= deadline {
+                        let _ = reply.send(Err(ended_prompt_error(&id)));
+                        break RootPromptAnswer::Cancelled;
+                    }
+                    if let Some(entry) = self.waiting.lock().await.get_mut(&id) {
+                        entry.checking = false;
+                    }
+                    let _ = reply.send(Err(error));
+                }
+                PasswordCheck::Failed(error) => {
+                    let active = self.waiting.lock().await.remove(&id).is_some();
+                    let _ = reply.send(Err(clone_rpc_error(&error)));
+                    if active {
+                        break RootPromptAnswer::Failed(error);
+                    }
+                    break RootPromptAnswer::Cancelled;
+                }
+            }
+        };
         self.waiting.lock().await.remove(&id);
-        answer.ok().and_then(Result::ok).flatten()
+        outcome
     }
 
-    async fn answer(&self, id: &str, password: Option<String>) -> Result<(), RpcError> {
-        let sender = self
-            .waiting
+    /// Older root hosts check the password only in `install`, so they keep the
+    /// one-answer prompt.
+    async fn ask_once(
+        &self,
+        limit: std::time::Duration,
+        show: impl FnOnce(&str),
+    ) -> Option<String> {
+        let id = Uuid::new_v4().to_string();
+        let (sender, mut receiver) = mpsc::unbounded_channel();
+        self.waiting.lock().await.insert(
+            id.clone(),
+            PromptEntry {
+                submissions: sender,
+                checking: false,
+            },
+        );
+        show(&id);
+        let answer = tokio::time::timeout(limit, receiver.recv()).await;
+        self.waiting.lock().await.remove(&id);
+        match answer {
+            Ok(Some(PromptSubmission { password, reply })) => {
+                let _ = reply.send(Ok(()));
+                Some(password)
+            }
+            _ => None,
+        }
+    }
+
+    async fn answer(&self, id: &str, password: String) -> Result<(), RpcError> {
+        let submissions = {
+            let mut waiting = self.waiting.lock().await;
+            let entry = waiting
+                .get_mut(id)
+                .ok_or_else(|| RpcError::invalid(format!("Unknown root plugin prompt {id}")))?;
+            if entry.checking {
+                return Err(RpcError::invalid(format!(
+                    "The root plugin prompt {id} is already checking a password"
+                )));
+            }
+            entry.checking = true;
+            entry.submissions.clone()
+        };
+        let (reply, outcome) = oneshot::channel();
+        submissions
+            .send(PromptSubmission { password, reply })
+            .map_err(|_| RpcError::invalid(format!("Unknown root plugin prompt {id}")))?;
+        outcome.await.map_err(|_| ended_prompt_error(id))?
+    }
+
+    async fn cancel(&self, id: &str) -> Result<(), RpcError> {
+        self.waiting
             .lock()
             .await
             .remove(id)
             .ok_or_else(|| RpcError::invalid(format!("Unknown root plugin prompt {id}")))?;
-        // The install may have given up already; then there is nobody to tell.
-        let _ = sender.send(password);
         Ok(())
     }
 }
@@ -493,15 +639,15 @@ impl PluginManager {
     async fn answer_root_prompt(&self, args: &[Value], confirmed: bool) -> Result<Value, RpcError> {
         // Confirm sends the prompt id and the sudo password; cancel sends only the id.
         exact(args, if confirmed { 2 } else { 1 })?;
-        let password = if confirmed {
-            Some(string(args, 1)?.to_owned())
+        let id = string(args, 0)?;
+        if confirmed {
+            self.root_prompts
+                .answer(id, string(args, 1)?.to_owned())
+                .await?;
         } else {
-            None
-        };
-        self.root_prompts
-            .answer(string(args, 0)?, password)
-            .await
-            .map(|_| Value::Null)
+            self.root_prompts.cancel(id).await?;
+        }
+        Ok(Value::Null)
     }
 
     async fn install_one(
@@ -610,28 +756,69 @@ impl PluginManager {
                 .and_then(|url| url.host_str().map(str::to_owned))
                 .unwrap_or_default();
             // Every root install or update needs the sudo password in the UI.
-            let password = self
-                .root_prompts
-                .ask(ROOT_CONFIRM_TIMEOUT, |id| {
-                    backend.emit(
-                        "loader/root_plugin_install_prompt",
-                        vec![
-                            Value::String(installed_name.clone()),
-                            Value::String(request.version.clone()),
-                            Value::String(id.to_owned()),
-                            Value::from(request.install_type),
-                            Value::String(artifact_host),
-                            // The box closes itself before the install gives up waiting.
-                            Value::from(ROOT_CONFIRM_TIMEOUT.as_secs()),
-                        ],
-                    );
-                })
-                .await
-                .ok_or_else(|| {
-                    RpcError::failure(format!(
+            let host = backend.registry.root_host().await.map_err(worker_error)?;
+            let show_prompt = |id: &str| {
+                backend.emit(
+                    "loader/root_plugin_install_prompt",
+                    vec![
+                        Value::String(installed_name.clone()),
+                        Value::String(request.version.clone()),
+                        Value::String(id.to_owned()),
+                        Value::from(request.install_type),
+                        Value::String(artifact_host.clone()),
+                        // The box closes itself before the install gives up waiting.
+                        Value::from(ROOT_CONFIRM_TIMEOUT.as_secs()),
+                    ],
+                );
+            };
+            let answer = if host.can_check_password() {
+                let verify_host = host.clone();
+                let failure_name = installed_name.clone();
+                self.root_prompts
+                    .ask(ROOT_CONFIRM_TIMEOUT, show_prompt, move |password| {
+                        let host = verify_host.clone();
+                        let failure_name = failure_name.clone();
+                        async move {
+                            match host.check_password(&password).await {
+                                Ok(()) => PasswordCheck::Accepted,
+                                Err(PasswordCheckFailure::WrongPassword(message)) => {
+                                    PasswordCheck::Rejected(RpcError::Error {
+                                        name: "WrongPassword".into(),
+                                        message,
+                                        traceback: None,
+                                    })
+                                }
+                                Err(PasswordCheckFailure::Wait(message)) => {
+                                    PasswordCheck::Rejected(RpcError::Error {
+                                        name: "PasswordWait".into(),
+                                        message,
+                                        traceback: None,
+                                    })
+                                }
+                                Err(PasswordCheckFailure::Failed(message)) => {
+                                    PasswordCheck::Failed(RpcError::failure(format!(
+                                        "Could not install {failure_name}: {message}"
+                                    )))
+                                }
+                            }
+                        }
+                    })
+                    .await
+            } else {
+                self.root_prompts
+                    .ask_once(ROOT_CONFIRM_TIMEOUT, show_prompt)
+                    .await
+                    .map_or(RootPromptAnswer::Cancelled, RootPromptAnswer::Accepted)
+            };
+            let password = match answer {
+                RootPromptAnswer::Accepted(password) => password,
+                RootPromptAnswer::Cancelled => {
+                    return Err(RpcError::failure(format!(
                         "Installation of {installed_name} was cancelled: it needs root and was not confirmed"
-                    ))
-                })?;
+                    )));
+                }
+                RootPromptAnswer::Failed(error) => return Err(error),
+            };
             save_testing_record(backend, request).await?;
             self.install_root_plugin(
                 backend,
@@ -2423,30 +2610,222 @@ with (home / "stops").open("a") as log:
         backend.registry.shutdown().await;
     }
 
-    #[tokio::test]
-    async fn root_install_continues_only_with_a_password() {
-        let prompts = std::sync::Arc::new(RootPrompts::new());
-        let long = std::time::Duration::from_secs(30);
-        for answer in [Some("secret".to_owned()), None] {
-            let (shown_sender, shown) = oneshot::channel::<String>();
-            let waiter = {
-                let prompts = prompts.clone();
-                tokio::spawn(async move {
-                    prompts
-                        .ask(long, |id| shown_sender.send(id.to_owned()).unwrap())
-                        .await
-                })
-            };
-            let id = shown.await.unwrap();
-            prompts.answer(&id, answer.clone()).await.unwrap();
-            assert_eq!(waiter.await.unwrap(), answer);
-            // A prompt can be answered only once.
-            assert!(prompts.answer(&id, Some("again".to_owned())).await.is_err());
+    fn error_name(error: &RpcError) -> &str {
+        match error {
+            RpcError::Error { name, .. } => name,
+            RpcError::Stopped => "Stopped",
         }
+    }
 
-        let unanswered = prompts
-            .ask(std::time::Duration::from_millis(20), |_| {})
-            .await;
+    fn wrong_password() -> PasswordCheck {
+        PasswordCheck::Rejected(RpcError::Error {
+            name: "WrongPassword".into(),
+            message: "wrong sudo password".into(),
+            traceback: None,
+        })
+    }
+
+    #[tokio::test]
+    async fn wrong_then_correct_password_gives_one_install() {
+        let prompts = Arc::new(RootPrompts::new());
+        let attempts = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let attempts_for_verify = attempts.clone();
+        let (shown_sender, shown) = oneshot::channel::<String>();
+        let waiter = {
+            let prompts = prompts.clone();
+            tokio::spawn(async move {
+                prompts
+                    .ask(
+                        Duration::from_secs(30),
+                        |id| shown_sender.send(id.to_owned()).unwrap(),
+                        move |password| {
+                            let attempts = attempts_for_verify.clone();
+                            async move {
+                                attempts.lock().unwrap().push(password.clone());
+                                if password == "wrong" {
+                                    wrong_password()
+                                } else {
+                                    PasswordCheck::Accepted
+                                }
+                            }
+                        },
+                    )
+                    .await
+            })
+        };
+        let id = shown.await.unwrap();
+        let wrong = prompts.answer(&id, "wrong".into()).await.unwrap_err();
+        assert_eq!(error_name(&wrong), "WrongPassword");
+        prompts.answer(&id, "right".into()).await.unwrap();
+        match waiter.await.unwrap() {
+            RootPromptAnswer::Accepted(password) => assert_eq!(password, "right"),
+            _ => panic!("the accepted password must finish the prompt"),
+        }
+        assert_eq!(*attempts.lock().unwrap(), ["wrong", "right"]);
+        assert!(prompts.answer(&id, "again".into()).await.is_err());
+        assert!(prompts.waiting.lock().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn double_submit_while_checking_is_refused() {
+        let prompts = Arc::new(RootPrompts::new());
+        let started = Arc::new(tokio::sync::Notify::new());
+        let gate = Arc::new(tokio::sync::Semaphore::new(0));
+        let checks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (shown_sender, shown) = oneshot::channel::<String>();
+        let waiter = {
+            let prompts = prompts.clone();
+            let started = started.clone();
+            let gate = gate.clone();
+            let checks = checks.clone();
+            tokio::spawn(async move {
+                prompts
+                    .ask(
+                        Duration::from_secs(30),
+                        |id| shown_sender.send(id.to_owned()).unwrap(),
+                        move |_password| {
+                            let started = started.clone();
+                            let gate = gate.clone();
+                            let checks = checks.clone();
+                            async move {
+                                checks.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                                started.notify_one();
+                                let permit = gate.acquire().await.unwrap();
+                                permit.forget();
+                                PasswordCheck::Accepted
+                            }
+                        },
+                    )
+                    .await
+            })
+        };
+        let id = shown.await.unwrap();
+        let first = {
+            let prompts = prompts.clone();
+            let id = id.clone();
+            tokio::spawn(async move { prompts.answer(&id, "secret".into()).await })
+        };
+        started.notified().await;
+        let second = prompts.answer(&id, "secret".into()).await.unwrap_err();
+        assert_eq!(error_name(&second), "ValueError");
+        assert!(second.message().contains("already checking"));
+        gate.add_permits(1);
+        first.await.unwrap().unwrap();
+        match waiter.await.unwrap() {
+            RootPromptAnswer::Accepted(password) => assert_eq!(password, "secret"),
+            _ => panic!("the first password must be accepted"),
+        }
+        assert_eq!(checks.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn cancel_and_expiry_end_a_prompt_while_waiting_for_a_retry() {
+        let prompts = Arc::new(RootPrompts::new());
+        let (shown_sender, shown) = oneshot::channel::<String>();
+        let waiter = {
+            let prompts = prompts.clone();
+            tokio::spawn(async move {
+                prompts
+                    .ask(
+                        Duration::from_secs(30),
+                        |id| shown_sender.send(id.to_owned()).unwrap(),
+                        |_| async { wrong_password() },
+                    )
+                    .await
+            })
+        };
+        let id = shown.await.unwrap();
+        assert_eq!(
+            error_name(&prompts.answer(&id, "wrong".into()).await.unwrap_err()),
+            "WrongPassword"
+        );
+        prompts.cancel(&id).await.unwrap();
+        assert!(matches!(waiter.await.unwrap(), RootPromptAnswer::Cancelled));
+        assert!(prompts.answer(&id, "right".into()).await.is_err());
+        assert!(prompts.waiting.lock().await.is_empty());
+
+        let (shown_sender, shown) = oneshot::channel::<String>();
+        let waiter = {
+            let prompts = prompts.clone();
+            tokio::spawn(async move {
+                prompts
+                    .ask(
+                        Duration::from_millis(500),
+                        |id| shown_sender.send(id.to_owned()).unwrap(),
+                        |_| async { wrong_password() },
+                    )
+                    .await
+            })
+        };
+        let id = shown.await.unwrap();
+        assert_eq!(
+            error_name(&prompts.answer(&id, "wrong".into()).await.unwrap_err()),
+            "WrongPassword"
+        );
+        let expired = tokio::time::timeout(Duration::from_secs(2), waiter)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(expired, RootPromptAnswer::Cancelled));
+        assert!(prompts.answer(&id, "right".into()).await.is_err());
+        assert!(prompts.waiting.lock().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn non_password_host_failure_ends_the_prompt() {
+        let prompts = Arc::new(RootPrompts::new());
+        let (shown_sender, shown) = oneshot::channel::<String>();
+        let waiter = {
+            let prompts = prompts.clone();
+            tokio::spawn(async move {
+                prompts
+                    .ask(
+                        Duration::from_secs(30),
+                        |id| shown_sender.send(id.to_owned()).unwrap(),
+                        |_| async {
+                            PasswordCheck::Failed(RpcError::failure(
+                                "Could not install Tools: the root plugin host refused the request: sudo did not answer the password check",
+                            ))
+                        },
+                    )
+                    .await
+            })
+        };
+        let id = shown.await.unwrap();
+        let error = prompts.answer(&id, "secret".into()).await.unwrap_err();
+        assert_ne!(error_name(&error), "WrongPassword");
+        assert!(error.message().contains("sudo did not answer"));
+        match waiter.await.unwrap() {
+            RootPromptAnswer::Failed(error) => {
+                assert_ne!(error_name(&error), "WrongPassword");
+                assert!(error.message().contains("sudo did not answer"));
+            }
+            _ => panic!("a host failure must end the prompt"),
+        }
+        assert!(prompts.answer(&id, "secret".into()).await.is_err());
+        assert!(prompts.waiting.lock().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn old_host_prompt_accepts_one_password_and_times_out_without_one() {
+        let prompts = Arc::new(RootPrompts::new());
+        let (shown_sender, shown) = oneshot::channel::<String>();
+        let waiter = {
+            let prompts = prompts.clone();
+            tokio::spawn(async move {
+                prompts
+                    .ask_once(Duration::from_secs(30), |id| {
+                        shown_sender.send(id.to_owned()).unwrap()
+                    })
+                    .await
+            })
+        };
+        let id = shown.await.unwrap();
+        prompts.answer(&id, "secret".into()).await.unwrap();
+        assert_eq!(waiter.await.unwrap().as_deref(), Some("secret"));
+        assert!(prompts.answer(&id, "again".into()).await.is_err());
+
+        let unanswered = prompts.ask_once(Duration::from_millis(20), |_| {}).await;
         assert!(unanswered.is_none(), "no answer must count as a refusal");
         assert!(prompts.waiting.lock().await.is_empty());
     }

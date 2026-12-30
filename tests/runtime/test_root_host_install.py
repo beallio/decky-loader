@@ -140,6 +140,55 @@ class InstallRequestTest(unittest.TestCase):
             **extra,
         }
 
+    def test_check_password_reports_wrong_password_then_the_host_delay(self) -> None:
+        host = self.host()
+        with mock.patch.object(
+            root_host, "_check_password", side_effect=root_host.RootHostError("wrong sudo password"),
+        ):
+            wrong = host.handle_line(b'{"op":"check_password","password":"wrong"}')
+        self.assertFalse(wrong["ok"])
+        self.assertEqual(wrong["error"], "wrong sudo password")
+        self.assertEqual(wrong["code"], "wrong_password")
+
+        with mock.patch.object(root_host, "_check_password") as check:
+            delayed = host.handle_line(b'{"op":"check_password","password":"right"}')
+        self.assertFalse(delayed["ok"])
+        self.assertEqual(delayed["code"], "password_wait")
+        self.assertIn("after a wrong sudo password", delayed["error"])
+        check.assert_not_called()
+
+        host.password_retry_at = 0.0
+        with mock.patch.object(root_host, "_check_password") as check:
+            accepted = host.handle_line(b'{"op":"check_password","password":"right"}')
+        self.assertEqual(accepted, {"ok": True, "op": "password_checked"})
+        check.assert_called_once_with(host.config, "right")
+
+    def test_check_password_keeps_other_failures_apart_from_wrong_password(self) -> None:
+        host = self.host()
+        with mock.patch.object(
+            root_host,
+            "_check_password",
+            side_effect=root_host.RootHostError("sudo did not answer the password check"),
+        ):
+            failed = host.handle_line(b'{"op":"check_password","password":"secret"}')
+        self.assertFalse(failed["ok"])
+        self.assertIn("sudo did not answer", failed["error"])
+        self.assertNotIn("code", failed)
+
+    def test_install_reports_a_wrong_password_code_and_keeps_the_retry_delay(self) -> None:
+        host = self.host()
+        with mock.patch.object(
+            root_host, "_check_password", side_effect=root_host.RootHostError("wrong sudo password"),
+        ):
+            wrong = host.handle_line(json.dumps(self.install_request()).encode())
+        self.assertFalse(wrong["ok"])
+        self.assertEqual(wrong["code"], "wrong_password")
+        with mock.patch.object(root_host, "_check_password") as check:
+            delayed = host.handle_line(json.dumps(self.install_request()).encode())
+        self.assertFalse(delayed["ok"])
+        self.assertEqual(delayed["code"], "password_wait")
+        check.assert_not_called()
+
     def install_with_mocks(
         self, host: root_host.Host, request: dict[str, Any], tree_hashes: list[str],
     ) -> dict[str, Any]:

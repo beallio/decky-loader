@@ -914,6 +914,15 @@ mod tests {
             .await
             .unwrap();
         setup.publish(1, SHA1, &["root"]);
+        // Without root support the install stops before it asks for the password.
+        setup.request(1, SHA1).await.unwrap();
+        let id = setup.window("loader/add_plugin_install_prompt")[2].clone();
+        let refused = setup.call("confirm_plugin_install", vec![id]).await;
+        assert!(refused.unwrap_err().message().contains("needs root"));
+        assert_eq!(setup.records().await, earlier);
+
+        let host = crate::root_host::tests::old_host().await;
+        setup.backend.registry.use_root_host(host).await;
         setup.request(1, SHA1).await.unwrap();
         let id = setup.window("loader/add_plugin_install_prompt")[2].clone();
         let mut events = setup.events.resubscribe();
