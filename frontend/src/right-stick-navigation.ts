@@ -1,17 +1,21 @@
 import { GamepadButton } from '@decky/ui';
 
-import { DeckyState } from './components/DeckyState';
 import Logger from './logger';
 import { DirectionPayload, SessionMode, SteamUILike, createRightStickController } from './rightStickNavigationLogic';
+import { createToggleSetting } from './toggleSetting';
 import { getSetting, setSetting } from './utils/settings';
 
 const SETTING_KEY = 'rightStickNavigation';
 
 export class RightStickNavigationService extends Logger {
   private controller: ReturnType<typeof createRightStickController>;
-  private generation = 0;
+  readonly setting = createToggleSetting(
+    () => getSetting(SETTING_KEY, false),
+    (enabled) => setSetting(SETTING_KEY, enabled),
+    (enabled) => this.apply(enabled),
+  );
 
-  constructor(private deckyState: DeckyState) {
+  constructor() {
     super('RightStickNavigationService');
     this.controller = createRightStickController({
       buttons: {
@@ -48,35 +52,16 @@ export class RightStickNavigationService extends Logger {
     });
   }
 
-  async init() {
-    const gen = ++this.generation;
-    const enabled = await getSetting<boolean>(SETTING_KEY, false);
-    if (gen !== this.generation) return;
-    this.apply(Boolean(enabled));
-  }
-
-  async setEnabled(enabled: boolean) {
-    const gen = ++this.generation;
-    const normalized = Boolean(enabled);
-    this.deckyState.setRightStickNavigation(normalized);
-    if (!normalized) {
-      this.controller.stop();
-      await setSetting(SETTING_KEY, false);
-      return;
-    }
-    await setSetting(SETTING_KEY, true);
-    if (gen === this.generation) {
-      this.controller.start();
-    }
+  init() {
+    return this.setting.load();
   }
 
   deinit() {
-    this.generation++;
+    this.setting.invalidate();
     this.controller.stop();
   }
 
   private apply(enabled: boolean) {
-    this.deckyState.setRightStickNavigation(enabled);
     if (enabled) {
       this.controller.start();
     } else {

@@ -1,4 +1,5 @@
 import { DialogBody, DialogControlsSection, DialogControlsSectionHeader, Field, ToggleField } from '@decky/ui';
+import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSetting } from '../../../../utils/hooks/useSetting';
@@ -16,7 +17,9 @@ export default function GeneralSettings({
   isDeveloper: boolean;
   setIsDeveloper: (val: boolean) => void;
 }) {
-  const { versionInfo, sortPlugins, setSortPlugins, rightStickNavigation } = useDeckyState();
+  const { versionInfo, sortPlugins, setSortPlugins } = useDeckyState();
+  const rightStick = DeckyPluginLoader.rightStickNavigationService.setting;
+  const navigation = useSyncExternalStore(rightStick.subscribe, rightStick.getSnapshot);
   const [_, setSortPluginsSetting] = useSetting<boolean>('sortPlugins', false);
   const { t } = useTranslation();
 
@@ -57,11 +60,21 @@ export default function GeneralSettings({
         />
         <ToggleField
           label={t('SettingsGeneralIndex.right_stick_navigation.label')}
-          description={t('SettingsGeneralIndex.right_stick_navigation.desc')}
-          checked={rightStickNavigation}
-          onChange={(toggleValue) => {
-            void DeckyPluginLoader.rightStickNavigationService.setEnabled(toggleValue);
-          }}
+          description={
+            <span>
+              {t('SettingsGeneralIndex.right_stick_navigation.desc')}
+              {navigation.error && (
+                <span role="alert" style={{ display: 'block', color: UI_COLORS.danger }}>
+                  {navigation.error === 'read'
+                    ? t('SettingsGeneralIndex.right_stick_navigation.read_failed')
+                    : t('SettingsGeneralIndex.right_stick_navigation.save_failed')}
+                </span>
+              )}
+            </span>
+          }
+          checked={navigation.value}
+          disabled={navigation.pending}
+          onChange={rightStick.save}
         />
       </DialogControlsSection>
       <DialogControlsSection>

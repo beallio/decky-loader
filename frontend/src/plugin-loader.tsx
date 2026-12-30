@@ -88,7 +88,7 @@ class PluginLoader extends Logger {
   public frozenPluginsService = new FrozenPluginService(this.deckyState);
   public hiddenPluginsService = new HiddenPluginsService(this.deckyState);
   public notificationService = new NotificationService(this.deckyState);
-  public rightStickNavigationService = new RightStickNavigationService(this.deckyState);
+  public rightStickNavigationService = new RightStickNavigationService();
 
   private reloadLock: boolean = false;
   // stores a list of plugin names which requested to be reloaded

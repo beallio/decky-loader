@@ -231,7 +231,9 @@
         "disable_backups": {
             "desc1": "Skips creating ~/decky-user-backups archives during desktop and command-line installs and updates. Existing archives are not deleted.",
             "desc2": "You will not have an automatic archive of your plugins and settings if an install goes wrong.",
-            "label": "Disable Installer Backups"
+            "label": "Disable Installer Backups",
+            "read_failed": "Could not read the backup setting. The switch may not show the saved value.",
+            "save_failed": "Could not save the backup setting. Try again."
         },
         "header": "Other",
         "react_devtools": {
@@ -240,13 +242,15 @@
             "label": "Enable React DevTools"
         },
         "third_party_plugins": {
-            "button_install": "Install",
+            "button_review": "Review Plugin",
             "button_url": "Enter URL",
             "button_zip": "Browse",
+            "checking": "Downloading and checking plugin…",
             "header": "Third-Party Plugins",
             "label_desc": "URL",
             "label_url": "Install Plugin from URL",
             "label_zip": "Install Plugin from ZIP File",
+            "url_failed": "Could not open the plugin URL",
             "zip_failed": "Could not open the plugin ZIP"
         },
         "valve_internal": {
@@ -279,7 +283,9 @@
         },
         "right_stick_navigation": {
             "desc": "Use the right stick to navigate Steam menus and Decky",
-            "label": "Right-stick navigation"
+            "label": "Right-stick navigation",
+            "read_failed": "Could not read the right-stick setting. The switch may not show the saved value.",
+            "save_failed": "Could not save the right-stick setting. Try again."
         },
         "sort_plugins": {
             "label": "Sort plugins alphabetically"
