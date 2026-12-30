@@ -9,7 +9,6 @@ import {
   Spinner,
   footerClasses,
   showModal,
-  tabsClasses,
 } from '@decky/ui';
 import { CSSProperties, FC, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,11 +32,7 @@ import RootInfoModal from '../modals/RootInfoModal';
 import { scrollFocusedCard, scrollParent } from './cardScroll';
 
 // Steam's class maps can be missing on some client builds.
-const SCROLL_CLASSES = {
-  tabPage: tabsClasses?.GamepadTabbedPage,
-  tabHeader: tabsClasses?.TabHeaderRowWrapper,
-  footers: [footerClasses?.QuickAccessFooter, footerClasses?.FooterLegend, footerClasses?.BasicFooter],
-};
+const FOOTER_CLASSES = [footerClasses?.QuickAccessFooter, footerClasses?.FooterLegend, footerClasses?.BasicFooter];
 
 interface PluginCardProps {
   storePlugin: MergedStorePlugin;
@@ -86,7 +81,7 @@ const PluginCard: FC<PluginCardProps & { initial: boolean }> = ({ initial, ...pr
         const view = card.ownerDocument.defaultView;
         if (!view) return;
         const align = () => {
-          if (card.isConnected) scrollFocusedCard(card, control, SCROLL_CLASSES);
+          if (card.isConnected) scrollFocusedCard(card, control, FOOTER_CLASSES);
         };
         align();
         view.cancelAnimationFrame(frame.current);

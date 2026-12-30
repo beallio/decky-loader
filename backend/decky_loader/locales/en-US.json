@@ -371,10 +371,6 @@
             "age": "Store list updated {{when}}",
             "next": "automatic refresh {{when}}"
         },
-        "store_contrib": {
-            "desc": "If you would like to contribute to the Decky Plugin Store, check the SteamDeckHomebrew/decky-plugin-template repository on GitHub. Information on development and distribution is available in the README.",
-            "label": "Contributing"
-        },
         "store_count_filtered_one": "Showing {{shown}} of {{count}} plugin",
         "store_count_filtered_other": "Showing {{shown}} of {{count}} plugins",
         "store_count_one": "1 plugin",
@@ -406,24 +402,17 @@
             "label": "Sort",
             "label_def": "Last Updated (Newest)"
         },
-        "store_source": {
-            "desc": "All plugin source code is available on SteamDeckHomebrew/decky-plugin-database repository on GitHub.",
-            "label": "Source Code"
-        },
         "store_stale": "Could not reach {{url}}. Showing its saved list from {{when}}.",
         "store_tabs": {
-            "about": "About",
             "alph_asce": "Alphabetical (Z to A)",
             "alph_desc": "Alphabetical (A to Z)",
             "date_asce": "Oldest First",
             "date_desc": "Newest First",
             "downloads_asce": "Least Downloaded First",
             "downloads_desc": "Most Downloaded First",
-            "title": "Browse",
             "updated_asce": "Least Recently Updated",
             "updated_desc": "Recently Updated"
         },
-        "store_testing_cta": "Please consider testing new plugins to help the Decky Loader team!",
         "store_testing_warning": {
             "desc": "You can use this store channel to test bleeding-edge plugin versions. Be sure to leave feedback on GitHub so the plugin can be updated for all users.",
             "label": "Welcome to the Testing Store Channel"

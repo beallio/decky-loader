@@ -1,4 +1,4 @@
-// Fork: keep a focused card's title below the Steam tab bar and its control above the footer.
+// Fork: keep a focused card's title below the page's top edge and its control above the footer.
 
 export interface CardScrollRects {
   titleTop: number;
@@ -6,12 +6,6 @@ export interface CardScrollRects {
   controlBottom: number;
   visibleTop: number;
   visibleBottom: number;
-}
-
-export interface CardScrollClasses {
-  tabPage: string;
-  tabHeader: string;
-  footers: readonly string[];
 }
 
 /** Positive scrolls the container down; show the title and focused control, scrolling only as needed. */
@@ -59,23 +53,14 @@ function footerTop(card: HTMLElement, classNames: readonly string[]): number | n
 }
 
 /** Scroll the card's container just enough to show its title and the focused control. */
-export function scrollFocusedCard(card: HTMLElement, control: Element | null, classes: CardScrollClasses): void {
+export function scrollFocusedCard(card: HTMLElement, control: Element | null, footers: readonly string[]): void {
   if (!card.isConnected) return;
   const container = scrollParent(card);
   const title = card.querySelector<HTMLElement>('.deckyStoreCardTitle');
   if (!container || !title) return;
   const containerRect = container.getBoundingClientRect();
-  let visibleTop = containerRect.top;
   let visibleBottom = containerRect.bottom;
-  if (classes.tabHeader) {
-    const page = classes.tabPage ? card.closest(`.${classes.tabPage}`) : null;
-    const header = page?.querySelector(`.${classes.tabHeader}`);
-    if (header) {
-      const rect = header.getBoundingClientRect();
-      if (rect.height > 0) visibleTop = Math.max(visibleTop, rect.bottom);
-    }
-  }
-  const footer = footerTop(card, classes.footers);
+  const footer = footerTop(card, footers);
   if (footer !== null && footer > containerRect.top) visibleBottom = Math.min(visibleBottom, footer);
   const titleRect = title.getBoundingClientRect();
   const controlRect = (control ?? card).getBoundingClientRect();
@@ -83,7 +68,7 @@ export function scrollFocusedCard(card: HTMLElement, control: Element | null, cl
     titleTop: titleRect.top,
     controlTop: controlRect.top,
     controlBottom: controlRect.bottom,
-    visibleTop,
+    visibleTop: containerRect.top,
     visibleBottom,
   });
   if (delta) container.scrollTop += delta;

@@ -83,6 +83,7 @@ SDK_OVERLAYS = (
     'frontend/src/components/settings/pages/plugin_list/index.tsx',
     'frontend/src/components/store/PluginCard.tsx',
     'frontend/src/components/store/cardScroll.ts',
+    'frontend/src/components/SteamScrollPanel.ts',
     'frontend/src/components/store/Store.tsx',
     'frontend/src/components/modals/RootInfoModal.tsx',
     'frontend/src/components/modals/PluginInstallModal.tsx',
@@ -110,6 +111,7 @@ SDK_OVERLAYS = (
     'frontend/src/utils/uiStyles.ts',
 )
 SDK_REMOVALS = (
+    'frontend/assets/plugin_store.png',
     'frontend/DeckyErrorBoundary.tsx',
     'frontend/ErrorBoundary.ts',
     'frontend/genClassMap.js',

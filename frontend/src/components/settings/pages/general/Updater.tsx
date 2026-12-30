@@ -4,13 +4,12 @@ import {
   Field,
   Focusable,
   ProgressBarWithInfo,
-  ScrollPanel,
   Spinner,
   findSP,
   gamepadDialogClasses,
   showModal,
 } from '@decky/ui';
-import { CSSProperties, FC, ReactNode, Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaExclamation } from 'react-icons/fa';
 
@@ -18,11 +17,10 @@ import { VerInfo, checkForUpdates, doUpdate } from '../../../../updater';
 import { UI_COLORS } from '../../../../utils/uiStyles';
 import { useDeckyState } from '../../../DeckyState';
 import InlinePatchNotes from '../../../patchnotes/InlinePatchNotes';
+import SteamScrollPanel from '../../../SteamScrollPanel';
 import WithSuspense from '../../../WithSuspense';
 
 const MarkdownRenderer = lazy(() => import('../../../Markdown'));
-// Fork: @decky/ui types only children; Steam's ScrollPanel forwards style to its scroll container.
-const SteamScrollPanel = ScrollPanel as FC<{ children?: ReactNode; style?: CSSProperties }>;
 
 function PatchNotesModal({ versionInfo, closeModal }: { versionInfo: VerInfo | null; closeModal?: () => {} }) {
   const SP = findSP();

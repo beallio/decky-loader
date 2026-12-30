@@ -1,22 +1,17 @@
 import {
   DialogButton,
   DialogLabel,
-  DialogSubHeader,
   Dropdown,
   DropdownOption,
   Focusable,
-  Navigation,
   SingleDropdownOption,
   SteamSpinner,
-  Tabs,
   TextField,
-  tabsClasses,
 } from '@decky/ui';
-import { Dispatch, FC, SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaSyncAlt, FaTimes } from 'react-icons/fa';
 
-import logo from '../../../assets/plugin_store.png';
 import Logger from '../../logger';
 import { SortDirections, SortOptions, getPluginList, getStoreSettings } from '../../store';
 import {
@@ -35,6 +30,7 @@ import { getSetting, setSetting } from '../../utils/settings';
 import { UI_COLORS } from '../../utils/uiStyles';
 import { useDeckyState } from '../DeckyState';
 import ExternalLink from '../ExternalLink';
+import SteamScrollPanel from '../SteamScrollPanel';
 import PluginCard from './PluginCard';
 
 const REPO_URL = 'https://github.com/beallio/decky-loader';
@@ -42,45 +38,23 @@ const REPO_LABEL = 'github.com/beallio/decky-loader';
 
 const logger = new Logger('Store');
 
-const StorePage: FC<{}> = () => {
-  const [currentTabRoute, setCurrentTabRoute] = useState<string>('browse');
-  const [pluginCount, setPluginCount] = useState<number | null>(null);
-
-  const { t } = useTranslation();
-
-  return (
-    <>
-      <div
-        style={{
-          marginTop: '40px',
-          height: 'calc( 100% - 40px )',
-          background: '#0005',
-        }}
-      >
-        <Tabs
-          activeTab={currentTabRoute}
-          onShowTab={(tabId: string) => {
-            setCurrentTabRoute(tabId);
-          }}
-          tabs={[
-            {
-              title: t('Store.store_tabs.title'),
-              content: <BrowseTab setPluginCount={setPluginCount} />,
-              id: 'browse',
-              renderTabAddon: () =>
-                pluginCount !== null ? <span className={tabsClasses.TabCount}>{pluginCount}</span> : null,
-            },
-            {
-              title: t('Store.store_tabs.about'),
-              content: <AboutTab />,
-              id: 'about',
-            },
-          ]}
-        />
-      </div>
-    </>
-  );
-};
+// Fork: one scrolling page; the only other tab was About.
+const StorePage: FC<{}> = () => (
+  <SteamScrollPanel
+    style={{
+      marginTop: '40px',
+      height: 'calc( 100% - 40px )',
+      boxSizing: 'border-box',
+      padding: '20px 0 40px',
+      // Steam scrolls to the focused field; leave room for the label above it.
+      scrollPaddingTop: '56px',
+      overflowY: 'scroll',
+      background: '#0005',
+    }}
+  >
+    <PluginBrowser />
+  </SteamScrollPanel>
+);
 
 // Fork: the sort and filters of the last visit (not the search text). Kept in Decky's settings file:
 // Steam can restart before CEF writes localStorage to disk, which brought back an older view.
@@ -150,7 +124,7 @@ const CacheAge: FC<{ fetchedAt: number; staleUrl?: string; storeNames?: Record<s
   );
 };
 
-const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }> = ({ setPluginCount }) => {
+const PluginBrowser: FC<{}> = () => {
   const { t } = useTranslation();
 
   const dropdownSortOptions = useMemo(
@@ -199,7 +173,6 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
       setFailedStores(failed);
       setStaleStores(stale);
       setFetchedAt(fetchedAt);
-      setPluginCount(plugins.length);
       setStoreError(updateRequired ? 'update_required' : null);
     } catch (e) {
       logger.error('Failed to load the plugin store', e);
@@ -505,54 +478,6 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
         )}
       </div>
     </>
-  );
-};
-
-const AboutTab: FC<{}> = () => {
-  const { t } = useTranslation();
-
-  return (
-    <Focusable
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-        margin: '0 20px 20px',
-      }}
-    >
-      <img
-        src={logo}
-        style={{
-          width: '256px',
-          height: 'auto',
-          alignSelf: 'center',
-        }}
-      />
-      <DialogSubHeader style={{ marginTop: '12px' }}>{t('SettingsIndex.testing_title')}</DialogSubHeader>
-      <span style={{ color: UI_COLORS.textBody }}>
-        {t('Store.store_testing_cta')}{' '}
-        <Focusable
-          style={{ display: 'inline' }}
-          onActivate={() => Navigation.NavigateToExternalWeb(REPO_URL)}
-          onOKButton={() => Navigation.NavigateToExternalWeb(REPO_URL)}
-        >
-          <ExternalLink
-            href={REPO_URL}
-            target="_blank"
-            style={{
-              color: UI_COLORS.accentBlueHi,
-              textDecoration: 'underline',
-            }}
-          >
-            {REPO_LABEL}
-          </ExternalLink>
-        </Focusable>
-      </span>
-      <DialogSubHeader style={{ marginTop: '12px' }}>{t('Store.store_contrib.label')}</DialogSubHeader>
-      <span style={{ color: UI_COLORS.textBody }}>{t('Store.store_contrib.desc')}</span>
-      <DialogSubHeader style={{ marginTop: '12px' }}>{t('Store.store_source.label')}</DialogSubHeader>
-      <span style={{ color: UI_COLORS.textBody }}>{t('Store.store_source.desc')}</span>
-    </Focusable>
   );
 };
 
