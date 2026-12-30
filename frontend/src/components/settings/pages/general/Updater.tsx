@@ -42,7 +42,8 @@ function PatchNotesModal({ versionInfo, closeModal }: { versionInfo: VerInfo | n
                 backgroundColor: 'rgba(37, 40, 46, 0.5)',
               }}
             >
-              <div>
+              {/* Fork: a column, because the carousel lays out its focus targets in a row: Down must read on. */}
+              <Focusable flow-children="column">
                 {/* Fork: notes without links had nothing to focus, so the modal took no input and B could not close it. */}
                 <Focusable onActivate={() => {}} onCancelButton={closeModal}>
                   <h1>{versionInfo?.all?.[id]?.name || 'Invalid Update Name'}</h1>
@@ -56,7 +57,7 @@ function PatchNotesModal({ versionInfo, closeModal }: { versionInfo: VerInfo | n
                 ) : (
                   t('Updater.no_patch_notes_desc')
                 )}
-              </div>
+              </Focusable>
             </SteamScrollPanel>
           )}
           fnGetId={(id) => id}

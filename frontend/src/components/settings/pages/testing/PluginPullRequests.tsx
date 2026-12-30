@@ -5,7 +5,7 @@ import {
   DialogControlsSectionHeader,
   Focusable,
   NavEntryPositionPreferences,
-  SteamSpinner,
+  Spinner,
 } from '@decky/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -91,9 +91,7 @@ export default function PluginPullRequests() {
         <div style={{ flexGrow: 1, minWidth: 0, color: UI_COLORS.textSub, fontSize: '14px' }}>
           {loading && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div style={{ width: '40px', height: '40px', flexShrink: 0 }}>
-                <SteamSpinner background="transparent" />
-              </div>
+              <Spinner width="24px" height="24px" style={{ flexShrink: 0 }} />
               {groups.length === 0 && <span>{t('Testing.plugins_loading')}</span>}
             </div>
           )}

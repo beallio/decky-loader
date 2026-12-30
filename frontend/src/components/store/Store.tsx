@@ -457,7 +457,7 @@ const PluginBrowser: FC<{}> = () => {
           )
         ) : !shownPlugins ? (
           !pluginList && storeError ? null : (
-            <div style={{ height: '100%' }}>
+            <div style={{ height: '200px' }}>
               <SteamSpinner background="transparent" />
             </div>
           )

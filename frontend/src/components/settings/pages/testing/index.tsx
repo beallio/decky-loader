@@ -6,7 +6,7 @@ import {
   DialogControlsSectionHeader,
   Dropdown,
   Focusable,
-  SteamSpinner,
+  Spinner,
   showModal,
 } from '@decky/ui';
 import { useEffect, useMemo, useState } from 'react';
@@ -148,9 +148,7 @@ function LoaderPullRequests() {
               padding: '16px 8px',
             }}
           >
-            <div style={{ height: '64px', width: '100%' }}>
-              <SteamSpinner background="transparent" />
-            </div>
+            <Spinner width="48px" height="48px" />
             <div style={{ color: UI_COLORS.textSub }}>{t('Testing.loading')}</div>
           </div>
         ) : (
