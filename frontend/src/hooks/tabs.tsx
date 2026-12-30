@@ -21,6 +21,7 @@ import {
 } from '../components/DeckyQAMState';
 import { QuickAccessVisibleStateProvider } from '../components/QuickAccessVisibleState';
 import Logger from '../logger';
+import { reconcileTabs } from './reconcileTabs';
 
 declare global {
   interface Window {
@@ -118,7 +119,6 @@ class TabsHook extends Logger {
   private render({ children }: { children: any[] }) {
     const { tabs, patches, visible } = useDeckyQAMState();
     const existingTabs = findInReactTree(children, (x) => x?.props?.tabs).props.tabs;
-    let deckyTabAmount = existingTabs.reduce((prev: any, cur: any) => (cur.decky ? prev + 1 : prev), 0);
     for (const tabKey in existingTabs) {
       let tab = existingTabs[tabKey];
       if (!tab) continue;
@@ -154,26 +154,13 @@ class TabsHook extends Logger {
         }
       }
     }
-    if (deckyTabAmount == tabs.length) {
-      for (let tab of existingTabs) {
-        if (tab?.decky) {
-          if (tab?.qAMVisibilitySetter) {
-            tab?.qAMVisibilitySetter(visible);
-          } else {
-            tab.initialVisibility = visible;
-          }
-        }
-      }
-      return children;
-    }
-
-    for (const { title, icon, content, id } of tabs) {
+    // Fork: reconcile by ID even when a replacement leaves the tab count unchanged.
+    reconcileTabs(existingTabs, tabs, visible, ({ title, icon, content, id }) => {
       const tab: TabData = {
         key: id,
         title,
         tab: icon,
         decky: true,
-        initialVisibility: visible,
         panel: null,
       };
       tab.panel = (
@@ -181,8 +168,8 @@ class TabsHook extends Logger {
           <QuickAccessVisibleStateProvider tab={tab}>{content}</QuickAccessVisibleStateProvider>
         </ErrorBoundary>
       );
-      existingTabs.push(tab);
-    }
+      return tab;
+    });
     return children;
   }
 }
