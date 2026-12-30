@@ -28,6 +28,7 @@ import PluginInstallModal from './components/modals/PluginInstallModal';
 import PluginUninstallModal from './components/modals/PluginUninstallModal';
 import RootPluginConfirmModal from './components/modals/RootPluginConfirmModal';
 import NotificationBadge from './components/NotificationBadge';
+import PluginErrorActions from './components/PluginErrorActions';
 import PluginView from './components/PluginView';
 import { QuickAccessVisibleStateProvider, useQuickAccessVisible } from './components/QuickAccessVisibleState';
 import WithSuspense from './components/WithSuspense';
@@ -41,6 +42,7 @@ import VRDashboardBarHook from './hooks/vr-dashboard-bar';
 import Logger from './logger';
 import { NotificationService } from './notification-service';
 import { DisabledPlugin, InstallType, Plugin, PluginLoadType } from './plugin';
+import { reconcilePluginOrder } from './pluginOrder';
 import { TestingRecord, TestingRecords, activeTestingRecord } from './pluginTesting';
 import { RightStickNavigationService } from './right-stick-navigation';
 import { PluginUpdateMapping, checkForPluginUpdatesWithStatus } from './store';
@@ -119,7 +121,11 @@ class PluginLoader extends Logger {
     super(PluginLoader.name);
 
     DeckyBackend.addEventListener('loader/notify_updates', this.notifyUpdates.bind(this));
-    DeckyBackend.addEventListener('loader/import_plugin', this.importPlugin.bind(this));
+    DeckyBackend.addEventListener('loader/import_plugin', (...args: Parameters<PluginLoader['importPlugin']>) => {
+      this.refreshPluginMainErrors();
+      return this.importPlugin(...args);
+    });
+    DeckyBackend.addEventListener('loader/plugin_main_error', this.refreshPluginMainErrors.bind(this));
     DeckyBackend.addEventListener('loader/unload_plugin', this.unloadPlugin.bind(this));
     DeckyBackend.addEventListener('loader/disable_plugin', this.doDisablePlugin.bind(this));
     // Fork: a disabled plugin gets no import event, but Settings still needs its new version.
@@ -270,8 +276,42 @@ class PluginLoader extends Logger {
 
   private getPluginsFromBackend = DeckyBackend.callable<
     [],
-    { name: string; version: string; load_type: PluginLoadType; disabled: boolean; error?: string | null }[]
+    {
+      name: string;
+      version: string;
+      load_type: PluginLoadType;
+      disabled: boolean;
+      error?: string | null;
+      main_error?: string;
+    }[]
   >('loader/get_plugins');
+
+  // Fork: the backend's list is the truth; a failure can arrive before or after the import event.
+  private async refreshPluginMainErrors() {
+    try {
+      const plugins = await this.getPluginsFromBackend();
+      const known = this.deckyState.publicState().pluginMainErrors;
+      const errors = Object.fromEntries(plugins.flatMap((p) => (p.main_error ? [[p.name, p.main_error]] : [])));
+      this.deckyState.setPluginMainErrors(errors);
+      // Also covers failures from before this page connected.
+      for (const [name, error] of Object.entries(errors)) {
+        if (known[name] === error) continue;
+        this.toaster.toast({
+          title: (
+            <TranslationHelper
+              transClass={TranslationClass.PLUGIN_LOADER}
+              transText="plugin_load_error.toast"
+              i18nArgs={{ name }}
+            />
+          ),
+          body: error,
+          icon: <FaExclamationCircle />,
+        });
+      }
+    } catch (e) {
+      this.error('Failed to read plugin startup errors', e);
+    }
+  }
 
   private restartWebhelper = DeckyBackend.callable<[], void>('utilities/restart_webhelper');
 
@@ -310,7 +350,22 @@ class PluginLoader extends Logger {
     const loadEnd = performance.now();
     this.log(`Loaded ${plugins.length} plugins in ${loadEnd - loadStart}ms`);
 
+    this.refreshPluginMainErrors();
+    this.completePluginOrder(plugins.map((plugin) => plugin.name));
     this.checkPluginUpdates();
+  }
+
+  // Fork: a name missing from the saved order would move behind each later install after a restart.
+  private async completePluginOrder(names: string[]) {
+    try {
+      const saved = await getSetting<string[]>('pluginOrder', []);
+      const complete = reconcilePluginOrder(saved, names);
+      if (complete === saved) return;
+      await setSetting('pluginOrder', complete);
+      this.deckyState.setPluginOrder(complete);
+    } catch (e) {
+      this.error('Failed to complete the plugin order', e);
+    }
   }
 
   private async notifySupportStatus() {
@@ -691,6 +746,7 @@ class PluginLoader extends Logger {
               />
             </div>
           </PanelSectionRow>
+          {backendError && <PluginErrorActions name={name} />}
         </PanelSection>
       );
       this.plugins.push({

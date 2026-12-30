@@ -338,6 +338,8 @@ struct PendingState {
     alive: bool,
     stopping: bool,
     failure: Option<String>,
+    /// `_main` raised, but the worker still answers calls.
+    main_error: Option<String>,
     requests: HashMap<String, oneshot::Sender<CallReply>>,
 }
 
@@ -570,10 +572,11 @@ impl PluginRegistry {
         let mut result = Vec::with_capacity(entries.len());
         for entry in entries {
             let runtime = entry.runtime.lock().await;
-            let worker_failure = if let Some(worker) = &runtime.worker {
-                worker.handle.state.lock().await.failure.clone()
+            let (worker_failure, main_error) = if let Some(worker) = &runtime.worker {
+                let state = worker.handle.state.lock().await;
+                (state.failure.clone(), state.main_error.clone())
             } else {
-                None
+                (None, None)
             };
             let error = runtime.start_error.as_ref().or(worker_failure.as_ref());
             let mut item = json!({
@@ -584,6 +587,9 @@ impl PluginRegistry {
             });
             if let Some(error) = error {
                 item["error"] = Value::String(error.clone());
+            }
+            if let Some(main_error) = main_error {
+                item["main_error"] = Value::String(main_error);
             }
             result.push(item);
         }
@@ -1250,6 +1256,11 @@ impl PluginRegistry {
     /// The connection to the root plugin host, opened on first use.
     pub(crate) async fn root_host(&self) -> std::result::Result<Arc<RootHost>, WorkerError> {
         self.ensure_root_host().await
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn use_root_host(&self, host: Arc<RootHost>) {
+        *self.root_host.lock().await = Some(host);
     }
 
     async fn ensure_root_host(&self) -> std::result::Result<Arc<RootHost>, WorkerError> {
@@ -3668,6 +3679,7 @@ async fn launch_worker(
             alive: true,
             stopping: false,
             failure: None,
+            main_error: None,
             requests: HashMap::new(),
         })),
     };
@@ -3997,6 +4009,20 @@ async fn process_worker_message(
                 let _ = events.send(envelope);
             }
         }
+        Some(3) => {
+            let Some(Value::String(error)) = field("error") else {
+                return Err(());
+            };
+            let mut state = state.lock().await;
+            if !state.stopping {
+                state.main_error = Some(error.clone());
+                let _ = events.send(json!({
+                    "type": 5,
+                    "event": "loader/plugin_main_error",
+                    "args": [plugin_name, error],
+                }));
+            }
+        }
         _ => {}
     }
     Ok(())
@@ -4034,6 +4060,7 @@ mod worker_message_tests {
             alive: true,
             stopping: false,
             failure: None,
+            main_error: None,
             requests,
         };
         (Arc::new(Mutex::new(state)), receiver)
@@ -4074,6 +4101,33 @@ mod worker_message_tests {
                     .is_err()
             );
         }
+    }
+
+    #[tokio::test]
+    async fn a_main_error_is_reported_while_the_worker_keeps_running() {
+        let (state, _receiver) = pending("c");
+        let (events, mut received) = broadcast::channel(1);
+        let line = br#"{"type":3,"error":"boom"}"#;
+        process_worker_message(line, "Example", &state, &events)
+            .await
+            .unwrap();
+        {
+            let mut state = state.lock().await;
+            assert!(state.alive);
+            assert_eq!(state.failure, None);
+            assert_eq!(state.main_error.take().as_deref(), Some("boom"));
+            state.stopping = true;
+        }
+        let event = received.try_recv().unwrap();
+        assert_eq!(event["event"], "loader/plugin_main_error");
+        assert_eq!(event["args"], json!(["Example", "boom"]));
+
+        // An unload can make `_main` raise; that is not a startup failure.
+        process_worker_message(line, "Example", &state, &events)
+            .await
+            .unwrap();
+        assert_eq!(state.lock().await.main_error, None);
+        assert!(received.try_recv().is_err());
     }
 }
 #[cfg(test)]
@@ -4642,6 +4696,7 @@ mod worker_shutdown_tests {
                 alive: true,
                 stopping: false,
                 failure: None,
+                main_error: None,
                 requests: HashMap::new(),
             })),
         };

@@ -40,8 +40,8 @@ const NotificationBadge: FunctionComponent<NotificationBadgeProps> = ({ show, st
       <div
         style={{
           position: 'absolute',
-          top: '8px',
-          right: '8px',
+          top: '4px',
+          right: '4px',
           height: '10px',
           width: '10px',
           background: UI_COLORS.warning,

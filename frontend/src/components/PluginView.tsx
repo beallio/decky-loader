@@ -14,6 +14,7 @@ import { FaBan, FaEyeSlash } from 'react-icons/fa';
 import { UI_COLORS } from '../utils/uiStyles';
 import { useDeckyState } from './DeckyState';
 import NotificationBadge from './NotificationBadge';
+import PluginErrorActions from './PluginErrorActions';
 import { useQuickAccessVisible } from './QuickAccessVisibleState';
 import TitleView from './TitleView';
 
@@ -22,6 +23,7 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
     plugins,
     disabledPlugins,
     hiddenPlugins,
+    pluginMainErrors,
     updates,
     activePlugin,
     pluginOrder,
@@ -48,6 +50,7 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
   const numberOfHidden = hiddenPlugins.filter((name) => !!plugins.find((p) => p.name === name)).length;
 
   if (activePlugin) {
+    const mainError = pluginMainErrors[activePlugin.name];
     return (
       <Focusable
         onCancelButton={closeActivePlugin}
@@ -62,6 +65,22 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
       >
         <TitleView />
         <div style={{ paddingTop: '16px', overflowY: vr ? 'auto' : undefined }}>
+          {mainError && (
+            <PanelSection>
+              <PanelSectionRow>
+                <div style={{ color: UI_COLORS.warning }}>
+                  {t('PluginLoader.plugin_main_error', {
+                    name: activePlugin.name,
+                    interpolation: { escapeValue: false },
+                  })}
+                </div>
+                <div style={{ color: UI_COLORS.textSub, fontSize: '0.8rem', overflowWrap: 'anywhere' }}>
+                  {mainError}
+                </div>
+              </PanelSectionRow>
+              <PluginErrorActions name={activePlugin.name} />
+            </PanelSection>
+          )}
           <ErrorBoundary>{(visible || activePlugin.alwaysRender) && activePlugin.content}</ErrorBoundary>
         </div>
       </Focusable>
@@ -87,10 +106,18 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
           {pluginList.map(({ name, icon }) => (
             <PanelSectionRow key={name}>
               <ButtonItem layout="below" onClick={() => setActivePlugin(name)}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div
+                  style={{
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    paddingRight: '16px',
+                  }}
+                >
                   {icon}
                   <div>{name}</div>
-                  <NotificationBadge show={updates?.has(name)} style={{ top: '-5px', right: '-5px' }} />
+                  <NotificationBadge show={updates?.has(name)} />
                 </div>
               </ButtonItem>
             </PanelSectionRow>
