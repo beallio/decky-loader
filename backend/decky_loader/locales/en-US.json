@@ -90,7 +90,8 @@
         "folder": {
             "label": "Folder",
             "select": "Use this folder",
-            "show_more": "Show more files"
+            "show_more": "Show more files",
+            "up": "Open parent folder"
         }
     },
     "MultiplePluginsInstallModal": {

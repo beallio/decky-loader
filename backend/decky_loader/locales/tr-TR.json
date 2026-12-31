@@ -85,7 +85,8 @@
         "folder": {
             "label": "Klasör",
             "select": "Bu klasörü kullan",
-            "show_more": "Daha fazla dosya göster"
+            "show_more": "Daha fazla dosya göster",
+            "up": "Üst klasörü aç"
         }
     },
     "MultiplePluginsInstallModal": {

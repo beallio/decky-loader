@@ -222,6 +222,8 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
                 if (newPath == '') newPath = '/';
                 setPath(newPath);
               }}
+              aria-label={t('FilePickerIndex.folder.up')}
+              onOKActionDescription={t('FilePickerIndex.folder.up')}
             >
               <FaArrowUp />
             </DialogButton>

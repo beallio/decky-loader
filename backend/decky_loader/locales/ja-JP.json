@@ -90,7 +90,8 @@
         "folder": {
             "label": "フォルダ",
             "select": "このフォルダを使用",
-            "show_more": "その他のファイルを表示"
+            "show_more": "その他のファイルを表示",
+            "up": "親フォルダを開く"
         }
     },
     "MultiplePluginsInstallModal": {

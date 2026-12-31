@@ -104,6 +104,7 @@ export default function PluginPullRequests() {
           aria-label={t('Testing.refresh')}
           disabled={loading}
           onClick={() => setRefreshes((count) => count + 1)}
+          onOKActionDescription={t('Testing.refresh')}
         >
           <FaSyncAlt aria-hidden="true" style={{ display: 'block' }} />
         </DialogButton>

@@ -90,7 +90,8 @@
         "folder": {
             "label": "Kansio",
             "select": "Käytä tätä kansiota",
-            "show_more": "Näytä lisää tiedostoja"
+            "show_more": "Näytä lisää tiedostoja",
+            "up": "Avaa yläkansio"
         }
     },
     "MultiplePluginsInstallModal": {

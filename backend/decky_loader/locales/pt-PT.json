@@ -90,7 +90,8 @@
         "folder": {
             "label": "Pasta",
             "select": "Usar esta pasta",
-            "show_more": "Mostrar mais ficheiros"
+            "show_more": "Mostrar mais ficheiros",
+            "up": "Abrir a pasta superior"
         }
     },
     "MultiplePluginsInstallModal": {

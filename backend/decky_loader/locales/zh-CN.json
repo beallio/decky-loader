@@ -90,7 +90,8 @@
         "folder": {
             "label": "文件夹",
             "select": "使用这个文件夹",
-            "show_more": "显示更多文件"
+            "show_more": "显示更多文件",
+            "up": "打开上级文件夹"
         }
     },
     "MultiplePluginsInstallModal": {

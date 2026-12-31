@@ -202,6 +202,7 @@ function LoaderPullRequests() {
           style={ICON_BUTTON_STYLE}
           aria-label={sortDescending ? t('Testing.sort_ascending') : t('Testing.sort_descending')}
           onClick={() => setSortDescending((descending) => !descending)}
+          onOKActionDescription={sortDescending ? t('Testing.sort_ascending') : t('Testing.sort_descending')}
         >
           {sortDescending ? <FaSortAmountDownAlt aria-hidden="true" /> : <FaSortAmountUpAlt aria-hidden="true" />}
         </DialogButton>

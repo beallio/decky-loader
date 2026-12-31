@@ -100,15 +100,28 @@ const RemoveStoreModal: FC<{
 type StoreEntryData = { url: string; onEdit(): void; onRemove?(): void };
 
 function StoreInteractables({ entry }: { entry: ReorderableEntry<StoreEntryData> }) {
+  const { t } = useTranslation();
   if (!entry.data) return null;
   const { onEdit, onRemove } = entry.data;
   return (
     <Focusable navEntryPreferPosition={NavEntryPositionPreferences.MAINTAIN_X} style={{ display: 'flex', gap: '8px' }}>
-      <DialogButton style={ICON_BUTTON_STYLE} onClick={onEdit} onOKButton={onEdit}>
+      <DialogButton
+        style={ICON_BUTTON_STYLE}
+        aria-label={t('StoreSelect.edit_store')}
+        onClick={onEdit}
+        onOKButton={onEdit}
+        onOKActionDescription={t('StoreSelect.edit_store')}
+      >
         <FaEdit style={{ display: 'block' }} />
       </DialogButton>
       {onRemove && (
-        <DialogButton style={ICON_BUTTON_STYLE} onClick={onRemove} onOKButton={onRemove}>
+        <DialogButton
+          style={ICON_BUTTON_STYLE}
+          aria-label={t('StoreSelect.remove_store_button')}
+          onClick={onRemove}
+          onOKButton={onRemove}
+          onOKActionDescription={t('StoreSelect.remove_store_button')}
+        >
           <FaTrash style={{ display: 'block' }} />
         </DialogButton>
       )}

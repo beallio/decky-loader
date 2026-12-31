@@ -181,7 +181,13 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
           </div>
         </DialogButton>
       )}
-      <DialogButton style={ICON_BUTTON_STYLE} onClick={showCtxMenu} onOKButton={showCtxMenu}>
+      <DialogButton
+        style={ICON_BUTTON_STYLE}
+        aria-label={t('PluginListIndex.plugin_actions')}
+        onClick={showCtxMenu}
+        onOKButton={showCtxMenu}
+        onOKActionDescription={t('PluginListIndex.plugin_actions')}
+      >
         <FaEllipsisH style={{ display: 'block' }} />
       </DialogButton>
     </Focusable>

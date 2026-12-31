@@ -51,7 +51,8 @@
     },
     "FilePickerIndex": {
         "folder": {
-            "select": "Përdore këtë folder"
+            "select": "Përdore këtë folder",
+            "up": "Hap folderin prind"
         }
     },
     "MultiplePluginsInstallModal": {

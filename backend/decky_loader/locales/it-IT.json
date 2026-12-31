@@ -90,7 +90,8 @@
         "folder": {
             "label": "Cartella",
             "select": "Usa questa cartella",
-            "show_more": "Mostra più file"
+            "show_more": "Mostra più file",
+            "up": "Apri la cartella superiore"
         }
     },
     "MultiplePluginsInstallModal": {

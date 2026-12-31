@@ -316,6 +316,7 @@ const PluginBrowser: FC<{}> = () => {
               searchFieldValue ? (
                 <DialogButton
                   aria-label={t('Store.store_search.clear')}
+                  onOKActionDescription={t('Store.store_search.clear')}
                   style={{ width: 'auto', minWidth: 0, height: '40px', padding: '0 14px' }}
                   onClick={() => {
                     setSearchValue('');
