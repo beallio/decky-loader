@@ -231,7 +231,7 @@
     },
     "RemoteDebugging": {
         "remote_cef": {
-            "desc": "Erlaubt jedem aus dem Neztwerk unautorisierten Zugriff auf den CEF Debugger",
+            "desc": "Erlaubt jedem aus dem Netzwerk unautorisierten Zugriff auf den CEF Debugger",
             "label": "Remote CEF Debugging Zugriff"
         }
     },
