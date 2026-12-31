@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "Güncellemeler kontrol edilemedi. Yeniden denemek için kanalı tekrar seçin.",
             "label": "Güncelleme Kanalı",
             "prerelease": "Önsürüm",
+            "save_failed": "Güncelleme kanalı kaydedilemedi.",
             "stable": "Stabil",
             "testing": "Test"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "Bu işlemleri sırayla deneyin. Çözülemeyen sorunları github.com/beallio/decky-loader/issues adresinde bildirin.",
+        "actions_title": "İşlemler",
+        "check_for_updates": "Güncellemeleri kontrol et",
+        "check_updates": "Decky güncellemelerini kontrol et",
+        "checking_for_updates": "Güncellemeler kontrol ediliyor...",
+        "component_stack": "Bileşen Yığını:",
+        "debug_desc": "Ağınızdaki herkesin Steam'de hata ayıklamasına izin ver (SSH olmadan)",
+        "debug_failed": "Uzak hata ayıklama başlatılamadı: {{error}}",
+        "debug_ready": "Decky durana kadar uzak hata ayıklama kullanılabilir.",
+        "debug_ssh_note": "SSH değişmez. Gerekirse Masaüstü Modunda ayrıca ayarlayın.",
+        "debugger_url": "Hata ayıklayıcı: http://{{ip}}:8081",
+        "decky_version": "Decky Sürümü: {{version}}",
+        "disable_all_plugins": "Tüm Eklentileri Devre Dışı Bırak",
+        "disable_all_plugins_desc": "Tüm eklentileri devre dışı bırak",
+        "disable_decky": "Decky'yi Devre Dışı Bırak",
+        "disable_decky_until_boot": "Decky'yi sonraki açılışa kadar devre dışı bırak",
+        "disable_or_uninstall": "Şüpheli eklentiyi devre dışı bırakın veya kaldırın",
+        "disable_plugin": "{{name}} eklentisini devre dışı bırak",
+        "disabling_plugin": "{{name}} devre dışı bırakılıyor...",
+        "disabling_plugins": "Eklentiler devre dışı bırakılıyor...",
+        "enable_debug": "Etkinleştir",
+        "error_reference": "Hata Başvurusu: {{identifier}}",
+        "likely_source": "Bu hata büyük olasılıkla {{source}} içinde oluştu.",
+        "reloading_ui": "Arayüz yeniden yükleniyor...",
+        "render_error": "Bu içerik görüntülenirken bir hata oluştu.",
+        "restart_decky": "Decky'yi Yeniden Başlat",
+        "restart_steam": "Steam'i Yeniden Başlat",
+        "restarting_decky": "Decky yeniden başlatılıyor...",
+        "restarting_steam": "Steam yeniden başlatılıyor...",
+        "retry": "Tekrar Dene",
+        "retry_or_restart": "İşlemi tekrar deneyin veya yeniden başlatın",
+        "running_actions": "İşlemler uygulanıyor...",
+        "starting_debug": "Uzak hata ayıklama başlatılıyor...",
+        "stopping_decky": "Decky durduruluyor...",
+        "trace": "İz",
+        "uninstall_plugin": "{{name}} eklentisini kaldır",
+        "uninstalling_plugin": "{{name}} kaldırılıyor...",
+        "update_complete": "Güncelleme tamamlandı. Yeniden başlatılıyor...",
+        "update_in_progress": "Güncelleme sürüyor... %{{percentage}}",
+        "update_to": "{{version}} sürümüne güncelle"
     },
     "DropdownMultiselect": {
         "button": {
@@ -51,6 +95,7 @@
             "reinstall": "Yeniden yükle {{name}} {{version}}",
             "update": "{{name}}'i {{version}}'ye güncelle"
         },
+        "failed": "Eklentiler yüklenemedi",
         "ok_button": {
             "idle": "Onayla",
             "loading": "Çalışıyor"
@@ -68,23 +113,38 @@
     },
     "PluginCard": {
         "plugin_full_access": "Bu eklenti Steam Deck'inize tam erişime sahiptir.",
+        "plugin_full_access_info": "Root erişimi ne anlama gelir",
         "plugin_install": "Yükle",
         "plugin_no_desc": "Açıklama bulunmuyor.",
+        "plugin_prerelease": "ön sürüm",
+        "plugin_source": "Eklentinin GitHub sayfasını aç",
+        "plugin_store_shadowed": "Listenizde daha yukarıdaki bir mağaza yanıt vermedi. Bu eklenti normalde oradan gelebilir.",
+        "plugin_updated": "{{date}} tarihinde güncellendi",
         "plugin_version_label": "Eklenti Versiyonu"
     },
+    "PluginDisableModal": {
+        "failed": "{{name}} devre dışı bırakılamadı"
+    },
     "PluginInstallModal": {
+        "close": "Kapat",
+        "failed": "{{artifact}} yüklenemedi",
         "install": {
             "button_idle": "Yükle",
             "button_processing": "Yükleniyor",
             "desc": "Yüklemek istediğinizden emin misiniz {{artifact}} {{version}}?",
             "title": "Yükle {{artifact}}"
         },
+        "leaves_testing": "Bu, pull request derlemesinin yerine geçer. Derlemenin eklentinin kayıtlı verilerinde yaptığı değişiklikleri geri almaz.",
         "reinstall": {
             "button_idle": "Yeniden Yükle",
             "button_processing": "Yeniden Yükleniyor",
             "desc": "Yeniden yüklemek istediğinizden emin misiniz {{artifact}} {{version}}?",
             "title": "Yeniden Yükle {{artifact}}"
         },
+        "source": "Kaynak: {{source}}",
+        "stays_disabled": "Eklenti yükleme sonrasında devre dışı kalacak.",
+        "testing_build": "{{repository}} deposundan pull request #{{id}}: {{title}} ({{author}} tarafından, commit {{commit}})",
+        "testing_warning": "Decky bu test derlemesini incelemedi. Hatalar veya zararlı kod içerebilir ve eklentinin kayıtlı verilerini mağaza sürümünün okuyamayacağı şekilde değiştirebilir.",
         "update": {
             "button_idle": "Güncelle",
             "button_processing": "Güncelleniyor",
@@ -93,11 +153,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "Tümünü devre dışı bırak",
+        "enable_all": "Tümünü etkinleştir",
         "freeze": "Güncellemeleri durdur",
         "hide": "Hızlı erişim: Gizle",
         "no_plugin": "Yüklü eklenti yok!",
         "plugin_actions": "Eklenti İşlemleri",
         "reinstall": "Yeniden Yükle",
+        "reinstall_not_found": "Hiçbir mağazada bu sürümün tam kendisi yok.",
+        "reinstall_store_unavailable": "Bir eklenti mağazası yanıt vermedi. İnternete bağlanıp tekrar deneyin.",
         "reload": "Yenile",
         "show": "Hızlı erişim: Göster",
         "unfreeze": "Güncellemelere izin ver",
@@ -112,10 +176,13 @@
         "decky_title": "Decky",
         "decky_update_available": "{{tag_name}} güncellemesi mevcut!",
         "error": "Hata",
+        "plugin_backend_error": "Decky {{name}} eklentisini başlatamadı. Nedeni yukarıda gösteriliyor. Bu eklentiyi Decky ayarlarındaki Eklentiler bölümünde güncelleyin veya kaldırın.",
+        "plugin_backend_retry": "Tekrar Dene",
         "plugin_load_error": {
             "message": "{{name}} eklentisi yüklenirken bir hata oluştu",
             "toast": "{{name}} yüklenirken hata oluştu"
         },
+        "plugin_main_error": "{{name}} başlatılırken bir hata bildirdi. Bazı özellikleri çalışmayabilir.",
         "plugin_uninstall": {
             "button": "Kaldır",
             "desc": "{{name}} kaldırmak istediğinizden emin misiniz?",
@@ -124,13 +191,45 @@
         "plugin_update_one": "1 eklenti için güncelleme mevcut!",
         "plugin_update_other": "{{count}} eklenti için güncelleme mevcut!"
     },
+    "PluginUninstallModal": {
+        "failed": "{{name}} kaldırılamadı"
+    },
     "PluginView": {
         "hidden_one": "1 eklenti bu listeden gizlenmiştir",
         "hidden_other": "{{count}} eklenti bu listeden gizlenmiştir"
     },
+    "RootInfoModal": {
+        "button_close": "Kapat",
+        "desc_definition": "Root, Steam Deck'inizdeki en yüksek izin düzeyidir. Root erişimi olan bir eklenti her dosyayı ve ayarı okuyup değiştirebilir, herhangi bir komut çalıştırabilir ve sistemde kalıcı değişiklikler yapabilir.",
+        "desc_review": "Root eklentilerini yalnızca güvendiğiniz geliştiricilerden ve mağazalardan yükleyin. Cihazınızın güvenliğinden siz sorumlusunuz.",
+        "desc_usage": "Bazı eklentilerin çalışmak için root'a ihtiyacı vardır. Örneğin Steam Deck donanımını ayarlayan bir eklenti, bu ayarları normal kullanıcı izinleriyle değiştiremez.",
+        "title": "Root erişimi ne anlama gelir"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "{{name}} eklentisinin bu cihaz üzerinde tam kontrol elde edeceğini anlıyorum",
+        "button_cancel": "İptal",
+        "button_checking": "Parola kontrol ediliyor...",
+        "button_install": "Root olarak yükle",
+        "button_update": "Root olarak güncelle",
+        "button_wait": "Lütfen {{timer}} saniye bekleyin",
+        "desc": "{{name}} {{version}} root gerektiriyor. Root eklentisi bu cihaz üzerinde tam kontrole sahiptir: her dosyayı, hesabı ve ayarı okuyup değiştirebilir ve başka yazılımlar yükleyebilir. Decky, eklentinin yaptıklarını sınırlayamaz. Yalnızca eklentinin geliştiricisine ve geldiği yere güveniyorsanız devam edin.",
+        "expired": "{{name}} yüklenmedi: root onayının süresi doldu",
+        "failed": "{{name}} için root onayı yanıtlanamadı",
+        "password": "sudo parolası",
+        "source": "{{host}} adresinden indirildi",
+        "title": "{{name}} root olarak çalışacak",
+        "wrong_password": "Yanlış sudo parolası. Tekrar deneyin."
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Konsolu Aç"
+        },
+        "disable_backups": {
+            "desc1": "Masaüstü ve komut satırı yüklemeleri ile güncellemeleri sırasında ~/decky-user-backups arşivlerinin oluşturulmasını atlar. Mevcut arşivler silinmez.",
+            "desc2": "Bir yükleme ters giderse eklentilerinizin ve ayarlarınızın otomatik bir arşivi olmayacak.",
+            "label": "Yükleyici Yedeklerini Devre Dışı Bırak",
+            "read_failed": "Yedekleme ayarı okunamadı. Anahtar kayıtlı değeri göstermiyor olabilir.",
+            "save_failed": "Yedekleme ayarı kaydedilemedi. Tekrar deneyin."
         },
         "header": "Diğer",
         "react_devtools": {
@@ -138,11 +237,16 @@
         },
         "third_party_plugins": {
             "button_install": "Yükle",
+            "button_review": "Eklentiyi İncele",
+            "button_url": "URL Gir",
             "button_zip": "Gözat",
+            "checking": "Eklenti indiriliyor ve kontrol ediliyor…",
             "header": "Üçüncü Parti Eklentiler",
             "label_desc": "URL",
             "label_url": "URL'den Eklenti Yükle",
-            "label_zip": "ZIP Dosyasından Eklenti Yükle"
+            "label_zip": "ZIP Dosyasından Eklenti Yükle",
+            "url_failed": "Eklenti URL'si açılamadı",
+            "zip_failed": "Eklenti ZIP dosyası açılamadı"
         }
     },
     "SettingsGeneralIndex": {
@@ -164,6 +268,15 @@
         "other": {
             "header": "Diğer"
         },
+        "plugin_stores": {
+            "header": "Eklenti mağazaları"
+        },
+        "right_stick_navigation": {
+            "desc": "Steam menülerinde ve Decky'de gezinmek için sağ çubuğu kullanın",
+            "label": "Sağ çubukla gezinme",
+            "read_failed": "Sağ çubuk ayarı okunamadı. Anahtar kayıtlı değeri göstermiyor olabilir.",
+            "save_failed": "Sağ çubuk ayarı kaydedilemedi. Tekrar deneyin."
+        },
         "updates": {
             "header": "Güncellemeler"
         }
@@ -174,14 +287,40 @@
         "plugins_title": "Eklentiler"
     },
     "Store": {
+        "store_cache": {
+            "age": "Mağaza listesi {{when}} güncellendi",
+            "next": "otomatik yenileme {{when}}"
+        },
         "store_contrib": {
             "label": "Katkıda Bulunma"
         },
+        "store_count_filtered_one": "{{count}} eklentiden {{shown}} tanesi gösteriliyor",
+        "store_count_filtered_other": "{{count}} eklentiden {{shown}} tanesi gösteriliyor",
+        "store_count_one": "1 eklenti",
+        "store_count_other": "{{count}} eklenti",
         "store_filter": {
+            "all_plugins": "Tüm eklentiler",
+            "all_stores": "Tüm mağazalar",
+            "all_tags": "Tüm etiketler",
+            "clear_all": "Tüm filtreleri temizle",
+            "github": "Kaynak kodu",
+            "github_yes": "GitHub bağlantısı var",
+            "installed": "Yüklü",
+            "installed_no": "Yüklü değil",
+            "installed_yes": "Yüklü",
             "label": "Filtre",
-            "label_def": "Tümü"
+            "label_def": "Tümü",
+            "root": "Root erişimi",
+            "root_hide": "Root eklentilerini gizle",
+            "root_only": "Yalnızca root eklentileri",
+            "store": "Mağaza",
+            "tag": "Etiket"
         },
+        "store_no_match": "Bu filtrelerle eşleşen eklenti yok.",
+        "store_refresh": "Yenile",
+        "store_refreshing": "Yenileniyor…",
         "store_search": {
+            "clear": "Aramayı temizle",
             "label": "Ara"
         },
         "store_sort": {
@@ -191,6 +330,7 @@
         "store_source": {
             "label": "Kaynak Kodu"
         },
+        "store_stale": "{{url}} adresine ulaşılamadı. Kayıtlı listesi gösteriliyor ({{when}}).",
         "store_tabs": {
             "about": "Hakkında",
             "alph_asce": "Alfabetik (Z'den A'ya)",
@@ -199,20 +339,80 @@
             "date_desc": "Önce En Yeni",
             "downloads_asce": "Önce En Az İndirilen",
             "downloads_desc": "Önce En Çok İndirilen",
-            "title": "Gözat"
-        }
+            "title": "Gözat",
+            "updated_asce": "En Uzun Süredir Güncellenmeyen",
+            "updated_desc": "Son Güncellenen"
+        },
+        "store_unavailable": "{{url}} adresine ulaşılamadı. Diğer mağazalardaki eklentiler gösteriliyor."
     },
     "StoreSelect": {
+        "add_store": "Mağaza ekle",
         "custom_store": {
             "url_label": "URL"
         },
+        "edit_store": "Mağazayı düzenle",
+        "name_label": "Görünen Ad (isteğe bağlı)",
+        "prerelease_stores": {
+            "desc": "Sürümleri kararlı sürümlerden sonra gösterilir. Sırayı değiştirmek için X'e basın.",
+            "label": "Ön sürüm mağazaları"
+        },
+        "prereleases": {
+            "desc": "Ön sürümleri ve ön sürüm mağazalarındaki eklentileri, ayrıca eklenen depoların GitHub ön sürümlerini de göster.",
+            "label": "Ön sürümleri dahil et"
+        },
+        "remove_store_button": "Kaldır",
+        "remove_store_desc": "Bu, {{url}} adresini bu mağaza listesinden kaldırır.",
+        "remove_store_title": "{{name}} kaldırılsın mı?",
         "store_channel": {
             "custom": "Özel",
             "default": "Varsayılan"
-        }
+        },
+        "stores": {
+            "desc": "İki mağazada aynı eklenti varsa, daha yüksek olan mağaza onu sağlar. Sırayı değiştirmek için X'e basın.",
+            "label": "Kararlı Eklenti Mağazaları"
+        },
+        "url_duplicate": "Bu URL zaten bir mağaza listesinde.",
+        "url_invalid": "Bir http:// veya https:// URL'si girin.",
+        "url_label": "Mağaza URL'si veya GitHub deposu (https://github.com/owner/repo)"
     },
     "Testing": {
-        "download": "İndir"
+        "author": "{{author}} tarafından",
+        "download": "İndir",
+        "draft": "Taslak",
+        "fork": "Fork",
+        "info": "Pull request'i görüntüle",
+        "install": "Yükle",
+        "installed": "Yüklendi",
+        "installed_build": "Yüklü: PR #{{id}} - {{title}}",
+        "installing": "Yükleniyor...",
+        "items": "Pull request'ler",
+        "load_error": "Açık Pull Request'ler yüklenemedi",
+        "loader_header": "Decky Loader pull request'leri",
+        "no_longer_published": "Bu derleme artık yayımlanmıyor.",
+        "no_prs": "Açık PR bulunamadı",
+        "not_in_store": "Mağazalarınızda bu eklenti yok",
+        "opened": "{{date}} tarihinde açıldı",
+        "plugins_desc": "Yüklü eklentilerinizin geliştiricilerinin yayımladığı test derlemeleri.",
+        "plugins_failed": "Kontrol edilemedi: {{names}}",
+        "plugins_header": "Eklenti pull request'leri",
+        "plugins_loading": "Eklenti test derlemeleri aranıyor...",
+        "plugins_none": "Yüklü eklentilerinizin hiçbiri şu anda test derlemesi yayımlamıyor.",
+        "refresh": "Yenile",
+        "reloading": "Decky Loader yeniden yükleniyor...",
+        "return_to_store": "Mağaza sürümüne dön",
+        "root": "Root",
+        "sort": {
+            "author": "Geliştirici",
+            "label": "Sıralama ölçütü",
+            "number": "PR numarası",
+            "opened": "Açılma",
+            "title": "Başlık",
+            "updated": "Güncelleme"
+        },
+        "sort_ascending": "Artan sırala",
+        "sort_descending": "Azalan sırala",
+        "store_unavailable": "Bir eklenti mağazası yanıt vermedi. İnternete bağlanıp tekrar deneyin.",
+        "updated": "{{date}} tarihinde güncellendi"
     },
     "TitleView": {
         "decky_store_desc": "Decky Mağazasını Aç",
@@ -224,8 +424,10 @@
         "patch_notes_desc": "Yama Notları",
         "updates": {
             "check_button": "Güncellemeleri Kontrol Et",
+            "check_failed": "Güncellemeler kontrol edilemedi",
             "checking": "Kontrol ediliyor",
             "cur_version": "Mevcut Versiyon: {{ver}}",
+            "failed": "Decky güncellemesi başarısız oldu",
             "install_button": "Güncellemeyi Yükle",
             "label": "Güncellemeler",
             "updating": "Güncelleniyor"

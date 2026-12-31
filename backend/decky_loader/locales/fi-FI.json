@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "Päivityksiä ei voitu tarkistaa. Yritä uudelleen valitsemalla kanava.",
             "label": "Päivityskanava",
             "prerelease": "Esijulkaisu",
+            "save_failed": "Päivityskanavaa ei voitu tallentaa.",
             "stable": "Vakaa versio",
             "testing": "Testiversio"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "Kokeile näitä toimia järjestyksessä. Ilmoita ratkaisemattomista ongelmista osoitteessa github.com/beallio/decky-loader/issues.",
+        "actions_title": "Toimet",
+        "check_for_updates": "Tarkista päivitykset",
+        "check_updates": "Tarkista Decky-päivitykset",
+        "checking_for_updates": "Tarkistetaan päivityksiä...",
+        "component_stack": "Komponenttipino:",
+        "debug_desc": "Salli kaikkien verkossasi olevien debugata Steamia (ilman SSH:ta)",
+        "debug_failed": "Etädebuggausta ei voitu aloittaa: {{error}}",
+        "debug_ready": "Etädebuggaus on käytettävissä, kunnes Decky pysäytetään.",
+        "debug_ssh_note": "SSH pysyy ennallaan. Määritä se tarvittaessa erikseen työpöytätilassa.",
+        "debugger_url": "Debuggeri: http://{{ip}}:8081",
+        "decky_version": "Decky-versio: {{version}}",
+        "disable_all_plugins": "Poista kaikki laajennukset käytöstä",
+        "disable_all_plugins_desc": "Poista kaikki laajennukset käytöstä",
+        "disable_decky": "Poista Decky käytöstä",
+        "disable_decky_until_boot": "Poista Decky käytöstä seuraavaan käynnistykseen",
+        "disable_or_uninstall": "Poista epäilty laajennus käytöstä tai poista sen asennus",
+        "disable_plugin": "Poista {{name}} käytöstä",
+        "disabling_plugin": "Poistetaan {{name}} käytöstä...",
+        "disabling_plugins": "Poistetaan laajennuksia käytöstä...",
+        "enable_debug": "Ota käyttöön",
+        "error_reference": "Virhetunniste: {{identifier}}",
+        "likely_source": "Virhe tapahtui todennäköisesti kohteessa {{source}}.",
+        "reloading_ui": "Ladataan käyttöliittymää uudelleen...",
+        "render_error": "Tämän sisällön näyttämisessä tapahtui virhe.",
+        "restart_decky": "Käynnistä Decky uudelleen",
+        "restart_steam": "Käynnistä Steam uudelleen",
+        "restarting_decky": "Käynnistetään Deckyä uudelleen...",
+        "restarting_steam": "Käynnistetään Steamia uudelleen...",
+        "retry": "Yritä uudelleen",
+        "retry_or_restart": "Yritä toimintoa uudelleen tai käynnistä uudelleen",
+        "running_actions": "Suoritetaan toimintoja...",
+        "starting_debug": "Aloitetaan etädebuggausta...",
+        "stopping_decky": "Pysäytetään Deckyä...",
+        "trace": "Jäljitys",
+        "uninstall_plugin": "Poista {{name}} asennus",
+        "uninstalling_plugin": "Poistetaan {{name}} asennusta...",
+        "update_complete": "Päivitys valmis. Käynnistetään uudelleen...",
+        "update_in_progress": "Päivitys käynnissä... {{percentage}} %",
+        "update_to": "Päivitä versioon {{version}}"
     },
     "Developer": {
         "5secreload": "Uudelleenladataan 5 sekunin kuluttua",
@@ -56,6 +100,7 @@
             "reinstall": "Uudelleenasenna {{name}} {{version}}",
             "update": "Päivitä {{name}} versioon {{version}}"
         },
+        "failed": "Laajennuksia ei voitu asentaa",
         "ok_button": {
             "idle": "Vahvista",
             "loading": "Ladataan"
@@ -73,17 +118,28 @@
     },
     "PluginCard": {
         "plugin_full_access": "Tällä laajennuksella on täysi pääsy Steam Deckkiisi.",
+        "plugin_full_access_info": "Mitä root-oikeudet tarkoittavat",
         "plugin_install": "Asenna",
         "plugin_no_desc": "Ei kuvausta.",
+        "plugin_prerelease": "esijulkaisu",
+        "plugin_source": "Avaa laajennuksen GitHub-sivu",
+        "plugin_store_shadowed": "Luettelossa ylempänä oleva myymälä ei vastannut. Tämä laajennus saattaa tavallisesti olla peräisin sieltä.",
+        "plugin_updated": "Päivitetty {{date}}",
         "plugin_version_label": "Laajennuksen versio"
     },
+    "PluginDisableModal": {
+        "failed": "{{name}}-laajennusta ei voitu poistaa käytöstä"
+    },
     "PluginInstallModal": {
+        "close": "Sulje",
+        "failed": "{{artifact}} ei voitu asentaa",
         "install": {
             "button_idle": "Asenna",
             "button_processing": "Asennetaan",
             "desc": "Haluatko varmasti asentaa {{artifact}} {{version}}?",
             "title": "Asenna {{artifact}}"
         },
+        "leaves_testing": "Tämä korvaa pull request -koontiversion. Se ei peru muutoksia, joita koontiversio teki laajennuksen tallennettuihin tietoihin.",
         "no_hash": "Tällä laajennuksella ei ole hashia, asennat sen omalla vastuullasi.",
         "reinstall": {
             "button_idle": "Uudelleenasenna",
@@ -91,6 +147,10 @@
             "desc": "Haluatko varmasti uudelleenasentaa {{artifact}} {{version}}?",
             "title": "Uudelleenasenna {{artifact}}"
         },
+        "source": "Lähde: {{source}}",
+        "stays_disabled": "Laajennus pysyy pois käytöstä asennuksen jälkeen.",
+        "testing_build": "Pull request #{{id}} tietovarastosta {{repository}}: {{title}} (tekijä {{author}}, commit {{commit}})",
+        "testing_warning": "Decky ei ole tarkistanut tätä testikoontiversiota. Se voi sisältää virheitä tai haitallista koodia ja muuttaa laajennuksen tallennettuja tietoja niin, ettei myymäläversio pysty lukemaan niitä.",
         "update": {
             "button_idle": "Päivitä",
             "button_processing": "Päivitetään",
@@ -99,10 +159,14 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "Poista kaikki käytöstä",
+        "enable_all": "Ota kaikki käyttöön",
         "hide": "Pikavalikko: Piilota",
         "no_plugin": "Ei asennettuja laajennuksia!",
         "plugin_actions": "Laajennustoiminnot",
         "reinstall": "Uudelleenasenna",
+        "reinstall_not_found": "Yksikään myymälä ei luettele juuri tätä versiota.",
+        "reinstall_store_unavailable": "Laajennusmyymälä ei vastannut. Yhdistä internetiin ja yritä uudelleen.",
         "reload": "Lataa uudelleen",
         "show": "Pikavalikko: Näytä",
         "uninstall": "Poista asennus",
@@ -117,11 +181,14 @@
         "decky_title": "Decky",
         "decky_update_available": "Päivitys versioon {{tag_name}} on saatavilla!",
         "error": "Virhe",
+        "plugin_backend_error": "Decky ei voinut käynnistää laajennusta {{name}}. Syy näkyy yllä. Päivitä tai poista tämä laajennus Decky-asetusten Laajennukset-osiossa.",
+        "plugin_backend_retry": "Yritä uudelleen",
         "plugin_error_uninstall": "{{name}} lataaminen aiheutti yllä olevan poikkeuksen. Tämä tarkoittaa yleensä sitä, että laajennus vaatii päivityksen uudelle SteamUI-versiolle. Tarkista, onko päivitystä saatavilla, tai harkitse laajennuksen poistoa Decky-asetuksista, laajennukset-osiosta.",
         "plugin_load_error": {
             "message": "Virhe ladattaessa {{name}}-laajennusta",
             "toast": "Virhe ladattaessa {{name}}"
         },
+        "plugin_main_error": "{{name}} ilmoitti virheen käynnistyessään. Jotkin sen toiminnoista eivät välttämättä toimi.",
         "plugin_uninstall": {
             "button": "Poista asennus",
             "desc": "Haluatko varmasti poistaa {{name}} asennuksen?",
@@ -129,6 +196,9 @@
         },
         "plugin_update_one": "Päivityksiä saatavilla yhdelle laajennukselle!",
         "plugin_update_other": "Päivityksiä saatavilla {{count}} laajennukselle!"
+    },
+    "PluginUninstallModal": {
+        "failed": "{{name}}-laajennuksen asennusta ei voitu poistaa"
     },
     "PluginView": {
         "hidden_one": "Yksi laajennus on piilotettu tästä luettelosta",
@@ -140,11 +210,40 @@
             "label": "Salli CEF-etädebugaus"
         }
     },
+    "RootInfoModal": {
+        "button_close": "Sulje",
+        "desc_definition": "Root on korkein käyttöoikeustaso Steam Deckilläsi. Root-oikeuksin toimiva laajennus voi lukea ja muuttaa kaikkia tiedostoja ja asetuksia, suorittaa minkä tahansa komennon ja tehdä pysyviä muutoksia järjestelmään.",
+        "desc_review": "Asenna root-laajennuksia vain tekijöiltä ja myymälöistä, joihin luotat. Olet vastuussa laitteesi turvallisuudesta.",
+        "desc_usage": "Jotkin laajennukset tarvitsevat root-oikeudet toimiakseen. Esimerkiksi Steam Deckin laitteistoa säätävä laajennus ei voi muuttaa noita asetuksia tavallisilla käyttäjäoikeuksilla.",
+        "title": "Mitä root-oikeudet tarkoittavat"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "Ymmärrän, että {{name}} saa tämän laitteen täysin hallintaansa",
+        "button_cancel": "Peruuta",
+        "button_checking": "Tarkistetaan salasanaa...",
+        "button_install": "Asenna root-käyttäjänä",
+        "button_update": "Päivitä root-käyttäjänä",
+        "button_wait": "Odota {{timer}} sekuntia",
+        "desc": "{{name}} {{version}} vaatii root-oikeudet. Root-laajennus hallitsee tätä laitetta täysin: se voi lukea ja muuttaa kaikkia tiedostoja, tilejä ja asetuksia sekä asentaa muita ohjelmistoja. Decky ei voi rajoittaa sen toimintaa. Jatka vain, jos luotat laajennuksen tekijään ja sen alkuperään.",
+        "expired": "Laajennusta {{name}} ei asennettu: root-vahvistus vanheni",
+        "failed": "Laajennuksen {{name}} root-vahvistukseen ei voitu vastata",
+        "password": "sudo-salasana",
+        "source": "Ladattu kohteesta {{host}}",
+        "title": "{{name}} ajetaan root-käyttäjänä",
+        "wrong_password": "Väärä sudo-salasana. Yritä uudelleen."
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Avaa konsoli",
             "desc": "Avaa CEF-konsolin. Hyödyllinen vain debugaustarkoituksiin. Täällä olevat jutut ovat mahdollisesti vaarallisia, ja niitä tulisi käyttää vain, jos olet laajennuksen kehittäjä tai jos kehittäjä on ohjannut sinut tänne.",
             "label": "CEF-konsoli"
+        },
+        "disable_backups": {
+            "desc1": "Ohittaa arkistojen luomisen kansioon ~/decky-user-backups työpöydän ja komentorivin asennuksissa ja päivityksissä. Olemassa olevia arkistoja ei poisteta.",
+            "desc2": "Sinulla ei ole automaattista arkistoa laajennuksistasi ja asetuksistasi, jos asennus menee pieleen.",
+            "label": "Poista asentajan varmuuskopiot käytöstä",
+            "read_failed": "Varmuuskopioasetusta ei voitu lukea. Kytkin ei välttämättä näytä tallennettua arvoa.",
+            "save_failed": "Varmuuskopioasetusta ei voitu tallentaa. Yritä uudelleen."
         },
         "header": "Muu",
         "react_devtools": {
@@ -154,11 +253,16 @@
         },
         "third_party_plugins": {
             "button_install": "Asenna",
+            "button_review": "Tarkista laajennus",
+            "button_url": "Anna URL-osoite",
             "button_zip": "Selaa",
+            "checking": "Ladataan ja tarkistetaan laajennusta…",
             "header": "Kolmannen osapuolen laajennukset",
             "label_desc": "URL-osoite",
             "label_url": "Asenna laajennus URL-osoitteesta",
-            "label_zip": "Asenna laajennus ZIP-tiedostosta"
+            "label_zip": "Asenna laajennus ZIP-tiedostosta",
+            "url_failed": "Laajennuksen URL-osoitetta ei voitu avata",
+            "zip_failed": "Laajennuksen ZIP-tiedostoa ei voitu avata"
         },
         "valve_internal": {
             "desc1": "Ottaa käyttöön Valven sisäisen kehittäjävalikon.",
@@ -185,6 +289,15 @@
         "other": {
             "header": "Muu"
         },
+        "plugin_stores": {
+            "header": "Laajennusmyymälät"
+        },
+        "right_stick_navigation": {
+            "desc": "Selaa Steamin valikoita ja Deckyä oikealla sauvalla",
+            "label": "Oikean sauvan navigointi",
+            "read_failed": "Oikean sauvan asetusta ei voitu lukea. Kytkin ei välttämättä näytä tallennettua arvoa.",
+            "save_failed": "Oikean sauvan asetusta ei voitu tallentaa. Yritä uudelleen."
+        },
         "updates": {
             "header": "Päivitykset"
         }
@@ -195,15 +308,41 @@
         "plugins_title": "Laajennukset"
     },
     "Store": {
+        "store_cache": {
+            "age": "Myymäläluettelo päivitetty {{when}}",
+            "next": "automaattinen päivitys {{when}}"
+        },
         "store_contrib": {
             "desc": "Mikäli haluat julkaista Decky Plugin Storeen, tarkista GitHubin SteamDeckHomebrew/decky-plugin-template -esimerkkitietovarasto. Tietoa kehityksestä ja jakelusta löytyy README:stä.",
             "label": "Osallistuminen"
         },
+        "store_count_filtered_one": "Näytetään {{shown}}/{{count}} laajennus",
+        "store_count_filtered_other": "Näytetään {{shown}}/{{count}} laajennusta",
+        "store_count_one": "1 laajennus",
+        "store_count_other": "{{count}} laajennusta",
         "store_filter": {
+            "all_plugins": "Kaikki laajennukset",
+            "all_stores": "Kaikki myymälät",
+            "all_tags": "Kaikki tunnisteet",
+            "clear_all": "Tyhjennä kaikki suodattimet",
+            "github": "Lähdekoodi",
+            "github_yes": "Sisältää GitHub-linkin",
+            "installed": "Asennettu",
+            "installed_no": "Ei asennettu",
+            "installed_yes": "Asennettu",
             "label": "Suodin",
-            "label_def": "Kaikki"
+            "label_def": "Kaikki",
+            "root": "Root-oikeudet",
+            "root_hide": "Piilota root-laajennukset",
+            "root_only": "Vain root-laajennukset",
+            "store": "Myymälä",
+            "tag": "Tunniste"
         },
+        "store_no_match": "Yksikään laajennus ei vastaa näitä suodattimia.",
+        "store_refresh": "Päivitä",
+        "store_refreshing": "Päivitetään…",
         "store_search": {
+            "clear": "Tyhjennä haku",
             "label": "Hae"
         },
         "store_sort": {
@@ -214,29 +353,92 @@
             "desc": "Kaikken laajennusten lähdekoodit ovat saatavilla SteamDeckHomebrew/decky-plugin-database -arkistosta GitHubissa.",
             "label": "Lähdekoodi"
         },
+        "store_stale": "{{url}} ei ole tavoitettavissa. Näytetään tallennettu luettelo: {{when}}.",
         "store_tabs": {
             "about": "Tietoja",
             "alph_asce": "Aakkosjärjestyksessä (Z–A)",
             "alph_desc": "Aakkosjärjestyksessä (A–Z)",
-            "title": "Selaa"
+            "title": "Selaa",
+            "updated_asce": "Päivitetty kauan sitten",
+            "updated_desc": "Äskettäin päivitetty"
         },
         "store_testing_cta": "Harkitse uusien lisäosien testaamista auttaaksesi Decky Loader -tiimiä!",
         "store_testing_warning": {
             "desc": "Voit käyttää tätä myymäläkanavaa testataksesi uusimpia laajennusversioita. Muista jättää palautetta GitHubissa, jotta laajennus voidaan päivittää kaikille käyttäjille.",
             "label": "Tervetuloa testausmyymälä-kanavalle"
-        }
+        },
+        "store_unavailable": "{{url}} ei ole tavoitettavissa. Näytetään laajennukset muista myymälöistä."
     },
     "StoreSelect": {
+        "add_store": "Lisää myymälä",
         "custom_store": {
             "label": "Mukautettu myymälä",
             "url_label": "URL-osoite"
         },
+        "edit_store": "Muokkaa myymälää",
+        "name_label": "Näyttönimi (valinnainen)",
+        "prerelease_stores": {
+            "desc": "Niiden versiot näkyvät vakaiden versioiden jälkeen. Muuta järjestystä painamalla X.",
+            "label": "Esijulkaisumyymälät"
+        },
+        "prereleases": {
+            "desc": "Näytä myös esijulkaisuversiot ja laajennukset esijulkaisumyymälöistä sekä lisättyjen tietovarastojen GitHub-esijulkaisut.",
+            "label": "Sisällytä esijulkaisut"
+        },
+        "remove_store_button": "Poista",
+        "remove_store_desc": "Tämä poistaa kohteen {{url}} tästä myymäläluettelosta.",
+        "remove_store_title": "Poistetaanko {{name}}?",
         "store_channel": {
             "custom": "Mukautettu",
             "default": "Oletus",
             "label": "Myymäläkanava",
             "testing": "Testaus"
-        }
+        },
+        "stores": {
+            "desc": "Kun kahdessa myymälässä on sama laajennus, ylempänä oleva myymälä tarjoaa sen. Muuta järjestystä painamalla X.",
+            "label": "Vakaat laajennusmyymälät"
+        },
+        "url_duplicate": "Tämä URL-osoite on jo myymäläluettelossa.",
+        "url_invalid": "Anna http://- tai https://-URL-osoite.",
+        "url_label": "Myymälän URL-osoite tai GitHub-tietovarasto (https://github.com/owner/repo)"
+    },
+    "Testing": {
+        "author": "tekijältä {{author}}",
+        "draft": "Luonnos",
+        "fork": "Fork",
+        "info": "Näytä pull request",
+        "install": "Asenna",
+        "installed": "Asennettu",
+        "installed_build": "Asennettu: PR #{{id}} - {{title}}",
+        "installing": "Asennetaan...",
+        "items": "Pull requestit",
+        "load_error": "Avoimia pull requesteja ei voitu ladata",
+        "loader_header": "Decky Loaderin pull requestit",
+        "no_longer_published": "Tätä koontiversiota ei enää julkaista.",
+        "no_prs": "Avoimia PR:itä ei löytynyt",
+        "not_in_store": "Myymälöissäsi ei ole tätä laajennusta",
+        "opened": "Avattu {{date}}",
+        "plugins_desc": "Testikoontiversiot, joita asentamiesi laajennusten tekijät julkaisevat.",
+        "plugins_failed": "Tarkistus epäonnistui: {{names}}",
+        "plugins_header": "Laajennusten pull requestit",
+        "plugins_loading": "Etsitään laajennusten testikoontiversioita...",
+        "plugins_none": "Yksikään asennetuista laajennuksistasi ei julkaise tällä hetkellä testikoontiversioita.",
+        "refresh": "Päivitä",
+        "reloading": "Ladataan Decky Loaderia uudelleen...",
+        "return_to_store": "Palaa myymäläversioon",
+        "root": "Root",
+        "sort": {
+            "author": "Tekijä",
+            "label": "Järjestä",
+            "number": "PR-numero",
+            "opened": "Avattu",
+            "title": "Otsikko",
+            "updated": "Päivitetty"
+        },
+        "sort_ascending": "Nouseva järjestys",
+        "sort_descending": "Laskeva järjestys",
+        "store_unavailable": "Laajennusmyymälä ei vastannut. Yhdistä internetiin ja yritä uudelleen.",
+        "updated": "Päivitetty {{date}}"
     },
     "TitleView": {
         "decky_store_desc": "Avaa Decky-myymälä",
@@ -248,8 +450,10 @@
         "patch_notes_desc": "Korjausmerkinnät",
         "updates": {
             "check_button": "Tarkista päivitykset",
+            "check_failed": "Päivityksiä ei voitu tarkistaa",
             "checking": "Tarkistetaan",
             "cur_version": "Nykyinen versio: {{ver}}",
+            "failed": "Deckyn päivitys epäonnistui",
             "install_button": "Asenna päivitys",
             "label": "Päivitykset",
             "lat_version": "Ajan tasalla: versio {{ver}}",

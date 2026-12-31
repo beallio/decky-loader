@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "無法檢查更新。請重新選擇頻道以重試。",
             "label": "更新頻道",
             "prerelease": "預發佈",
+            "save_failed": "無法儲存更新頻道。",
             "stable": "穩定版",
             "testing": "測試版"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "請依序嘗試以下操作。如有未解決的問題，請在 github.com/beallio/decky-loader/issues 回報。",
+        "actions_title": "操作",
+        "check_for_updates": "檢查更新",
+        "check_updates": "檢查 Decky 更新",
+        "checking_for_updates": "正在檢查更新...",
+        "component_stack": "元件堆疊：",
+        "debug_desc": "允許您網路上的任何人偵錯 Steam（不包括 SSH）",
+        "debug_failed": "無法啟動遠端偵錯：{{error}}",
+        "debug_ready": "遠端偵錯已就緒，直到 Decky 停止。",
+        "debug_ssh_note": "SSH 維持不變。如有需要，請在桌面模式中另行設定。",
+        "debugger_url": "偵錯工具：http://{{ip}}:8081",
+        "decky_version": "Decky 版本：{{version}}",
+        "disable_all_plugins": "停用所有外掛程式",
+        "disable_all_plugins_desc": "停用所有外掛程式",
+        "disable_decky": "停用 Decky",
+        "disable_decky_until_boot": "停用 Decky 直到下次開機",
+        "disable_or_uninstall": "停用或解除安裝疑似有問題的外掛程式",
+        "disable_plugin": "停用 {{name}}",
+        "disabling_plugin": "正在停用 {{name}}...",
+        "disabling_plugins": "正在停用外掛程式...",
+        "enable_debug": "啟用",
+        "error_reference": "錯誤參考：{{identifier}}",
+        "likely_source": "此錯誤可能發生在 {{source}}。",
+        "reloading_ui": "正在重新載入 UI...",
+        "render_error": "算繪此內容時發生錯誤。",
+        "restart_decky": "重新啟動 Decky",
+        "restart_steam": "重新啟動 Steam",
+        "restarting_decky": "正在重新啟動 Decky...",
+        "restarting_steam": "正在重新啟動 Steam...",
+        "retry": "重試",
+        "retry_or_restart": "重試操作或重新啟動",
+        "running_actions": "正在執行操作...",
+        "starting_debug": "正在啟動遠端偵錯...",
+        "stopping_decky": "正在停止 Decky...",
+        "trace": "堆疊追蹤",
+        "uninstall_plugin": "解除安裝 {{name}}",
+        "uninstalling_plugin": "正在解除安裝 {{name}}...",
+        "update_complete": "更新完成。正在重新啟動...",
+        "update_in_progress": "正在更新... {{percentage}}%",
+        "update_to": "更新至 {{version}}"
     },
     "Developer": {
         "5secreload": "5 秒後重新載入",
@@ -56,6 +100,7 @@
             "reinstall": "重新安裝 {{name}} {{version}}",
             "update": "更新 {{name}} 的版本到 {{version}}"
         },
+        "failed": "無法安裝這些外掛程式",
         "ok_button": {
             "idle": "確定",
             "loading": "執行中"
@@ -69,17 +114,28 @@
     },
     "PluginCard": {
         "plugin_full_access": "此外掛程式擁有您的 Steam Deck 的完整存取權。",
+        "plugin_full_access_info": "root 權限代表什麼",
         "plugin_install": "安裝",
         "plugin_no_desc": "未提供描述。",
+        "plugin_prerelease": "預發佈版",
+        "plugin_source": "開啟外掛程式的 GitHub 頁面",
+        "plugin_store_shadowed": "清單中順位較前的商店沒有回應。此外掛程式通常可能來自該商店。",
+        "plugin_updated": "更新於 {{date}}",
         "plugin_version_label": "外掛程式版本"
     },
+    "PluginDisableModal": {
+        "failed": "無法停用 {{name}}"
+    },
     "PluginInstallModal": {
+        "close": "關閉",
+        "failed": "無法安裝 {{artifact}}",
         "install": {
             "button_idle": "安裝",
             "button_processing": "正在安裝",
             "desc": "您確定要安裝 {{artifact}} {{version}} 嗎？",
             "title": "安裝 {{artifact}}"
         },
+        "leaves_testing": "這會取代該 PR 建置版本。它不會復原該建置對外掛程式已儲存資料所做的變更。",
         "no_hash": "此外掛程式沒有提供 hash 驗證，安裝可能有風險。",
         "reinstall": {
             "button_idle": "重新安裝",
@@ -87,6 +143,10 @@
             "desc": "您確定要重新安裝 {{artifact}} {{version}} 嗎？",
             "title": "重新安裝 {{artifact}}"
         },
+        "source": "來源：{{source}}",
+        "stays_disabled": "安裝後此外掛程式將維持停用狀態。",
+        "testing_build": "來自 {{repository}} 的 PR #{{id}}：{{title}}（作者：{{author}}，提交：{{commit}}）",
+        "testing_warning": "Decky 並未審查此測試建置。它可能包含錯誤或有害程式碼，並可能變更外掛程式已儲存的資料，導致商店版本無法讀取。",
         "update": {
             "button_idle": "更新",
             "button_processing": "正在更新",
@@ -95,11 +155,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "全部停用",
+        "enable_all": "全部啟用",
         "freeze": "禁止更新",
         "hide": "快速存取：隱藏",
         "no_plugin": "未安裝外掛程式！",
         "plugin_actions": "外掛程式操作",
         "reinstall": "重新安裝",
+        "reinstall_not_found": "沒有商店提供此確切版本。",
+        "reinstall_store_unavailable": "有外掛程式商店沒有回應。請連線至網際網路後重試。",
         "reload": "重新載入",
         "show": "快速存取：顯示",
         "unfreeze": "允許更新",
@@ -114,17 +178,23 @@
         "decky_title": "Decky",
         "decky_update_available": "可更新至版本 {{tag_name}}！",
         "error": "錯誤",
+        "plugin_backend_error": "Decky 無法啟動 {{name}}。原因顯示於上方。請在 Decky 設定的「外掛程式」區段更新或移除此外掛程式。",
+        "plugin_backend_retry": "重試",
         "plugin_error_uninstall": "載入 {{name}} 導致上述異常。這通常意味著該外掛程式需要針對新版本的 SteamUI 進行更新。在 Decky 設定中檢查是否存在更新，或評估刪除此外掛程式。",
         "plugin_load_error": {
             "message": "載入外掛程式 {{name}} 發生錯誤",
             "toast": "{{name}} 載入出錯"
         },
+        "plugin_main_error": "{{name}} 在啟動時回報了錯誤。部分功能可能無法使用。",
         "plugin_uninstall": {
             "button": "解除安裝",
             "desc": "您確定要解除安裝 {{name}} 嗎？",
             "title": "解除安裝 {{name}}"
         },
         "plugin_update_other": "可更新 {{count}} 個外掛程式！"
+    },
+    "PluginUninstallModal": {
+        "failed": "無法解除安裝 {{name}}"
     },
     "PluginView": {
         "hidden_other": "{{count}} 個外掛程式已隱藏"
@@ -135,11 +205,40 @@
             "label": "允許 CEF 遠端偵錯"
         }
     },
+    "RootInfoModal": {
+        "button_close": "關閉",
+        "desc_definition": "root 是您的 Steam Deck 上的最高權限等級。擁有 root 權限的外掛程式可以讀取及變更所有檔案和設定、執行任何命令，並對系統做出永久變更。",
+        "desc_review": "僅從您信任的作者和商店安裝 root 外掛程式。您須自行負責裝置的安全。",
+        "desc_usage": "部分外掛程式需要 root 才能運作。例如，調整 Steam Deck 硬體的外掛程式無法以一般使用者權限變更這些設定。",
+        "title": "root 權限代表什麼"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "我了解 {{name}} 將取得此裝置的完整控制權",
+        "button_cancel": "取消",
+        "button_checking": "正在檢查密碼...",
+        "button_install": "以 root 權限安裝",
+        "button_update": "以 root 權限更新",
+        "button_wait": "請等待 {{timer}} 秒",
+        "desc": "{{name}} {{version}} 需要 root 權限。root 外掛程式擁有此裝置的完整控制權：它可以讀取及變更所有檔案、帳號和設定，並安裝其他軟體。Decky 無法限制它的行為。請僅在您信任外掛程式作者和外掛程式來源時繼續。",
+        "expired": "{{name}} 未安裝：root 確認已逾時",
+        "failed": "無法回應 {{name}} 的 root 確認",
+        "password": "sudo 密碼",
+        "source": "下載自 {{host}}",
+        "title": "{{name}} 將以 root 身分執行",
+        "wrong_password": "sudo 密碼錯誤。請重試。"
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "開啟控制台",
             "desc": "開啟 CEF 控制台。僅用於偵錯。這裡的東西有潛在的風險，只有當您是一個外掛程式開發者或者被外掛程式開發者引導到這裡時，才應該使用。",
             "label": "CEF 控制台"
+        },
+        "disable_backups": {
+            "desc1": "在桌面模式和命令列安裝及更新時，略過建立 ~/decky-user-backups 封存檔。現有封存檔不會被刪除。",
+            "desc2": "如果安裝發生問題，您將沒有外掛程式和設定的自動封存檔。",
+            "label": "停用安裝程式備份",
+            "read_failed": "無法讀取備份設定。開關可能無法顯示已儲存的值。",
+            "save_failed": "無法儲存備份設定。請重試。"
         },
         "header": "其他",
         "react_devtools": {
@@ -149,11 +248,16 @@
         },
         "third_party_plugins": {
             "button_install": "安裝",
+            "button_review": "審查外掛程式",
+            "button_url": "輸入網址",
             "button_zip": "瀏覽",
+            "checking": "正在下載並檢查外掛程式…",
             "header": "第三方外掛程式",
             "label_desc": "網址",
             "label_url": "從網址安裝外掛程式",
-            "label_zip": "從 ZIP 檔案安裝外掛程式"
+            "label_zip": "從 ZIP 檔案安裝外掛程式",
+            "url_failed": "無法開啟外掛程式網址",
+            "zip_failed": "無法開啟外掛程式 ZIP"
         },
         "valve_internal": {
             "desc1": "啟用 Valve 內建開發人員選單。",
@@ -180,6 +284,15 @@
         "other": {
             "header": "其他"
         },
+        "plugin_stores": {
+            "header": "外掛程式商店"
+        },
+        "right_stick_navigation": {
+            "desc": "使用右搖桿瀏覽 Steam 選單和 Decky",
+            "label": "右搖桿瀏覽",
+            "read_failed": "無法讀取右搖桿設定。開關可能無法顯示已儲存的值。",
+            "save_failed": "無法儲存右搖桿設定。請重試。"
+        },
         "updates": {
             "header": "更新"
         }
@@ -191,15 +304,39 @@
         "testing_title": "測試"
     },
     "Store": {
+        "store_cache": {
+            "age": "商店清單更新於 {{when}}",
+            "next": "自動重新整理 {{when}}"
+        },
         "store_contrib": {
             "desc": "如果您想為 Decky 外掛程式商店做貢獻，請查看 GitHub 上的 SteamDeckHomebrew/decky-plugin-template 儲存庫。README 中提供了有關開發和發佈的資訊。",
             "label": "貢獻"
         },
+        "store_count_filtered_other": "顯示 {{shown}} 個外掛程式，共 {{count}} 個",
+        "store_count_other": "{{count}} 個外掛程式",
         "store_filter": {
+            "all_plugins": "所有外掛程式",
+            "all_stores": "所有商店",
+            "all_tags": "所有標籤",
+            "clear_all": "清除所有過濾條件",
+            "github": "原始碼",
+            "github_yes": "有 GitHub 連結",
+            "installed": "已安裝",
+            "installed_no": "未安裝",
+            "installed_yes": "已安裝",
             "label": "過濾",
-            "label_def": "全部"
+            "label_def": "全部",
+            "root": "root 權限",
+            "root_hide": "隱藏 root 外掛程式",
+            "root_only": "僅顯示 root 外掛程式",
+            "store": "商店",
+            "tag": "標籤"
         },
+        "store_no_match": "沒有外掛程式符合這些過濾條件。",
+        "store_refresh": "重新整理",
+        "store_refreshing": "正在重新整理…",
         "store_search": {
+            "clear": "清除搜尋",
             "label": "搜尋"
         },
         "store_sort": {
@@ -210,6 +347,7 @@
             "desc": "所有外掛程式原始碼可以在 GitHub 的 SteamDeckHomebrew/decky-plugin-database 儲存庫查看。",
             "label": "原始碼"
         },
+        "store_stale": "無法連線至 {{url}}。正在顯示其於 {{when}} 儲存的清單。",
         "store_tabs": {
             "about": "關於",
             "alph_asce": "依字母排序 (Z 到 A)",
@@ -218,28 +356,88 @@
             "date_desc": "日期新到舊",
             "downloads_asce": "下載量低到高",
             "downloads_desc": "下載量高到低",
-            "title": "瀏覽"
+            "title": "瀏覽",
+            "updated_asce": "更新時間舊到新",
+            "updated_desc": "更新時間新到舊"
         },
         "store_testing_cta": "請考慮測試新的外掛程式來幫助 Decky Loader 團隊！",
         "store_testing_warning": {
             "desc": "您可以使用此商店頻道來體驗測試外掛版本。請務必在 GitHub 上留下回饋，以便為所有用戶更新該外掛程式。",
             "label": "歡迎來到測試頻道"
-        }
+        },
+        "store_unavailable": "無法連線至 {{url}}。正在顯示其他商店的外掛程式。"
     },
     "StoreSelect": {
+        "add_store": "新增商店",
         "custom_store": {
             "label": "自訂商店",
             "url_label": "網址"
         },
+        "edit_store": "編輯商店",
+        "name_label": "顯示名稱（選填）",
+        "prerelease_stores": {
+            "desc": "其版本會顯示在穩定版本之後。按 X 變更順序。",
+            "label": "預發佈商店"
+        },
+        "prereleases": {
+            "desc": "同時顯示預發佈版本、預發佈商店的外掛程式，以及已新增儲存庫的 GitHub 預發佈版本。",
+            "label": "包含預發佈版本"
+        },
+        "remove_store_button": "移除",
+        "remove_store_desc": "這會從此商店清單中移除 {{url}}。",
+        "remove_store_title": "移除 {{name}}？",
         "store_channel": {
             "custom": "自訂",
             "default": "預設",
             "label": "商店頻道",
             "testing": "測試"
-        }
+        },
+        "stores": {
+            "desc": "當兩個商店有相同的外掛程式時，由順位較前的商店提供。按 X 變更順序。",
+            "label": "穩定版外掛程式商店"
+        },
+        "url_duplicate": "此網址已存在於某個商店清單中。",
+        "url_invalid": "請輸入 http:// 或 https:// 網址。",
+        "url_label": "商店網址或 GitHub 儲存庫（https://github.com/owner/repo）"
     },
     "Testing": {
-        "download": "下載"
+        "author": "作者：{{author}}",
+        "download": "下載",
+        "draft": "草稿",
+        "fork": "Fork",
+        "info": "檢視 PR",
+        "install": "安裝",
+        "installed": "已安裝",
+        "installed_build": "已安裝：PR #{{id}} - {{title}}",
+        "installing": "正在安裝...",
+        "items": "PR",
+        "load_error": "無法載入開放的 PR",
+        "loader_header": "Decky Loader PR",
+        "no_longer_published": "此建置已不再發佈。",
+        "no_prs": "找不到開放的 PR",
+        "not_in_store": "您的商店中沒有此外掛程式",
+        "opened": "建立於 {{date}}",
+        "plugins_desc": "由您已安裝外掛程式的作者發佈的測試建置。",
+        "plugins_failed": "無法檢查：{{names}}",
+        "plugins_header": "外掛程式 PR",
+        "plugins_loading": "正在尋找外掛程式測試建置...",
+        "plugins_none": "您已安裝的外掛程式目前都沒有發佈測試建置。",
+        "refresh": "重新整理",
+        "reloading": "正在重新載入 Decky Loader...",
+        "return_to_store": "返回商店版本",
+        "root": "root",
+        "sort": {
+            "author": "作者",
+            "label": "排序方式",
+            "number": "PR 編號",
+            "opened": "建立時間",
+            "title": "標題",
+            "updated": "更新時間"
+        },
+        "sort_ascending": "遞增排序",
+        "sort_descending": "遞減排序",
+        "store_unavailable": "有外掛程式商店沒有回應。請連線至網際網路後重試。",
+        "updated": "更新於 {{date}}"
     },
     "TitleView": {
         "decky_store_desc": "開啟 Decky 商店",
@@ -251,8 +449,10 @@
         "patch_notes_desc": "更新日誌",
         "updates": {
             "check_button": "檢查更新",
+            "check_failed": "無法檢查更新",
             "checking": "正在檢查",
             "cur_version": "目前版本：{{ver}}",
+            "failed": "Decky 更新失敗",
             "install_button": "安裝更新",
             "label": "更新",
             "lat_version": "已是最新：執行 {{ver}}",

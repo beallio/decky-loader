@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "Nu s-au putut verifica actualizările. Selectați din nou canalul pentru a reîncerca.",
             "label": "Candalul de Actualizare",
             "prerelease": "Pre-lansare",
+            "save_failed": "Nu s-a putut salva canalul de actualizare.",
             "stable": "Stabil",
             "testing": "Testare"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "Încercați aceste acțiuni în ordine. Raportați problemele nerezolvate la github.com/beallio/decky-loader/issues.",
+        "actions_title": "Acțiuni",
+        "check_for_updates": "Verificați actualizările",
+        "check_updates": "Verificați actualizările Decky",
+        "checking_for_updates": "Se verifică actualizările...",
+        "component_stack": "Stiva componentelor:",
+        "debug_desc": "Permiteți oricui din rețeaua dumneavoastră să depaneze Steam (fără SSH)",
+        "debug_failed": "Nu s-a putut porni depanarea la distanță: {{error}}",
+        "debug_ready": "Depanarea la distanță este pregătită până când Decky se oprește.",
+        "debug_ssh_note": "SSH nu este modificat. Configurați-l separat în Modul desktop, dacă este necesar.",
+        "debugger_url": "Depanator: http://{{ip}}:8081",
+        "decky_version": "Versiunea Decky: {{version}}",
+        "disable_all_plugins": "Dezactivați toate pluginurile",
+        "disable_all_plugins_desc": "Dezactivează toate pluginurile",
+        "disable_decky": "Dezactivați Decky",
+        "disable_decky_until_boot": "Dezactivați Decky până la următoarea pornire",
+        "disable_or_uninstall": "Dezactivați sau dezinstalați pluginul suspectat",
+        "disable_plugin": "Dezactivați {{name}}",
+        "disabling_plugin": "Se dezactivează {{name}}...",
+        "disabling_plugins": "Se dezactivează pluginurile...",
+        "enable_debug": "Activați",
+        "error_reference": "Referință eroare: {{identifier}}",
+        "likely_source": "Această eroare a apărut probabil în {{source}}.",
+        "reloading_ui": "Se reîncarcă interfața...",
+        "render_error": "A apărut o eroare la afișarea acestui conținut.",
+        "restart_decky": "Reporniți Decky",
+        "restart_steam": "Reporniți Steam",
+        "restarting_decky": "Se repornește Decky...",
+        "restarting_steam": "Se repornește Steam...",
+        "retry": "Reîncercați",
+        "retry_or_restart": "Reîncercați acțiunea sau reporniți",
+        "running_actions": "Se execută acțiunile...",
+        "starting_debug": "Se pornește depanarea la distanță...",
+        "stopping_decky": "Se oprește Decky...",
+        "trace": "Trace",
+        "uninstall_plugin": "Dezinstalați {{name}}",
+        "uninstalling_plugin": "Se dezinstalează {{name}}...",
+        "update_complete": "Actualizare completă. Se repornește...",
+        "update_in_progress": "Actualizare în curs... {{percentage}}%",
+        "update_to": "Actualizați la {{version}}"
     },
     "Developer": {
         "5secreload": "Reîncărcare în 5 secunde",
@@ -58,6 +102,7 @@
             "reinstall": "Reinstalați {{name}} {{version}}",
             "update": "Actualizați {{name}} la {{version}}"
         },
+        "failed": "Nu s-au putut instala pluginurile",
         "ok_button": {
             "idle": "Confirmați",
             "loading": "Încărcare"
@@ -86,26 +131,37 @@
     "PluginCard": {
         "plugin_downgrade": "Retrogradare",
         "plugin_full_access": "Acest plugin are acces complet la Steam Deck-ul tău.",
+        "plugin_full_access_info": "Ce înseamnă accesul root",
         "plugin_install": "Instalați",
         "plugin_no_desc": "Nici-o descriere pusă.",
         "plugin_overwrite": "Suprascriere",
+        "plugin_prerelease": "pre-lansare",
         "plugin_reinstall": "Reinstalați",
+        "plugin_source": "Deschideți pagina GitHub a pluginului",
+        "plugin_store_shadowed": "Un magazin situat mai sus în listă nu a răspuns. Este posibil ca acest plugin să provină de obicei de acolo.",
         "plugin_update": "Actualizare",
+        "plugin_updated": "Actualizat {{date}}",
         "plugin_version_label": "Versiunea Plugin"
     },
+    "PluginDisableModal": {
+        "failed": "Nu s-a putut dezactiva {{name}}"
+    },
     "PluginInstallModal": {
+        "close": "Închideți",
         "downgrade": {
             "button_idle": "Retrogradare",
             "button_processing": "Retrogradare",
             "desc": "Sunteți sigur că vreți să retrogradați {{artifact}} la versiunea {{version}}?",
             "title": "Retrogradare {{artifact}}"
         },
+        "failed": "Nu s-a putut instala {{artifact}}",
         "install": {
             "button_idle": "Instalați",
             "button_processing": "Instalare",
             "desc": "Sigur vreți să instalați {{artifact}} {{version}}?",
             "title": "Instalați {{artifact}}"
         },
+        "leaves_testing": "Aceasta înlocuiește versiunea pull request. Nu anulează modificările pe care versiunea le-a făcut datelor salvate ale pluginului.",
         "no_hash": "Acest plugin nu are hash, îl instalați pe propriul risc.",
         "not_installed": "(neinstalat)",
         "overwrite": {
@@ -120,6 +176,10 @@
             "desc": "Sigur vreți să reinstalați {{artifact}} {{version}}?",
             "title": "Reinstalare {{artifact}}"
         },
+        "source": "Sursă: {{source}}",
+        "stays_disabled": "Pluginul va rămâne dezactivat după instalare.",
+        "testing_build": "Pull request #{{id}} de la {{repository}}: {{title}} (de {{author}}, commit {{commit}})",
+        "testing_warning": "Decky nu a verificat această versiune de test. Poate conține erori sau cod dăunător și poate modifica datele salvate ale pluginului astfel încât versiunea din magazin să nu le mai poată citi.",
         "update": {
             "button_idle": "Actualizare",
             "button_processing": "Se Actualizează",
@@ -128,11 +188,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "Dezactivați toate",
+        "enable_all": "Activați toate",
         "freeze": "Pauză actualizări",
         "hide": "Acces rapid: Ascunde",
         "no_plugin": "Niciun plugin instalat!",
         "plugin_actions": "Acțiuni plugin",
         "reinstall": "Reinstalare",
+        "reinstall_not_found": "Niciun magazin nu oferă această versiune exactă.",
+        "reinstall_store_unavailable": "Un magazin de pluginuri nu a răspuns. Conectați-vă la internet și încercați din nou.",
         "reload": "Reîncărcare",
         "show": "Acces rapid: Afișare",
         "unfreeze": "Permiteți actualizări",
@@ -149,11 +213,14 @@
         "decky_title": "Decky",
         "decky_update_available": "Actualizare disponibilă pentru {{tag_name}}!",
         "error": "Eroare",
+        "plugin_backend_error": "Decky nu a putut porni {{name}}. Motivul este afișat mai sus. Actualizați sau eliminați acest plugin în setările Decky, în secțiunea Pluginuri.",
+        "plugin_backend_retry": "Reîncercați",
         "plugin_error_uninstall": "Încărcarea pluginului {{name}} a cauzat o excepție, așa cum se arată mai sus. Aceasta înseamnă de obicei că pluginul necesită o actualizare pentru noua versiune de SteamUI. Verificați dacă există o actualizare sau evaluați eliminarea acesteia în setările Decky, în secțiunea Plugin-uri.",
         "plugin_load_error": {
             "message": "Eroare la încărcarea pluginului {{name}}",
             "toast": "Eroare la încărcarea {{name}}"
         },
+        "plugin_main_error": "{{name}} a raportat o eroare la pornire. Unele dintre funcțiile sale pot să nu funcționeze.",
         "plugin_uninstall": {
             "button": "Dezinstalare",
             "desc": "Sigur vreți să dezinstalați {{name}}?",
@@ -162,6 +229,9 @@
         "plugin_update_few": "Actualizări disponibile pentru {{count}} plugin-uri!",
         "plugin_update_one": "Actualizare disponibilă pentru un plugin!",
         "plugin_update_other": "Actualizări disponibile pentru {{count}} plugin-uri!"
+    },
+    "PluginUninstallModal": {
+        "failed": "Nu s-a putut dezinstala {{name}}"
     },
     "PluginView": {
         "hidden_few": "{{count}} pluginuri sunt ascunse din această listă",
@@ -174,11 +244,40 @@
             "label": "Permiteți Deugging CEF la distanță"
         }
     },
+    "RootInfoModal": {
+        "button_close": "Închideți",
+        "desc_definition": "Root este cel mai înalt nivel de permisiuni pe Steam Deck-ul dumneavoastră. Un plugin cu acces root poate citi și modifica fiecare fișier și setare, poate executa orice comandă și poate face modificări permanente în sistem.",
+        "desc_review": "Instalați pluginuri root doar de la autori și magazine în care aveți încredere. Sunteți responsabil pentru securitatea dispozitivului dumneavoastră.",
+        "desc_usage": "Unele pluginuri au nevoie de root pentru a funcționa. De exemplu, un plugin care reglează hardware-ul Steam Deck nu poate modifica acele setări cu permisiunile normale de utilizator.",
+        "title": "Ce înseamnă accesul root"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "Înțeleg că {{name}} obține controlul complet asupra acestui dispozitiv",
+        "button_cancel": "Anulați",
+        "button_checking": "Se verifică parola...",
+        "button_install": "Instalați ca root",
+        "button_update": "Actualizați ca root",
+        "button_wait": "Așteptați {{timer}} secunde",
+        "desc": "{{name}} {{version}} necesită root. Un plugin root are controlul complet asupra acestui dispozitiv: poate citi și modifica fiecare fișier, cont și setare și poate instala alte programe. Decky nu poate limita ce face. Continuați doar dacă aveți încredere în autorul pluginului și în sursa acestuia.",
+        "expired": "{{name}} nu a fost instalat: confirmarea root a expirat",
+        "failed": "Nu s-a putut răspunde la confirmarea root pentru {{name}}",
+        "password": "Parolă sudo",
+        "source": "Descărcat de la {{host}}",
+        "title": "{{name}} va rula ca root",
+        "wrong_password": "Parolă sudo greșită. Încercați din nou."
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Deschideți Consola",
             "desc": "Deschide consola CEF. Utilă doar în scopuri de debugging. Informațiile de aici sunt potențial periculoase și ar trebui utilizate doar dacă ești dezvoltator de plugin-uri sau dacă ești îndrumat aici de unul dintre ei.",
             "label": "Consola CEF"
+        },
+        "disable_backups": {
+            "desc1": "Omite crearea arhivelor în ~/decky-user-backups în timpul instalărilor și actualizărilor din desktop și linia de comandă. Arhivele existente nu sunt șterse.",
+            "desc2": "Nu veți avea o arhivă automată a pluginurilor și setărilor dacă o instalare nu reușește.",
+            "label": "Dezactivați copiile de rezervă ale instalatorului",
+            "read_failed": "Nu s-a putut citi setarea copiilor de rezervă. Comutatorul poate să nu afișeze valoarea salvată.",
+            "save_failed": "Nu s-a putut salva setarea copiilor de rezervă. Încercați din nou."
         },
         "header": "Alte",
         "react_devtools": {
@@ -188,11 +287,16 @@
         },
         "third_party_plugins": {
             "button_install": "Instalați",
+            "button_review": "Examinați pluginul",
+            "button_url": "Introduceți URL",
             "button_zip": "Răsfoiți",
+            "checking": "Se descarcă și se verifică pluginul…",
             "header": "Pluginuri terțe",
             "label_desc": "URL",
             "label_url": "Instalați pluginul de la URL",
-            "label_zip": "Instalați pluginul din fișierul ZIP"
+            "label_zip": "Instalați pluginul din fișierul ZIP",
+            "url_failed": "Nu s-a putut deschide URL-ul pluginului",
+            "zip_failed": "Nu s-a putut deschide fișierul ZIP al pluginului"
         },
         "valve_internal": {
             "desc1": "Activează meniul intern pentru dezvoltatori Valve.",
@@ -219,6 +323,15 @@
         "other": {
             "header": "Alte"
         },
+        "plugin_stores": {
+            "header": "Magazine de pluginuri"
+        },
+        "right_stick_navigation": {
+            "desc": "Folosiți stickul drept pentru a naviga în meniurile Steam și Decky",
+            "label": "Navigare cu stickul drept",
+            "read_failed": "Nu s-a putut citi setarea stickului drept. Comutatorul poate să nu afișeze valoarea salvată.",
+            "save_failed": "Nu s-a putut salva setarea stickului drept. Încercați din nou."
+        },
         "updates": {
             "header": "Actualizări"
         }
@@ -240,15 +353,43 @@
             "start": "Inițializare",
             "uninstalling_previous": "Se dezinstalează copia anterioară"
         },
+        "store_cache": {
+            "age": "Lista magazinului actualizată {{when}}",
+            "next": "actualizare automată {{when}}"
+        },
         "store_contrib": {
             "desc": "Dacă doriți să contribuiți la Magazinul de Pluginuri Decky, verificați depozitul SteamDeckHomebrew/decky-plugin-template de pe GitHub. Informații despre dezvoltare și distribuție sunt disponibile în fișierul README.",
             "label": "Contribuţii"
         },
+        "store_count_few": "{{count}} pluginuri",
+        "store_count_filtered_few": "Se afișează {{shown}} din {{count}} pluginuri",
+        "store_count_filtered_one": "Se afișează {{shown}} din {{count}} plugin",
+        "store_count_filtered_other": "Se afișează {{shown}} din {{count}} de pluginuri",
+        "store_count_one": "1 plugin",
+        "store_count_other": "{{count}} de pluginuri",
         "store_filter": {
+            "all_plugins": "Toate pluginurile",
+            "all_stores": "Toate magazinele",
+            "all_tags": "Toate etichetele",
+            "clear_all": "Ștergeți toate filtrele",
+            "github": "Cod sursă",
+            "github_yes": "Are link GitHub",
+            "installed": "Instalate",
+            "installed_no": "Neinstalat",
+            "installed_yes": "Instalat",
             "label": "Filtru",
-            "label_def": "Toate"
+            "label_def": "Toate",
+            "root": "Acces root",
+            "root_hide": "Ascundeți pluginurile root",
+            "root_only": "Doar pluginuri root",
+            "store": "Magazin",
+            "tag": "Etichetă"
         },
+        "store_no_match": "Niciun plugin nu corespunde acestor filtre.",
+        "store_refresh": "Reîmprospătați",
+        "store_refreshing": "Se reîmprospătează…",
         "store_search": {
+            "clear": "Ștergeți căutarea",
             "label": "Căutare"
         },
         "store_sort": {
@@ -259,6 +400,7 @@
             "desc": "Tot codul sursă al pluginului este disponibil în depozitul SteamDeckHomebrew/decky-plugin-database de pe GitHub.",
             "label": "Cod sursă"
         },
+        "store_stale": "Nu s-a putut accesa {{url}}. Se afișează lista sa salvată ({{when}}).",
         "store_tabs": {
             "about": "Despre",
             "alph_asce": "Alfabetic (de la Z la A)",
@@ -267,32 +409,92 @@
             "date_desc": "Cele mai noi primele",
             "downloads_asce": "Cele mai puțin descărcate primele",
             "downloads_desc": "Cele mai descărcate primele",
-            "title": "Răsfoiți"
+            "title": "Răsfoiți",
+            "updated_asce": "Actualizate cel mai puțin recent",
+            "updated_desc": "Actualizate recent"
         },
         "store_testing_cta": "Vă rugăm să luați în considerare testarea la noi plugin-uri pentru a ajuta echipa Decky Loader!",
         "store_testing_warning": {
             "desc": "Puteți folosi acest canal de magazin pentru a testa versiuni de pluginuri de ultimă generație. Asigură-te că lași feedback pe GitHub, astfel încât pluginul să poată fi actualizat pentru toți utilizatorii.",
             "label": "Bun venit la Canalul Magazinului de Testare"
-        }
+        },
+        "store_unavailable": "Nu s-a putut accesa {{url}}. Se afișează pluginurile din celelalte magazine."
     },
     "StoreSelect": {
+        "add_store": "Adăugați magazin",
         "custom_store": {
             "label": "Magazin personalizat",
             "url_label": "URL"
         },
+        "edit_store": "Editați magazinul",
+        "name_label": "Nume afișat (opțional)",
+        "prerelease_stores": {
+            "desc": "Versiunile lor apar după versiunile stabile. Apăsați X pentru a schimba ordinea.",
+            "label": "Magazine pre-lansare"
+        },
+        "prereleases": {
+            "desc": "Afișați și versiunile pre-lansare și pluginurile din magazinele pre-lansare, precum și pre-lansările GitHub ale depozitelor adăugate.",
+            "label": "Includeți pre-lansările"
+        },
+        "remove_store_button": "Eliminați",
+        "remove_store_desc": "Aceasta elimină {{url}} din această listă de magazine.",
+        "remove_store_title": "Eliminați {{name}}?",
         "store_channel": {
             "custom": "Personalizat",
             "default": "Standard",
             "label": "Canalul Magazinului",
             "testing": "Testare"
-        }
+        },
+        "stores": {
+            "desc": "Când două magazine au același plugin, îl oferă magazinul situat mai sus. Apăsați X pentru a schimba ordinea.",
+            "label": "Magazine de pluginuri stabile"
+        },
+        "url_duplicate": "Acest URL se află deja într-o listă de magazine.",
+        "url_invalid": "Introduceți un URL http:// sau https://.",
+        "url_label": "URL-ul magazinului sau depozitul GitHub (https://github.com/owner/repo)"
     },
     "Testing": {
+        "author": "de {{author}}",
         "download": "Descărcare",
+        "draft": "Ciornă",
         "error": "Eroare la instalarea PR-ului",
+        "fork": "Fork",
         "header": "Următoarele versiuni de Decky Loader sunt construite pe baza unor solicitări de extragere (Pull Requests) deschise de la terți. Echipa Decky Loader nu a verificat funcționalitatea sau securitatea acestora și este posibil să fie învechite.",
+        "info": "Vedeți pull request-ul",
+        "install": "Instalați",
+        "installed": "Instalat",
+        "installed_build": "Instalat: PR #{{id}} - {{title}}",
+        "installing": "Se instalează...",
+        "items": "Pull request-uri",
+        "load_error": "Nu se pot încărca pull request-urile deschise",
+        "loader_header": "Pull request-uri Decky Loader",
         "loading": "Se încarcă cererile de extragere deschise...",
-        "start_download_toast": "Se descarcă PR #{{id}}"
+        "no_longer_published": "Această versiune nu mai este publicată.",
+        "no_prs": "Nu s-au găsit PR deschise",
+        "not_in_store": "Magazinele dumneavoastră nu au acest plugin",
+        "opened": "Deschis {{date}}",
+        "plugins_desc": "Versiuni de test pe care le publică autorii pluginurilor instalate.",
+        "plugins_failed": "Nu s-a putut verifica: {{names}}",
+        "plugins_header": "Pull request-uri de pluginuri",
+        "plugins_loading": "Se caută versiunile de test ale pluginurilor...",
+        "plugins_none": "Niciunul dintre pluginurile instalate nu publică acum versiuni de test.",
+        "refresh": "Reîmprospătați",
+        "reloading": "Se reîncarcă Decky Loader...",
+        "return_to_store": "Reveniți la versiunea din magazin",
+        "root": "Root",
+        "sort": {
+            "author": "Autor",
+            "label": "Sortați după",
+            "number": "Număr PR",
+            "opened": "Deschidere",
+            "title": "Titlu",
+            "updated": "Actualizat"
+        },
+        "sort_ascending": "Sortați crescător",
+        "sort_descending": "Sortați descrescător",
+        "start_download_toast": "Se descarcă PR #{{id}}",
+        "store_unavailable": "Un magazin de pluginuri nu a răspuns. Conectați-vă la internet și încercați din nou.",
+        "updated": "Actualizat {{date}}"
     },
     "TitleView": {
         "decky_store_desc": "Deschide Magazinul Decky",
@@ -304,8 +506,10 @@
         "patch_notes_desc": "Note de patch",
         "updates": {
             "check_button": "Verificare pentru actualizări",
+            "check_failed": "Nu s-au putut verifica actualizările",
             "checking": "Verificare",
             "cur_version": "Versiunea curentă: {{ver}}",
+            "failed": "Actualizarea Decky a eșuat",
             "install_button": "Instalați actualizarea",
             "label": "Actualizări",
             "lat_version": "La zi cu actualizările: rulează {{ver}}",

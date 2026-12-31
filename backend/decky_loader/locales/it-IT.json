@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "Impossibile controllare gli aggiornamenti. Seleziona di nuovo il canale per riprovare.",
             "label": "Canale di aggiornamenti",
             "prerelease": "Prerilascio",
+            "save_failed": "Impossibile salvare il canale di aggiornamento.",
             "stable": "Stabile",
             "testing": "In prova"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "Prova queste azioni in ordine. Segnala i problemi irrisolti su github.com/beallio/decky-loader/issues.",
+        "actions_title": "Azioni",
+        "check_for_updates": "Controlla aggiornamenti",
+        "check_updates": "Controlla aggiornamenti di Decky",
+        "checking_for_updates": "Controllo degli aggiornamenti...",
+        "component_stack": "Stack dei componenti:",
+        "debug_desc": "Consenti a chiunque sulla tua rete di eseguire il debug di Steam (senza SSH)",
+        "debug_failed": "Impossibile avviare il debug remoto: {{error}}",
+        "debug_ready": "Il debug remoto è pronto finché Decky non si arresta.",
+        "debug_ssh_note": "SSH non viene modificato. Configuralo separatamente in modalità desktop, se necessario.",
+        "debugger_url": "Debugger: http://{{ip}}:8081",
+        "decky_version": "Versione di Decky: {{version}}",
+        "disable_all_plugins": "Disabilita tutti i plugin",
+        "disable_all_plugins_desc": "Disabilita tutti i plugin",
+        "disable_decky": "Disabilita Decky",
+        "disable_decky_until_boot": "Disabilita Decky fino al prossimo avvio",
+        "disable_or_uninstall": "Disabilita o rimuovi il plugin sospetto",
+        "disable_plugin": "Disabilita {{name}}",
+        "disabling_plugin": "Disabilitazione di {{name}}...",
+        "disabling_plugins": "Disabilitazione dei plugin...",
+        "enable_debug": "Abilita",
+        "error_reference": "Riferimento errore: {{identifier}}",
+        "likely_source": "Questo errore si è verificato probabilmente in {{source}}.",
+        "reloading_ui": "Ricaricamento dell'interfaccia...",
+        "render_error": "Si è verificato un errore durante il rendering di questo contenuto.",
+        "restart_decky": "Riavvia Decky",
+        "restart_steam": "Riavvia Steam",
+        "restarting_decky": "Riavvio di Decky...",
+        "restarting_steam": "Riavvio di Steam...",
+        "retry": "Riprova",
+        "retry_or_restart": "Riprova l'azione o riavvia",
+        "running_actions": "Esecuzione delle azioni...",
+        "starting_debug": "Avvio del debug remoto...",
+        "stopping_decky": "Arresto di Decky...",
+        "trace": "Trace",
+        "uninstall_plugin": "Rimuovi {{name}}",
+        "uninstalling_plugin": "Rimozione di {{name}}...",
+        "update_complete": "Aggiornamento completato. Riavvio...",
+        "update_in_progress": "Aggiornamento in corso... {{percentage}}%",
+        "update_to": "Aggiorna alla versione {{version}}"
     },
     "Developer": {
         "5secreload": "Ricarico tra 5 secondi",
@@ -58,6 +102,7 @@
             "reinstall": "Reinstalla {{name}} {{version}}",
             "update": "Aggiorna {{name}} alla versione {{version}}"
         },
+        "failed": "Impossibile installare i plugin",
         "ok_button": {
             "idle": "Conferma",
             "loading": "Elaboro"
@@ -86,26 +131,37 @@
     "PluginCard": {
         "plugin_downgrade": "Declassa",
         "plugin_full_access": "Questo plugin ha accesso completo al tuo Steam Deck.",
+        "plugin_full_access_info": "Cosa significa l'accesso root",
         "plugin_install": "Installa",
         "plugin_no_desc": "Nessuna descrizione fornita.",
         "plugin_overwrite": "Sovrascrivi",
+        "plugin_prerelease": "pre-release",
         "plugin_reinstall": "Reinstalla",
+        "plugin_source": "Apri la pagina GitHub del plugin",
+        "plugin_store_shadowed": "Un negozio più in alto nella tua lista non ha risposto. Di solito questo plugin potrebbe provenire da lì.",
         "plugin_update": "Aggiorna",
+        "plugin_updated": "Aggiornato il {{date}}",
         "plugin_version_label": "Versione Plugin"
     },
+    "PluginDisableModal": {
+        "failed": "Impossibile disabilitare {{name}}"
+    },
     "PluginInstallModal": {
+        "close": "Chiudi",
         "downgrade": {
             "button_idle": "Declassa",
             "button_processing": "Declassando",
             "desc": "Sei sicuro di voler declassare {{artifact}} alla versione {{version}}?",
             "title": "Declassa {{artifact}}"
         },
+        "failed": "Impossibile installare {{artifact}}",
         "install": {
             "button_idle": "Installa",
             "button_processing": "Installando",
             "desc": "Sei sicuro di voler installare {{artifact}} {{version}}?",
             "title": "Installa {{artifact}}"
         },
+        "leaves_testing": "Questo sostituisce la build della pull request. Non annulla le modifiche che la build ha apportato ai dati salvati del plugin.",
         "no_hash": "Questo plugin non ha un hash associato, lo stai installando a tuo rischio e pericolo.",
         "not_installed": "(non installato)",
         "overwrite": {
@@ -120,6 +176,10 @@
             "desc": "Sei sicuro di voler reinstallare {{artifact}} {{version}}?",
             "title": "Reinstalla {{artifact}}"
         },
+        "source": "Origine: {{source}}",
+        "stays_disabled": "Il plugin rimarrà disabilitato dopo l'installazione.",
+        "testing_build": "Pull request #{{id}} da {{repository}}: {{title}} (di {{author}}, commit {{commit}})",
+        "testing_warning": "Decky non ha esaminato questa build di test. Può contenere errori o codice dannoso e può modificare i dati salvati del plugin in modo che la versione del negozio non possa leggerli.",
         "update": {
             "button_idle": "Aggiorna",
             "button_processing": "Aggiornando",
@@ -128,11 +188,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "Disabilita tutti",
+        "enable_all": "Abilita tutti",
         "freeze": "Congela aggiornamenti",
         "hide": "Accesso rapido: Nascondi",
         "no_plugin": "Nessun plugin installato!",
         "plugin_actions": "Operazioni sui plugins",
         "reinstall": "Reinstalla",
+        "reinstall_not_found": "Nessun negozio offre questa versione esatta.",
+        "reinstall_store_unavailable": "Un negozio di plugin non ha risposto. Connettiti a Internet e riprova.",
         "reload": "Ricarica",
         "show": "Accesso rapido: Mostra",
         "unfreeze": "Permetti aggiornamenti",
@@ -149,11 +213,14 @@
         "decky_title": "Decky",
         "decky_update_available": "Disponibile aggiornamento a {{tag_name}}!",
         "error": "Errore",
+        "plugin_backend_error": "Decky non è riuscito ad avviare {{name}}. Il motivo è mostrato sopra. Aggiorna o rimuovi questo plugin nelle impostazioni di Decky, nella sezione Plugin.",
+        "plugin_backend_retry": "Riprova",
         "plugin_error_uninstall": "Il plugin {{name}} ha causato un'eccezione che è descritta sopra. Questo tipicamente significa che il plugin deve essere aggiornato per funzionare sulla nuova versione di SteamUI. Controlla se è disponibile un aggiornamento o valutane la rimozione andando nelle impostazioni di Decky nella sezione Plugins.",
         "plugin_load_error": {
             "message": "Errore caricando il plugin {{name}}",
             "toast": "Errore caricando {{name}}"
         },
+        "plugin_main_error": "{{name}} ha segnalato un errore durante l'avvio. Alcune delle sue funzioni potrebbero non funzionare.",
         "plugin_uninstall": {
             "button": "Rimuovi",
             "desc": "Sei sicuro di voler rimuovere {{name}}?",
@@ -162,6 +229,9 @@
         "plugin_update_many": "Aggiornamenti disponibili per {{count}} plugins!",
         "plugin_update_one": "Aggiornamento disponibile per 1 plugin!",
         "plugin_update_other": "Aggiornamenti disponibili per {{count}} plugins!"
+    },
+    "PluginUninstallModal": {
+        "failed": "Impossibile rimuovere {{name}}"
     },
     "PluginView": {
         "hidden_many": "Sono nascosti {{count}} plugin dalla lista",
@@ -174,11 +244,40 @@
             "label": "Permetti il debug remoto di CEF"
         }
     },
+    "RootInfoModal": {
+        "button_close": "Chiudi",
+        "desc_definition": "Root è il livello di autorizzazione più alto sul tuo Steam Deck. Un plugin con accesso root può leggere e modificare ogni file e impostazione, eseguire qualsiasi comando e apportare modifiche permanenti al sistema.",
+        "desc_review": "Installa plugin root solo da autori e negozi di cui ti fidi. Sei responsabile della sicurezza del tuo dispositivo.",
+        "desc_usage": "Alcuni plugin hanno bisogno di root per funzionare. Ad esempio, un plugin che regola l'hardware dello Steam Deck non può cambiare quelle impostazioni con i normali permessi utente.",
+        "title": "Cosa significa l'accesso root"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "Capisco che {{name}} ottiene il controllo completo di questo dispositivo",
+        "button_cancel": "Annulla",
+        "button_checking": "Verifica della password...",
+        "button_install": "Installa come root",
+        "button_update": "Aggiorna come root",
+        "button_wait": "Attendi {{timer}} secondi",
+        "desc": "{{name}} {{version}} richiede root. Un plugin root ha il controllo completo di questo dispositivo: può leggere e modificare ogni file, account e impostazione e installare altri software. Decky non può limitarne le azioni. Continua solo se ti fidi dell'autore del plugin e di dove proviene.",
+        "expired": "{{name}} non è stato installato: la conferma root è scaduta",
+        "failed": "Impossibile rispondere alla conferma root per {{name}}",
+        "password": "Password sudo",
+        "source": "Download da {{host}}",
+        "title": "{{name}} verrà eseguito come root",
+        "wrong_password": "Password sudo errata. Riprova."
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Apri la console",
             "desc": "Apri la console di CEF. Utile solamente per ragioni di debug. Questa opzione deve essere usata solo se sei uno sviluppatore di plugin o se uno di questi ti ha chiesto di farlo, visto che questa feature potrebbe essere potenzialmente pericolosa.",
             "label": "Console CEF"
+        },
+        "disable_backups": {
+            "desc1": "Salta la creazione degli archivi in ~/decky-user-backups durante le installazioni e gli aggiornamenti dal desktop e dalla riga di comando. Gli archivi esistenti non vengono eliminati.",
+            "desc2": "Non avrai un archivio automatico dei tuoi plugin e impostazioni se un'installazione va storta.",
+            "label": "Disabilita backup dell'installer",
+            "read_failed": "Impossibile leggere l'impostazione dei backup. L'interruttore potrebbe non mostrare il valore salvato.",
+            "save_failed": "Impossibile salvare l'impostazione dei backup. Riprova."
         },
         "header": "Altro",
         "react_devtools": {
@@ -188,11 +287,16 @@
         },
         "third_party_plugins": {
             "button_install": "Installa",
+            "button_review": "Esamina plugin",
+            "button_url": "Inserisci URL",
             "button_zip": "Seleziona",
+            "checking": "Download e verifica del plugin…",
             "header": "Plugin di terze parti",
             "label_desc": "URL",
             "label_url": "Installa plugin da un'indirizzo web",
-            "label_zip": "Installa plugin da un file ZIP"
+            "label_zip": "Installa plugin da un file ZIP",
+            "url_failed": "Impossibile aprire l'URL del plugin",
+            "zip_failed": "Impossibile aprire il file ZIP del plugin"
         },
         "valve_internal": {
             "desc1": "Abilita il menu di sviluppo interno di Valve.",
@@ -219,6 +323,15 @@
         "other": {
             "header": "Altro"
         },
+        "plugin_stores": {
+            "header": "Negozi di plugin"
+        },
+        "right_stick_navigation": {
+            "desc": "Usa lo stick destro per navigare nei menu di Steam e Decky",
+            "label": "Navigazione con stick destro",
+            "read_failed": "Impossibile leggere l'impostazione dello stick destro. L'interruttore potrebbe non mostrare il valore salvato.",
+            "save_failed": "Impossibile salvare l'impostazione dello stick destro. Riprova."
+        },
         "updates": {
             "header": "Aggiornamenti"
         }
@@ -240,15 +353,43 @@
             "start": "Inizializzo",
             "uninstalling_previous": "Rimuovo la copia precedente"
         },
+        "store_cache": {
+            "age": "Elenco del negozio aggiornato {{when}}",
+            "next": "aggiornamento automatico {{when}}"
+        },
         "store_contrib": {
             "desc": "Se desideri contribuire allo store di Decky, puoi trovare un template caricato su GitHub all'indirizzo SteamDeckHomebrew/decky-plugin-template. Informazioni riguardo sviluppo e distribuzione sono disponibili nel README.",
             "label": "Contribuisci"
         },
+        "store_count_filtered_many": "Visualizzati {{shown}} di {{count}} plugin",
+        "store_count_filtered_one": "Visualizzati {{shown}} di {{count}} plugin",
+        "store_count_filtered_other": "Visualizzati {{shown}} di {{count}} plugin",
+        "store_count_many": "{{count}} plugin",
+        "store_count_one": "1 plugin",
+        "store_count_other": "{{count}} plugin",
         "store_filter": {
+            "all_plugins": "Tutti i plugin",
+            "all_stores": "Tutti i negozi",
+            "all_tags": "Tutti i tag",
+            "clear_all": "Cancella tutti i filtri",
+            "github": "Codice sorgente",
+            "github_yes": "Con link GitHub",
+            "installed": "Installati",
+            "installed_no": "Non installato",
+            "installed_yes": "Installato",
             "label": "Filtra",
-            "label_def": "Tutto"
+            "label_def": "Tutto",
+            "root": "Accesso root",
+            "root_hide": "Nascondi plugin root",
+            "root_only": "Solo plugin root",
+            "store": "Negozio",
+            "tag": "Tag"
         },
+        "store_no_match": "Nessun plugin corrisponde a questi filtri.",
+        "store_refresh": "Aggiorna",
+        "store_refreshing": "Aggiornamento…",
         "store_search": {
+            "clear": "Cancella ricerca",
             "label": "Cerca"
         },
         "store_sort": {
@@ -259,6 +400,7 @@
             "desc": "Tutto il codice sorgente dei plugin è disponibile su GitHub all'indirizzo SteamDeckHomebrew/decky-plugin-database.",
             "label": "Codice Sorgente"
         },
+        "store_stale": "Impossibile raggiungere {{url}}. Visualizzo l'elenco salvato ({{when}}).",
         "store_tabs": {
             "about": "Riguardo a",
             "alph_asce": "Alfabetico (Z a A)",
@@ -267,32 +409,92 @@
             "date_desc": "Per più recente",
             "downloads_asce": "Per meno scaricato",
             "downloads_desc": "Per più scaricato",
-            "title": "Sfoglia"
+            "title": "Sfoglia",
+            "updated_asce": "Aggiornati meno di recente",
+            "updated_desc": "Aggiornati di recente"
         },
         "store_testing_cta": "Valuta la possibilità di testare nuovi plugin per aiutare il team di Decky Loader!",
         "store_testing_warning": {
             "desc": "Puoi usare questo canale del negozio per testare versioni di plugin sperimentali. Assicurati di lasciare un feedback su Github dopo averlo testato in modo che il plugin possa essere promosso a stabile per tutti gli altri utenti o per permettere allo sviluppatore di plugin di correggere eventuali errori.",
             "label": "Benvenuto nel Negozio di Test dei Plugins"
-        }
+        },
+        "store_unavailable": "Impossibile raggiungere {{url}}. Visualizzo i plugin degli altri negozi."
     },
     "StoreSelect": {
+        "add_store": "Aggiungi negozio",
         "custom_store": {
             "label": "Negozio custom",
             "url_label": "URL"
         },
+        "edit_store": "Modifica negozio",
+        "name_label": "Nome visualizzato (facoltativo)",
+        "prerelease_stores": {
+            "desc": "Le loro versioni compaiono dopo le versioni stabili. Premi X per cambiare l'ordine.",
+            "label": "Negozi pre-release"
+        },
+        "prereleases": {
+            "desc": "Mostra anche versioni pre-release e plugin dai negozi pre-release, e le pre-release di GitHub dei repository aggiunti.",
+            "label": "Includi pre-release"
+        },
+        "remove_store_button": "Rimuovi",
+        "remove_store_desc": "Questo rimuove {{url}} da questo elenco di negozi.",
+        "remove_store_title": "Rimuovere {{name}}?",
         "store_channel": {
             "custom": "Personalizzato",
             "default": "Default",
             "label": "Canale del negozio",
             "testing": "In prova"
-        }
+        },
+        "stores": {
+            "desc": "Quando due negozi hanno lo stesso plugin, lo fornisce il negozio più in alto. Premi X per cambiare l'ordine.",
+            "label": "Negozi di plugin stabili"
+        },
+        "url_duplicate": "Questo URL è già presente in un elenco di negozi.",
+        "url_invalid": "Inserisci un URL http:// o https://.",
+        "url_label": "URL del negozio o repository GitHub (https://github.com/owner/repo)"
     },
     "Testing": {
+        "author": "di {{author}}",
         "download": "Scarica",
+        "draft": "Bozza",
         "error": "Errore durante l'installazione della PR",
+        "fork": "Fork",
         "header": "Le versioni mostrate di Decky Loader sono create da Pull Request aperte da terze parti. Il team di Decky Loader non ha verificato la loro funzionalita o sicurezza, e potrebbero essere vecchie.",
+        "info": "Vedi pull request",
+        "install": "Installa",
+        "installed": "Installato",
+        "installed_build": "Installato: PR #{{id}} - {{title}}",
+        "installing": "Installazione...",
+        "items": "Pull request",
+        "load_error": "Impossibile caricare le pull request aperte",
+        "loader_header": "Pull request di Decky Loader",
         "loading": "Carico Pull Request aperte...",
-        "start_download_toast": "Scarico PR #{{id}}"
+        "no_longer_published": "Questa build non è più pubblicata.",
+        "no_prs": "Nessuna PR aperta trovata",
+        "not_in_store": "I tuoi negozi non hanno questo plugin",
+        "opened": "Aperta il {{date}}",
+        "plugins_desc": "Build di test pubblicate dagli autori dei tuoi plugin installati.",
+        "plugins_failed": "Impossibile controllare: {{names}}",
+        "plugins_header": "Pull request dei plugin",
+        "plugins_loading": "Ricerca delle build di test dei plugin...",
+        "plugins_none": "Nessuno dei tuoi plugin installati pubblica build di test al momento.",
+        "refresh": "Aggiorna",
+        "reloading": "Ricaricamento di Decky Loader...",
+        "return_to_store": "Torna alla versione del negozio",
+        "root": "Root",
+        "sort": {
+            "author": "Autore",
+            "label": "Ordina per",
+            "number": "Numero PR",
+            "opened": "Apertura",
+            "title": "Titolo",
+            "updated": "Aggiornato"
+        },
+        "sort_ascending": "Ordina in modo crescente",
+        "sort_descending": "Ordina in modo decrescente",
+        "start_download_toast": "Scarico PR #{{id}}",
+        "store_unavailable": "Un negozio di plugin non ha risposto. Connettiti a Internet e riprova.",
+        "updated": "Aggiornata il {{date}}"
     },
     "TitleView": {
         "decky_store_desc": "Apri lo store di Decky",
@@ -304,8 +506,10 @@
         "patch_notes_desc": "Cambiamenti",
         "updates": {
             "check_button": "Cerca aggiornamenti",
+            "check_failed": "Impossibile controllare gli aggiornamenti",
             "checking": "Controllando",
             "cur_version": "Versione attuale: {{ver}}",
+            "failed": "Aggiornamento di Decky non riuscito",
             "install_button": "Installa aggiornamento",
             "label": "Aggiornamenti",
             "lat_version": "Aggiornato. Eseguendo {{ver}}",

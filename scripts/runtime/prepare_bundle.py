@@ -38,6 +38,10 @@ SDK_OVERLAYS = (
     'frontend/tsconfig.json',
     'frontend/src/components/settings/pages/general/RemoteDebugging.tsx',
     'backend/decky_loader/locales/en-US.json',
+    *(f'backend/decky_loader/locales/{locale}.json' for locale in (
+        'ar-AA', 'bg-BG', 'cs-CZ', 'de-DE', 'el-GR', 'es-ES', 'fi-FI', 'fr-FR', 'it-IT', 'ja-JP', 'ko-KR', 'nl-NL',
+        'pl-PL', 'pt-BR', 'pt-PT', 'ro-RO', 'ru-RU', 'sq-AL', 'sv-SE', 'tr-TR', 'uk-UA', 'zh-CN', 'zh-TW',
+    )),
     'frontend/src/components/modals/filepicker/index.tsx',
     'frontend/src/components/modals/filepicker/FilePickerError.tsx',
     'frontend/src/components/modals/filepicker/pickerState.ts',

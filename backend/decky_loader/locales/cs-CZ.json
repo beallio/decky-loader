@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "Aktualizace nelze zkontrolovat. Pro nový pokus znovu vyberte kanál.",
             "label": "Aktualizační kanál",
             "prerelease": "Předběžná vydání",
+            "save_failed": "Kanál aktualizací se nepodařilo uložit.",
             "stable": "Stabilní",
             "testing": "Testování"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "Zkuste tyto kroky postupně. Nevyřešené problémy hlaste na github.com/beallio/decky-loader/issues.",
+        "actions_title": "Akce",
+        "check_for_updates": "Zkontrolovat aktualizace",
+        "check_updates": "Zkontrolovat aktualizace Decky",
+        "checking_for_updates": "Kontroluji aktualizace...",
+        "component_stack": "Zásobník komponent:",
+        "debug_desc": "Povolí komukoli ve vaší síti ladit Steam (bez SSH)",
+        "debug_failed": "Vzdálené ladění se nepodařilo spustit: {{error}}",
+        "debug_ready": "Vzdálené ladění běží, dokud se Decky nezastaví.",
+        "debug_ssh_note": "SSH se nemění. V případě potřeby ho nastavte samostatně v režimu plochy.",
+        "debugger_url": "Ladicí nástroj: http://{{ip}}:8081",
+        "decky_version": "Verze Decky: {{version}}",
+        "disable_all_plugins": "Vypnout všechny pluginy",
+        "disable_all_plugins_desc": "Vypne všechny pluginy",
+        "disable_decky": "Vypnout Decky",
+        "disable_decky_until_boot": "Vypnout Decky do dalšího spuštění",
+        "disable_or_uninstall": "Vypněte nebo odinstalujte podezřelý plugin",
+        "disable_plugin": "Vypnout {{name}}",
+        "disabling_plugin": "Vypínám {{name}}...",
+        "disabling_plugins": "Vypínám pluginy...",
+        "enable_debug": "Zapnout",
+        "error_reference": "Označení chyby: {{identifier}}",
+        "likely_source": "Tato chyba pravděpodobně nastala v {{source}}.",
+        "reloading_ui": "Znovu načítám rozhraní...",
+        "render_error": "Při vykreslování tohoto obsahu došlo k chybě.",
+        "restart_decky": "Restartovat Decky",
+        "restart_steam": "Restartovat Steam",
+        "restarting_decky": "Restartuji Decky...",
+        "restarting_steam": "Restartuji Steam...",
+        "retry": "Zkusit znovu",
+        "retry_or_restart": "Zkusit znovu, nebo restartovat",
+        "running_actions": "Provádím akce...",
+        "starting_debug": "Spouštím vzdálené ladění...",
+        "stopping_decky": "Zastavuji Decky...",
+        "trace": "Stopa",
+        "uninstall_plugin": "Odinstalovat {{name}}",
+        "uninstalling_plugin": "Odinstalovávám {{name}}...",
+        "update_complete": "Aktualizace dokončena. Restartuji...",
+        "update_in_progress": "Probíhá aktualizace... {{percentage}} %",
+        "update_to": "Aktualizovat na {{version}}"
     },
     "Developer": {
         "5secreload": "Znovu načtení za 5 vteřin",
@@ -58,6 +102,7 @@
             "reinstall": "Přeinstalovat {{name}} {{version}}",
             "update": "Aktualizovat {{name}} na {{version}}"
         },
+        "failed": "Pluginy se nepodařilo nainstalovat",
         "ok_button": {
             "idle": "Potvrdit",
             "loading": "Probíhá"
@@ -86,26 +131,37 @@
     "PluginCard": {
         "plugin_downgrade": "Downgrade",
         "plugin_full_access": "Tento plugin má plný přístup k vašemu Steam Decku.",
+        "plugin_full_access_info": "Co znamená přístup roota",
         "plugin_install": "Instalovat",
         "plugin_no_desc": "Nebyl uveden žádný popis.",
         "plugin_overwrite": "Přepsat",
+        "plugin_prerelease": "předběžné vydání",
         "plugin_reinstall": "Přeinstalovat",
+        "plugin_source": "Otevřít stránku pluginu na GitHubu",
+        "plugin_store_shadowed": "Obchod výše ve vašem seznamu neodpověděl. Plugin obvykle může pocházet odtud.",
         "plugin_update": "Aktualizovat",
+        "plugin_updated": "Aktualizováno {{date}}",
         "plugin_version_label": "Verze pluginu"
     },
+    "PluginDisableModal": {
+        "failed": "{{name}} se nepodařilo vypnout"
+    },
     "PluginInstallModal": {
+        "close": "Zavřít",
         "downgrade": {
             "button_idle": "Downgrade",
             "button_processing": "Downgradování",
             "desc": "Opravdu chcete downgradovat {{artifact}} na verzi {{version}}?",
             "title": "Downgradovat {{artifact}}"
         },
+        "failed": "{{artifact}} se nepodařilo nainstalovat",
         "install": {
             "button_idle": "Instalovat",
             "button_processing": "Instalování",
             "desc": "Jste si jisti, že chcete nainstalovat {{artifact}} {{version}}?",
             "title": "Instalovat {{artifact}}"
         },
+        "leaves_testing": "Tím nahradíte sestavení z pull requestu. Nevrátí to změny, které toto sestavení provedlo v uložených datech pluginu.",
         "no_hash": "Tento plugin nemá hash, instalujete jej na vlastní nebezpečí.",
         "not_installed": "(nenainstalováno)",
         "overwrite": {
@@ -120,6 +176,10 @@
             "desc": "Jste si jisti, že chcete přeinstalovat {{artifact}} {{version}}?",
             "title": "Přeinstalovat {{artifact}}"
         },
+        "source": "Zdroj: {{source}}",
+        "stays_disabled": "Plugin zůstane po instalaci vypnutý.",
+        "testing_build": "Pull request #{{id}} z {{repository}}: {{title}} (autor {{author}}, commit {{commit}})",
+        "testing_warning": "Decky toto testovací sestavení nezkontrolovalo. Může obsahovat chyby nebo škodlivý kód a může změnit uložená data pluginu tak, že je verze z obchodu nebude moci přečíst.",
         "update": {
             "button_idle": "Aktualizovat",
             "button_processing": "Aktualizování",
@@ -128,11 +188,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "Vypnout všechny",
+        "enable_all": "Zapnout všechny",
         "freeze": "Pozastavit aktualizace",
         "hide": "Rychlý přístup: Skrýt",
         "no_plugin": "Nejsou nainstalovány žádné pluginy!",
         "plugin_actions": "Akce pluginu",
         "reinstall": "Přeinstalovat",
+        "reinstall_not_found": "Žádný obchod nemá přesně tuto verzi.",
+        "reinstall_store_unavailable": "Obchod s pluginy neodpověděl. Připojte se k internetu a zkuste to znovu.",
         "reload": "Znovu načíst",
         "show": "Rychlý přístup: Zobrazit",
         "unfreeze": "Povolit aktualizace",
@@ -149,11 +213,14 @@
         "decky_title": "Decky",
         "decky_update_available": "Aktualizace na {{tag_name}} dostupná!",
         "error": "Chyba",
+        "plugin_backend_error": "Decky nedokázalo spustit {{name}}. Důvod je uveden výše. Aktualizujte nebo odeberte tento plugin v nastavení Decky v sekci Pluginy.",
+        "plugin_backend_retry": "Zkusit znovu",
         "plugin_error_uninstall": "Načítání {{name}} způsobilo chybu uvedenou výše. To obvykle znamená, že plugin vyžaduje aktualizaci SteamUI. Zkontrolujte, zda je aktualizace k dispozici, nebo zvažte odstranění pluginu v nastavení Decky v sekci Pluginy.",
         "plugin_load_error": {
             "message": "Chyba při načítání pluginu {{name}}",
             "toast": "Chyba při načítání {{name}}"
         },
+        "plugin_main_error": "{{name}} ohlásil chybu při spouštění. Některé jeho funkce nemusí fungovat.",
         "plugin_uninstall": {
             "button": "Odinstalovat",
             "desc": "Opravdu chcete odinstalovat {{name}}?",
@@ -162,6 +229,9 @@
         "plugin_update_few": "Jsou dostupné aktualizace pro {{count}} pluginů!",
         "plugin_update_one": "Je dostupná aktualizace pro 1 plugin!",
         "plugin_update_other": "Jsou dostupné aktualizace pro {{count}} pluginů!"
+    },
+    "PluginUninstallModal": {
+        "failed": "{{name}} se nepodařilo odinstalovat"
     },
     "PluginView": {
         "hidden_few": "{{count}} pluginů je v tomto seznamu skryto",
@@ -174,11 +244,40 @@
             "label": "Povolit vzdálené CEF ladění"
         }
     },
+    "RootInfoModal": {
+        "button_close": "Zavřít",
+        "desc_definition": "Root je nejvyšší úroveň oprávnění na vašem Steam Decku. Plugin s přístupem roota může číst a měnit každý soubor a nastavení, spouštět libovolné příkazy a trvale měnit systém.",
+        "desc_review": "Pluginy s přístupem roota instalujte pouze od autorů a obchodů, kterým důvěřujete. Za bezpečnost svého zařízení odpovídáte vy.",
+        "desc_usage": "Některé pluginy potřebují root, aby mohly fungovat. Například plugin, který ladí hardware Steam Decku, nemůže tato nastavení měnit s běžnými uživatelskými oprávněními.",
+        "title": "Co znamená přístup roota"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "Chápu, že {{name}} získá plnou kontrolu nad tímto zařízením",
+        "button_cancel": "Zrušit",
+        "button_checking": "Kontroluji heslo...",
+        "button_install": "Instalovat jako root",
+        "button_update": "Aktualizovat jako root",
+        "button_wait": "Počkejte {{timer}} s",
+        "desc": "{{name}} {{version}} vyžaduje root. Plugin s přístupem roota má plnou kontrolu nad tímto zařízením: může číst a měnit každý soubor, účet a nastavení a instalovat další software. Decky nemůže omezit, co dělá. Pokračujte pouze tehdy, pokud věříte autorovi pluginu a místu, odkud pochází.",
+        "expired": "{{name}} nebyl nainstalován: potvrzení rootu vypršelo",
+        "failed": "Na potvrzení rootu pro {{name}} se nepodařilo odpovědět",
+        "password": "heslo sudo",
+        "source": "Staženo z {{host}}",
+        "title": "{{name}} poběží jako root",
+        "wrong_password": "Nesprávné heslo sudo. Zkuste to znovu."
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Otevřít konzoli",
             "desc": "Otevře CEF konzoli. Užitečné pouze pro účely ladění. Věci zde jsou potenciálně nebezpečné a měly by být používány pouze v případě, že jste vývojář pluginů, nebo vás sem nějaký nasměroval.",
             "label": "CEF konzole"
+        },
+        "disable_backups": {
+            "desc1": "Přeskočí vytváření archivů ~/decky-user-backups při instalacích a aktualizacích z režimu plochy a příkazového řádku. Stávající archivy se neodstraní.",
+            "desc2": "Pokud se instalace nepovede, nebudete mít automatický archiv svých pluginů a nastavení.",
+            "label": "Vypnout zálohy instalátoru",
+            "read_failed": "Nastavení záloh nelze přečíst. Přepínač nemusí zobrazovat uloženou hodnotu.",
+            "save_failed": "Nastavení záloh se nepodařilo uložit. Zkuste to znovu."
         },
         "header": "Ostatní",
         "react_devtools": {
@@ -188,11 +287,16 @@
         },
         "third_party_plugins": {
             "button_install": "Instalovat",
+            "button_review": "Zkontrolovat plugin",
+            "button_url": "Zadat URL",
             "button_zip": "Procházet",
+            "checking": "Stahuji a kontroluji plugin…",
             "header": "Pluginy třetí strany",
             "label_desc": "URL",
             "label_url": "Instalovat plugin z URL",
-            "label_zip": "Instalovat plugin ze ZIP souboru"
+            "label_zip": "Instalovat plugin ze ZIP souboru",
+            "url_failed": "URL pluginu se nepodařilo otevřít",
+            "zip_failed": "ZIP pluginu se nepodařilo otevřít"
         },
         "valve_internal": {
             "desc1": "Zapíná interní vývojářské menu Valve.",
@@ -219,6 +323,15 @@
         "other": {
             "header": "Ostatní"
         },
+        "plugin_stores": {
+            "header": "Obchody s pluginy"
+        },
+        "right_stick_navigation": {
+            "desc": "Pravou páčkou se pohybujte v nabídkách Steamu a Decky",
+            "label": "Navigace pravou páčkou",
+            "read_failed": "Nastavení pravé páčky nelze přečíst. Přepínač nemusí zobrazovat uloženou hodnotu.",
+            "save_failed": "Nastavení pravé páčky se nepodařilo uložit. Zkuste to znovu."
+        },
         "updates": {
             "header": "Aktualizace"
         }
@@ -240,15 +353,45 @@
             "start": "Inicializace",
             "uninstalling_previous": "Odinstalování předchozí kopie"
         },
+        "store_cache": {
+            "age": "Seznam obchodu aktualizován {{when}}",
+            "next": "automatická aktualizace {{when}}"
+        },
         "store_contrib": {
             "desc": "Pokud byste chtěli přispět do obchodu Decky Plugin Store, podívejte se na repozitář SteamDeckHomebrew/decky-plugin-template na GitHubu. Informace o vývoji a distribuci jsou k dispozici v README.",
             "label": "Přispívání"
         },
+        "store_count_few": "{{count}} pluginy",
+        "store_count_filtered_few": "Zobrazeno {{shown}} z {{count}} pluginů",
+        "store_count_filtered_many": "Zobrazeno {{shown}} z {{count}} pluginů",
+        "store_count_filtered_one": "Zobrazeno {{shown}} z {{count}} pluginu",
+        "store_count_filtered_other": "Zobrazeno {{shown}} z {{count}} pluginu",
+        "store_count_many": "{{count}} pluginů",
+        "store_count_one": "1 plugin",
+        "store_count_other": "{{count}} pluginu",
         "store_filter": {
+            "all_plugins": "Všechny pluginy",
+            "all_stores": "Všechny obchody",
+            "all_tags": "Všechny štítky",
+            "clear_all": "Vymazat všechny filtry",
+            "github": "Zdrojový kód",
+            "github_yes": "Má odkaz na GitHub",
+            "installed": "Nainstalováno",
+            "installed_no": "Nenainstalováno",
+            "installed_yes": "Nainstalováno",
             "label": "Filtr",
-            "label_def": "Vše"
+            "label_def": "Vše",
+            "root": "Přístup roota",
+            "root_hide": "Skrýt pluginy s přístupem roota",
+            "root_only": "Pouze pluginy s přístupem roota",
+            "store": "Obchod",
+            "tag": "Štítek"
         },
+        "store_no_match": "Žádné pluginy neodpovídají těmto filtrům.",
+        "store_refresh": "Obnovit",
+        "store_refreshing": "Obnovuji…",
         "store_search": {
+            "clear": "Vymazat hledání",
             "label": "Hledat"
         },
         "store_sort": {
@@ -259,6 +402,7 @@
             "desc": "Veškerý zdrojový kód pluginu je dostupný v repozitáři SteamDeckHomebrew/decky-plugin-database na GitHubu.",
             "label": "Zdrojový kód"
         },
+        "store_stale": "Na {{url}} se nelze připojit. Zobrazuji uložený seznam ({{when}}).",
         "store_tabs": {
             "about": "O Decky Plugin Store",
             "alph_asce": "Abecedně (Z do A)",
@@ -267,32 +411,92 @@
             "date_desc": "Nejnovější",
             "downloads_asce": "Nejméně stažené",
             "downloads_desc": "Nejvíce stažené",
-            "title": "Procházet"
+            "title": "Procházet",
+            "updated_asce": "Nejdéle bez aktualizace",
+            "updated_desc": "Naposledy aktualizováno"
         },
         "store_testing_cta": "Zvažte prosím testování nových pluginů, pomůžete tím týmu Decky Loader!",
         "store_testing_warning": {
             "desc": "Tento kanál obchodu můžete použít k testování nejnovějších verzí pluginů. Nezapomeňte zanechat zpětnou vazbu na GitHubu, aby bylo možné plugin aktualizovat pro všechny uživatele.",
             "label": "Vítejte na testovacím kanálu obchodu"
-        }
+        },
+        "store_unavailable": "Na {{url}} se nelze připojit. Zobrazuji pluginy z ostatních obchodů."
     },
     "StoreSelect": {
+        "add_store": "Přidat obchod",
         "custom_store": {
             "label": "Vlastní obchod",
             "url_label": "URL"
         },
+        "edit_store": "Upravit obchod",
+        "name_label": "Zobrazovaný název (volitelné)",
+        "prerelease_stores": {
+            "desc": "Jejich verze se zobrazují až za stabilními verzemi. Pořadí změníte stisknutím X.",
+            "label": "Obchody s předběžnými vydáními"
+        },
+        "prereleases": {
+            "desc": "Zobrazovat také předběžné verze a pluginy z obchodů s předběžnými vydáními a předběžná vydání z GitHubu přidaných repozitářů.",
+            "label": "Zahrnout předběžná vydání"
+        },
+        "remove_store_button": "Odebrat",
+        "remove_store_desc": "Tím odeberete {{url}} z tohoto seznamu obchodů.",
+        "remove_store_title": "Odebrat {{name}}?",
         "store_channel": {
             "custom": "Vlastní",
             "default": "Výchozí",
             "label": "Kanál obchodu",
             "testing": "Testování"
-        }
+        },
+        "stores": {
+            "desc": "Když mají dva obchody stejný plugin, poskytne ho vyšší obchod. Pořadí změníte stisknutím X.",
+            "label": "Obchody se stabilními pluginy"
+        },
+        "url_duplicate": "Tato URL je již v seznamu obchodů.",
+        "url_invalid": "Zadejte URL http:// nebo https://.",
+        "url_label": "URL obchodu nebo repozitáře na GitHubu (https://github.com/owner/repo)"
     },
     "Testing": {
+        "author": "autor {{author}}",
         "download": "Stáhnout",
+        "draft": "Koncept",
         "error": "Chyba při instalaci PR",
+        "fork": "Fork",
         "header": "Následující verze Decky Loaderu jsou vytvořeny z otevřených Pull Requestů třetích stran. Tým Decky Loaderu neověřil jejich funkčnost ani zabezpečení a mohou být zastaralé.",
+        "info": "Zobrazit pull request",
+        "install": "Instalovat",
+        "installed": "Nainstalováno",
+        "installed_build": "Nainstalováno: PR #{{id}} - {{title}}",
+        "installing": "Instalování...",
+        "items": "Pull requesty",
+        "load_error": "Otevřené pull requesty nelze načíst",
+        "loader_header": "Pull requesty Decky Loaderu",
         "loading": "Načítání Pull Requestů...",
-        "start_download_toast": "Stahování PR #{{id}}"
+        "no_longer_published": "Toto sestavení již není publikováno.",
+        "no_prs": "Nenalezeny žádné otevřené PR",
+        "not_in_store": "Vaše obchody tento plugin nemají",
+        "opened": "Otevřeno {{date}}",
+        "plugins_desc": "Testovací sestavení, která publikují autoři vašich nainstalovaných pluginů.",
+        "plugins_failed": "Kontrola se nezdařila: {{names}}",
+        "plugins_header": "Pull requesty pluginů",
+        "plugins_loading": "Hledám testovací sestavení pluginů...",
+        "plugins_none": "Žádný z vašich nainstalovaných pluginů nyní nepublikuje testovací sestavení.",
+        "refresh": "Obnovit",
+        "reloading": "Znovu načítám Decky Loader...",
+        "return_to_store": "Vrátit se k verzi z obchodu",
+        "root": "Root",
+        "sort": {
+            "author": "Autor",
+            "label": "Řadit podle",
+            "number": "Číslo PR",
+            "opened": "Otevřeno",
+            "title": "Název",
+            "updated": "Aktualizováno"
+        },
+        "sort_ascending": "Řadit vzestupně",
+        "sort_descending": "Řadit sestupně",
+        "start_download_toast": "Stahování PR #{{id}}",
+        "store_unavailable": "Obchod s pluginy neodpověděl. Připojte se k internetu a zkuste to znovu.",
+        "updated": "Aktualizováno {{date}}"
     },
     "TitleView": {
         "decky_store_desc": "Otevřít obchod Decky",
@@ -304,8 +508,10 @@
         "patch_notes_desc": "Poznámky k verzi",
         "updates": {
             "check_button": "Zkontrolovat aktualizace",
+            "check_failed": "Aktualizace nelze zkontrolovat",
             "checking": "Kontrolování",
             "cur_version": "Aktuální verze: {{ver}}",
+            "failed": "Aktualizace Decky se nezdařila",
             "install_button": "Instalovat aktualizaci",
             "label": "Aktualizace",
             "lat_version": "Aktuální: běží na verzi {{ver}}",

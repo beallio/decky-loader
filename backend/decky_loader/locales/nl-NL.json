@@ -1,11 +1,55 @@
 {
     "BranchSelect": {
         "update_channel": {
+            "check_failed": "Kan niet controleren op updates. Selecteer het kanaal opnieuw om het nog eens te proberen.",
             "label": "Updatekanaal",
             "prerelease": "Vooruitgave",
+            "save_failed": "Kan het updatekanaal niet opslaan.",
             "stable": "Stabiel",
             "testing": "Testen"
         }
+    },
+    "DeckyErrorBoundary": {
+        "actions_hint": "Probeer deze acties in deze volgorde. Meld onopgeloste problemen op github.com/beallio/decky-loader/issues.",
+        "actions_title": "Acties",
+        "check_for_updates": "Controleren op updates",
+        "check_updates": "Controleren op Decky-updates",
+        "checking_for_updates": "Controleren op updates...",
+        "component_stack": "Componentstack:",
+        "debug_desc": "Sta iedereen in je netwerk toe om Steam te debuggen (zonder SSH)",
+        "debug_failed": "Kan externe foutopsporing niet starten: {{error}}",
+        "debug_ready": "Externe foutopsporing is beschikbaar totdat Decky stopt.",
+        "debug_ssh_note": "SSH blijft ongewijzigd. Stel het indien nodig afzonderlijk in via de bureaubladmodus.",
+        "debugger_url": "Debugger: http://{{ip}}:8081",
+        "decky_version": "Decky-versie: {{version}}",
+        "disable_all_plugins": "Alle plug-ins uitschakelen",
+        "disable_all_plugins_desc": "Alle plug-ins uitschakelen",
+        "disable_decky": "Decky uitschakelen",
+        "disable_decky_until_boot": "Decky uitschakelen tot de volgende opstart",
+        "disable_or_uninstall": "Schakel de verdachte plug-in uit of verwijder deze",
+        "disable_plugin": "{{name}} uitschakelen",
+        "disabling_plugin": "Bezig met uitschakelen van {{name}}...",
+        "disabling_plugins": "Bezig met uitschakelen van plug-ins...",
+        "enable_debug": "Inschakelen",
+        "error_reference": "Foutreferentie: {{identifier}}",
+        "likely_source": "Deze fout is waarschijnlijk opgetreden in {{source}}.",
+        "reloading_ui": "UI opnieuw laden...",
+        "render_error": "Er is een fout opgetreden bij het weergeven van deze inhoud.",
+        "restart_decky": "Decky opnieuw starten",
+        "restart_steam": "Steam opnieuw starten",
+        "restarting_decky": "Decky wordt opnieuw gestart...",
+        "restarting_steam": "Steam wordt opnieuw gestart...",
+        "retry": "Opnieuw proberen",
+        "retry_or_restart": "Probeer de actie opnieuw of start opnieuw",
+        "running_actions": "Acties worden uitgevoerd...",
+        "starting_debug": "Externe foutopsporing wordt gestart...",
+        "stopping_decky": "Decky wordt gestopt...",
+        "trace": "Trace",
+        "uninstall_plugin": "{{name}} verwijderen",
+        "uninstalling_plugin": "Bezig met verwijderen van {{name}}...",
+        "update_complete": "Bijwerken voltooid. Wordt opnieuw gestart...",
+        "update_in_progress": "Bijwerken bezig... {{percentage}}%",
+        "update_to": "Bijwerken naar {{version}}"
     },
     "Developer": {
         "5secreload": "Bezig met herstarten in 5 seconden",
@@ -56,6 +100,7 @@
             "reinstall": "Installeer {{name}} {{version}} opnieuw",
             "update": "Werk {{name}} bij naar {{version}}"
         },
+        "failed": "Kan de plug-ins niet installeren",
         "ok_button": {
             "idle": "Bevestigen",
             "loading": "Bezig"
@@ -73,17 +118,28 @@
     },
     "PluginCard": {
         "plugin_full_access": "Deze plug-in heeft volledige toegang tot uw Steam Deck.",
+        "plugin_full_access_info": "Wat root-toegang betekent",
         "plugin_install": "Installeren",
         "plugin_no_desc": "Geen beschrijving gegeven.",
+        "plugin_prerelease": "vooruitgave",
+        "plugin_source": "GitHub-pagina van de plug-in openen",
+        "plugin_store_shadowed": "Een winkel hoger in je lijst reageerde niet. Deze plug-in komt normaal waarschijnlijk daarvandaan.",
+        "plugin_updated": "Bijgewerkt {{date}}",
         "plugin_version_label": "Plug-inversie"
     },
+    "PluginDisableModal": {
+        "failed": "Kan {{name}} niet uitschakelen"
+    },
     "PluginInstallModal": {
+        "close": "Sluiten",
+        "failed": "Kan {{artifact}} niet installeren",
         "install": {
             "button_idle": "Installeren",
             "button_processing": "Bezig met installeren",
             "desc": "Weet je zeker dat je {{artifact}} {{version}} wilt installeren?",
             "title": "Installeer {{artifact}}"
         },
+        "leaves_testing": "Dit vervangt de pull-requestbuild. Het maakt wijzigingen die de build aan de opgeslagen gegevens van de plug-in heeft gemaakt niet ongedaan.",
         "no_hash": "Deze plug-in heeft geen hash, je installeert deze op eigen risico.",
         "reinstall": {
             "button_idle": "Opnieuw installeren",
@@ -91,6 +147,10 @@
             "desc": "Weet je zeker dat je {{artifact}} {{version}} opnieuw wilt installeren?",
             "title": "Installeer {{artifact}} opnieuw"
         },
+        "source": "Bron: {{source}}",
+        "stays_disabled": "De plug-in blijft na de installatie uitgeschakeld.",
+        "testing_build": "Pull request #{{id}} van {{repository}}: {{title}} (door {{author}}, commit {{commit}})",
+        "testing_warning": "Decky heeft deze testbuild niet gecontroleerd. Deze kan fouten of schadelijke code bevatten en de opgeslagen gegevens van de plug-in zodanig wijzigen dat de winkelversie ze niet kan lezen.",
         "update": {
             "button_idle": "Bijwerken",
             "button_processing": "Bezig met bijwerken",
@@ -99,11 +159,15 @@
         }
     },
     "PluginListIndex": {
+        "disable_all": "Alle uitschakelen",
+        "enable_all": "Alle inschakelen",
         "freeze": "Updates bevriezen",
         "hide": "Verberg in snelle toegang",
         "no_plugin": "Geen plug-ins geïnstalleerd!",
         "plugin_actions": "Plug-inacties",
         "reinstall": "Opnieuw installeren",
+        "reinstall_not_found": "Geen enkele winkel vermeldt deze exacte versie.",
+        "reinstall_store_unavailable": "Een plug-inwinkel reageerde niet. Verbind met internet en probeer het opnieuw.",
         "reload": "Herstarten",
         "show": "Toon in snelle toegang",
         "unfreeze": "Updates toestaan",
@@ -119,11 +183,14 @@
         "decky_title": "Decky",
         "decky_update_available": "Update naar {{tag_name}} beschikbaar!",
         "error": "Fout",
+        "plugin_backend_error": "Decky kon {{name}} niet starten. De reden wordt hierboven getoond. Werk deze plug-in bij of verwijder deze in de Decky-instellingen, onder Plug-ins.",
+        "plugin_backend_retry": "Opnieuw proberen",
         "plugin_error_uninstall": "Het laden van {{name}} veroorzaakte een fout zoals hierboven weergegeven. Dit betekent meestal dat de plug-in moet worden bijgewerkt voor de nieuwe versie van SteamUI. Controleer of er een update aanwezig is of evalueer de verwijdering ervan in de Decky-instellingen, in het gedeelte Plug-ins.",
         "plugin_load_error": {
             "message": "Fout bij het laden van plug-in {{name}}",
             "toast": "Fout bij het laden van {{name}}"
         },
+        "plugin_main_error": "{{name}} meldde een fout tijdens het starten. Sommige functies werken mogelijk niet.",
         "plugin_uninstall": {
             "button": "Verwijderen",
             "desc": "Weet je zeker dat je {{name}} wilt verwijderen?",
@@ -131,6 +198,9 @@
         },
         "plugin_update_one": "Updates beschikbaar voor 1 plug-in!",
         "plugin_update_other": "Updates beschikbaar voor {{count}} plug-ins!"
+    },
+    "PluginUninstallModal": {
+        "failed": "Kan {{name}} niet verwijderen"
     },
     "PluginView": {
         "hidden_one": "1 plug-in is verborgen in deze lijst",
@@ -142,11 +212,40 @@
             "label": "Externe CEF-debugging toestaan"
         }
     },
+    "RootInfoModal": {
+        "button_close": "Sluiten",
+        "desc_definition": "Root is het hoogste machtigingsniveau op je Steam Deck. Een plug-in met root-toegang kan elk bestand en elke instelling lezen en wijzigen, elke opdracht uitvoeren en permanente wijzigingen aan het systeem aanbrengen.",
+        "desc_review": "Installeer root-plug-ins alleen van auteurs en winkels die je vertrouwt. Jij bent verantwoordelijk voor de beveiliging van je apparaat.",
+        "desc_usage": "Sommige plug-ins hebben root nodig om te werken. Een plug-in die bijvoorbeeld de hardware van de Steam Deck afstemt, kan die instellingen niet wijzigen met normale gebruikersrechten.",
+        "title": "Wat root-toegang betekent"
+    },
+    "RootPluginConfirm": {
+        "acknowledge": "Ik begrijp dat {{name}} volledige controle over dit apparaat krijgt",
+        "button_cancel": "Annuleren",
+        "button_checking": "Wachtwoord controleren...",
+        "button_install": "Als root installeren",
+        "button_update": "Als root bijwerken",
+        "button_wait": "Wacht {{timer}} seconden",
+        "desc": "{{name}} {{version}} vereist root. Een root-plug-in heeft volledige controle over dit apparaat: hij kan elk bestand, elk account en elke instelling lezen en wijzigen en andere software installeren. Decky kan niet beperken wat hij doet. Ga alleen verder als je de auteur van de plug-in en de herkomst vertrouwt.",
+        "expired": "{{name}} is niet geïnstalleerd: de rootbevestiging is verlopen",
+        "failed": "Kan de rootbevestiging voor {{name}} niet beantwoorden",
+        "password": "sudo-wachtwoord",
+        "source": "Gedownload van {{host}}",
+        "title": "{{name}} wordt als root uitgevoerd",
+        "wrong_password": "Onjuist sudo-wachtwoord. Probeer het opnieuw."
+    },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Console openen",
             "desc": "Opent de CEF-console. Alleen nuttig voor foutopsporingsdoeleinden. Dingen hier zijn potentieel gevaarlijk en mogen alleen worden gebruikt als je een ontwikkelaar van plug-ins bent, of hier door een ontwikkelaar naartoe wordt geleid.",
             "label": "CEF-console"
+        },
+        "disable_backups": {
+            "desc1": "Slaat het maken van archieven in ~/decky-user-backups over bij installaties en updates via bureaublad en opdrachtregel. Bestaande archieven worden niet verwijderd.",
+            "desc2": "Als er iets misgaat bij een installatie, heb je geen automatisch archief van je plug-ins en instellingen.",
+            "label": "Installatieback-ups uitschakelen",
+            "read_failed": "Kan de back-upinstelling niet lezen. De schakelaar toont mogelijk niet de opgeslagen waarde.",
+            "save_failed": "Kan de back-upinstelling niet opslaan. Probeer het opnieuw."
         },
         "header": "Overige",
         "react_devtools": {
@@ -156,11 +255,16 @@
         },
         "third_party_plugins": {
             "button_install": "Installeren",
+            "button_review": "Plug-in controleren",
+            "button_url": "URL invoeren",
             "button_zip": "Bladeren",
+            "checking": "Plug-in downloaden en controleren…",
             "header": "Plug-ins van derden",
             "label_desc": "URL",
             "label_url": "Installeer plug-in via een URL",
-            "label_zip": "Installeer plug-in via een ZIP-bestand"
+            "label_zip": "Installeer plug-in via een ZIP-bestand",
+            "url_failed": "Kan de URL van de plug-in niet openen",
+            "zip_failed": "Kan de ZIP van de plug-in niet openen"
         },
         "valve_internal": {
             "desc1": "Schakelt het interne ontwikkelaarsmenu van Valve in.",
@@ -187,6 +291,15 @@
         "other": {
             "header": "Overige"
         },
+        "plugin_stores": {
+            "header": "Plug-inwinkels"
+        },
+        "right_stick_navigation": {
+            "desc": "Gebruik de rechterstick om door Steam-menu's en Decky te navigeren",
+            "label": "Navigatie met rechterstick",
+            "read_failed": "Kan de instelling voor de rechterstick niet lezen. De schakelaar toont mogelijk niet de opgeslagen waarde.",
+            "save_failed": "Kan de instelling voor de rechterstick niet opslaan. Probeer het opnieuw."
+        },
         "updates": {
             "header": "Bijwerkingen"
         }
@@ -207,15 +320,41 @@
             "start": "Initialiseren",
             "uninstalling_previous": "Vorige kopie verwijderen"
         },
+        "store_cache": {
+            "age": "Winkellijst bijgewerkt {{when}}",
+            "next": "automatisch vernieuwen {{when}}"
+        },
         "store_contrib": {
             "desc": "Als je wilt bijdragen aan de Decky Plugin Store, kijk dan in de SteamDeckHomebrew/decky-plugin-template repository op GitHub. Informatie over ontwikkeling en distributie is beschikbaar in de README.",
             "label": "Bijdragen"
         },
+        "store_count_filtered_one": "{{shown}} van {{count}} plug-in wordt getoond",
+        "store_count_filtered_other": "{{shown}} van {{count}} plug-ins worden getoond",
+        "store_count_one": "1 plug-in",
+        "store_count_other": "{{count}} plug-ins",
         "store_filter": {
+            "all_plugins": "Alle plug-ins",
+            "all_stores": "Alle winkels",
+            "all_tags": "Alle tags",
+            "clear_all": "Alle filters wissen",
+            "github": "Broncode",
+            "github_yes": "Heeft een GitHub-link",
+            "installed": "Geïnstalleerd",
+            "installed_no": "Niet geïnstalleerd",
+            "installed_yes": "Geïnstalleerd",
             "label": "Filter",
-            "label_def": "Alles"
+            "label_def": "Alles",
+            "root": "Root-toegang",
+            "root_hide": "Root-plug-ins verbergen",
+            "root_only": "Alleen root-plug-ins",
+            "store": "Winkel",
+            "tag": "Tag"
         },
+        "store_no_match": "Geen plug-ins voldoen aan deze filters.",
+        "store_refresh": "Vernieuwen",
+        "store_refreshing": "Vernieuwen…",
         "store_search": {
+            "clear": "Zoekopdracht wissen",
             "label": "Zoeken"
         },
         "store_sort": {
@@ -226,6 +365,7 @@
             "desc": "Alle broncode van de plug-in is beschikbaar in de SteamDeckHomebrew/decky-plugin-database-repository op GitHub.",
             "label": "Broncode"
         },
+        "store_stale": "Kan {{url}} niet bereiken. De opgeslagen lijst van {{when}} wordt getoond.",
         "store_tabs": {
             "about": "Over",
             "alph_asce": "Alfabetisch (Z naar A)",
@@ -234,32 +374,92 @@
             "date_desc": "Nieuwste eerst",
             "downloads_asce": "Minste gedownload eerst",
             "downloads_desc": "Meeste gedownload eerst",
-            "title": "Bladeren"
+            "title": "Bladeren",
+            "updated_asce": "Minst recent bijgewerkt",
+            "updated_desc": "Onlangs bijgewerkt"
         },
         "store_testing_cta": "Overweeg om nieuwe plug-ins te testen om het Decky Loader-team te helpen!",
         "store_testing_warning": {
             "desc": "Je kunt dit winkelkanaal gebruiken om nog in ontwikkeling zijnde plug-inversies te testen. Zorg ervoor dat je feedback geeft op GitHub, zodat de plug-in voor alle gebruikers kan worden bijgewerkt.",
             "label": "Welkom bij het Testing-winkelkanaal"
-        }
+        },
+        "store_unavailable": "Kan {{url}} niet bereiken. Plug-ins uit de andere winkels worden getoond."
     },
     "StoreSelect": {
+        "add_store": "Winkel toevoegen",
         "custom_store": {
             "label": "Aangepaste winkel",
             "url_label": "URL"
         },
+        "edit_store": "Winkel bewerken",
+        "name_label": "Weergavenaam (optioneel)",
+        "prerelease_stores": {
+            "desc": "Hun versies verschijnen na de stabiele versies. Druk op X om de volgorde te wijzigen.",
+            "label": "Pre-releasewinkels"
+        },
+        "prereleases": {
+            "desc": "Toon ook pre-releaseversies en plug-ins uit de pre-releasewinkels, plus de GitHub-pre-releases van toegevoegde repositories.",
+            "label": "Pre-releases opnemen"
+        },
+        "remove_store_button": "Verwijderen",
+        "remove_store_desc": "Hiermee verwijder je {{url}} uit deze winkellijst.",
+        "remove_store_title": "{{name}} verwijderen?",
         "store_channel": {
             "custom": "Aangepast",
             "default": "Standaard",
             "label": "Winkelkanaal",
             "testing": "Testen"
-        }
+        },
+        "stores": {
+            "desc": "Als twee winkels dezelfde plug-in aanbieden, levert de hoogst geplaatste winkel die. Druk op X om de volgorde te wijzigen.",
+            "label": "Stabiele plug-inwinkels"
+        },
+        "url_duplicate": "Deze URL staat al in een winkellijst.",
+        "url_invalid": "Voer een URL in die begint met http:// of https://.",
+        "url_label": "Winkel-URL of GitHub-repository (https://github.com/owner/repo)"
     },
     "Testing": {
+        "author": "door {{author}}",
         "download": "Downloaden",
+        "draft": "Concept",
         "error": "Fout bij installatie van PR",
+        "fork": "Fork",
         "header": "De volgende versies van Decky Loader zijn gebouwd op basis van open Pull Requests van derden. Het Decky Loader-team heeft hun functionaliteit of veiligheid niet gecontroleerd en ze kunnen verouderd zijn.",
+        "info": "Pull request bekijken",
+        "install": "Installeren",
+        "installed": "Geïnstalleerd",
+        "installed_build": "Geïnstalleerd: PR #{{id}} - {{title}}",
+        "installing": "Bezig met installeren...",
+        "items": "Pull requests",
+        "load_error": "Kan open pull requests niet laden",
+        "loader_header": "Pull requests voor Decky Loader",
         "loading": "Openstaande Pull Requests laden...",
-        "start_download_toast": "PR #{{id}} downloaden"
+        "no_longer_published": "Deze build wordt niet langer gepubliceerd.",
+        "no_prs": "Geen open pull requests gevonden",
+        "not_in_store": "Je winkels hebben deze plug-in niet",
+        "opened": "Geopend op {{date}}",
+        "plugins_desc": "Testbuilds die de auteurs van je geïnstalleerde plug-ins publiceren.",
+        "plugins_failed": "Kon niet controleren: {{names}}",
+        "plugins_header": "Pull requests voor plug-ins",
+        "plugins_loading": "Zoeken naar testbuilds voor plug-ins...",
+        "plugins_none": "Geen van je geïnstalleerde plug-ins publiceert momenteel testbuilds.",
+        "refresh": "Vernieuwen",
+        "reloading": "Decky Loader opnieuw laden...",
+        "return_to_store": "Terug naar winkelversie",
+        "root": "Root",
+        "sort": {
+            "author": "Auteur",
+            "label": "Sorteren op",
+            "number": "PR-nummer",
+            "opened": "Geopend",
+            "title": "Titel",
+            "updated": "Bijgewerkt"
+        },
+        "sort_ascending": "Oplopend sorteren",
+        "sort_descending": "Aflopend sorteren",
+        "start_download_toast": "PR #{{id}} downloaden",
+        "store_unavailable": "Een plug-inwinkel reageerde niet. Verbind met internet en probeer het opnieuw.",
+        "updated": "Bijgewerkt {{date}}"
     },
     "TitleView": {
         "decky_store_desc": "Decky Store openen",
@@ -271,8 +471,10 @@
         "patch_notes_desc": "Patch-opmerkingen",
         "updates": {
             "check_button": "Op updates controleren",
+            "check_failed": "Kan niet controleren op updates",
             "checking": "Bezig met controleren op updates",
             "cur_version": "Huidige versie: {{ver}}",
+            "failed": "Bijwerken van Decky mislukt",
             "install_button": "Bijwerken",
             "label": "Bijwerkingen",
             "lat_version": "Bijwerkt: versie {{ver}}",
