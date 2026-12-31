@@ -56,6 +56,8 @@ SDK_OVERLAYS = (
     'frontend/src/start.tsx',
     'frontend/src/hooks/tabs.tsx',
     'frontend/src/hooks/reconcileTabs.ts',
+    'frontend/src/hooks/entryList.ts',
+    'frontend/src/hooks/router.tsx',
     'frontend/src/installChecksum.ts',
     'frontend/src/toggleSetting.ts',
     'frontend/src/safeFakeRenderComponent.ts',
