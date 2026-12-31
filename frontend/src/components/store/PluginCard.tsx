@@ -308,6 +308,7 @@ const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: st
                 aria-label={t('PluginCard.plugin_full_access_info')}
                 style={{ width: 'auto', minWidth: 0, height: '26px', padding: '0 10px' }}
                 onClick={() => showModal(<RootInfoModal />)}
+                onOKActionDescription={t('PluginCard.plugin_full_access_info')}
               >
                 <FaInfoCircle style={{ display: 'block' }} />
               </DialogButton>
@@ -374,6 +375,7 @@ const CardContents: FC<PluginCardProps & { choice?: string; setChoice: (name: st
                   aria-label={t('PluginCard.plugin_source')}
                   style={{ width: 'auto', minWidth: 0, flexShrink: 0, padding: '0 14px' }}
                   onClick={() => Navigation.NavigateToExternalWeb(storePlugin.repoUrl!)}
+                  onOKActionDescription={t('PluginCard.plugin_source')}
                 >
                   <FaGithub style={{ display: 'block' }} />
                 </DialogButton>

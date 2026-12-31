@@ -90,7 +90,8 @@
         "folder": {
             "label": "Mapp",
             "select": "Använd denna mapp",
-            "show_more": "Visa fler filer"
+            "show_more": "Visa fler filer",
+            "up": "Öppna överordnad mapp"
         }
     },
     "MultiplePluginsInstallModal": {

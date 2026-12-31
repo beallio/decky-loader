@@ -54,7 +54,12 @@ const TitleView: FC = () => {
 
   return (
     <Focusable className={staticClasses.Title} style={titleStyles}>
-      <DialogButton style={COMPACT_ICON_BUTTON_STYLE} onClick={closeActivePlugin}>
+      <DialogButton
+        style={COMPACT_ICON_BUTTON_STYLE}
+        aria-label={t('DropdownMultiselect.button.back')}
+        onClick={closeActivePlugin}
+        onOKActionDescription={t('DropdownMultiselect.button.back')}
+      >
         <FaArrowLeft style={{ display: 'block' }} />
       </DialogButton>
       {activePlugin?.titleView || <div style={{ flex: 0.9 }}>{activePlugin.name}</div>}

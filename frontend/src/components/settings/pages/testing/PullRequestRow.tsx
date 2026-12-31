@@ -108,6 +108,7 @@ const PullRequestRow: FC<PullRequestRowProps> = ({
             aria-label={t('Testing.install')}
             disabled={installDisabled}
             onClick={onInstall}
+            onOKActionDescription={t('Testing.install')}
           >
             <FaDownload aria-hidden="true" style={{ display: 'block' }} />
           </DialogButton>
@@ -115,6 +116,7 @@ const PullRequestRow: FC<PullRequestRowProps> = ({
             style={ICON_BUTTON_STYLE}
             aria-label={t('Testing.info')}
             onClick={() => Navigation.NavigateToExternalWeb(link)}
+            onOKActionDescription={t('Testing.info')}
           >
             <FaInfo aria-hidden="true" style={{ display: 'block' }} />
           </DialogButton>

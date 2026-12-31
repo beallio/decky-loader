@@ -90,7 +90,8 @@
         "folder": {
             "label": "Katalog",
             "select": "Użyj tego katalogu",
-            "show_more": "Pokaż więcej plików"
+            "show_more": "Pokaż więcej plików",
+            "up": "Otwórz katalog nadrzędny"
         }
     },
     "MultiplePluginsInstallModal": {

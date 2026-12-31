@@ -90,7 +90,8 @@
         "folder": {
             "label": "資料夾",
             "select": "使用此資料夾",
-            "show_more": "顯示更多檔案"
+            "show_more": "顯示更多檔案",
+            "up": "開啟上層資料夾"
         }
     },
     "MultiplePluginsInstallModal": {

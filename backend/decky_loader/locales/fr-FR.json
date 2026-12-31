@@ -90,7 +90,8 @@
         "folder": {
             "label": "Dossier",
             "select": "Utiliser ce dossier",
-            "show_more": "Afficher plus de fichiers"
+            "show_more": "Afficher plus de fichiers",
+            "up": "Ouvrir le dossier parent"
         }
     },
     "MultiplePluginsInstallModal": {

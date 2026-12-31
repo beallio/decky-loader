@@ -90,7 +90,8 @@
         "folder": {
             "label": "Ordner",
             "select": "Diesen Ordner verwenden",
-            "show_more": "Mehr Dateien anzeigen"
+            "show_more": "Mehr Dateien anzeigen",
+            "up": "Übergeordneten Ordner öffnen"
         }
     },
     "MultiplePluginsInstallModal": {

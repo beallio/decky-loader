@@ -81,7 +81,8 @@
         "folder": {
             "label": "المجلد",
             "select": "إستخدم هذا المجلد",
-            "show_more": "أظهر المزيد من الملفات"
+            "show_more": "أظهر المزيد من الملفات",
+            "up": "فتح المجلد الأعلى"
         }
     },
     "MultiplePluginsInstallModal": {

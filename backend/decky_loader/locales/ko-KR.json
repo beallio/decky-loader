@@ -90,7 +90,8 @@
         "folder": {
             "label": "폴더",
             "select": "이 폴더 사용",
-            "show_more": "더 많은 파일 표시"
+            "show_more": "더 많은 파일 표시",
+            "up": "상위 폴더 열기"
         }
     },
     "MultiplePluginsInstallModal": {

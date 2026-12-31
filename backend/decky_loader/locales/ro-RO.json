@@ -90,7 +90,8 @@
         "folder": {
             "label": "Fișier",
             "select": "Folosiți acest fișier",
-            "show_more": "Afișați mai multe fișiere"
+            "show_more": "Afișați mai multe fișiere",
+            "up": "Deschide folderul părinte"
         }
     },
     "MultiplePluginsInstallModal": {

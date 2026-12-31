@@ -90,7 +90,8 @@
         "folder": {
             "label": "Složka",
             "select": "Použít tuto složku",
-            "show_more": "Zobrazit více souborů"
+            "show_more": "Zobrazit více souborů",
+            "up": "Otevřít nadřazenou složku"
         }
     },
     "MultiplePluginsInstallModal": {

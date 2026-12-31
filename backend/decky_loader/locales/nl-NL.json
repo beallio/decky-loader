@@ -90,7 +90,8 @@
         "folder": {
             "label": "Map",
             "select": "Deze map gebruiken",
-            "show_more": "Meer bestanden tonen"
+            "show_more": "Meer bestanden tonen",
+            "up": "Bovenliggende map openen"
         }
     },
     "MultiplePluginsInstallModal": {

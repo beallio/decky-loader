@@ -9,7 +9,7 @@ import {
   getReactRoot,
   sleep,
 } from '@decky/ui';
-import { FC, JSX, ReactElement, ReactNode, cloneElement, createElement } from 'react';
+import { FC, ReactElement, ReactNode, cloneElement, createElement } from 'react';
 import type { Route } from 'react-router';
 
 import {
@@ -25,6 +25,7 @@ import {
   useDeckyRouterState,
 } from '../components/DeckyRouterState';
 import Logger from '../logger';
+import { createEntryList } from './entryList';
 
 declare global {
   interface Window {
@@ -37,7 +38,15 @@ const isPatched = Symbol('is patched');
 class RouterHook extends Logger {
   private routerState: DeckyRouterState = new DeckyRouterState();
   private globalComponentsState: DeckyGlobalComponentsState = new DeckyGlobalComponentsState();
-  private renderedComponents: ReactElement<any>[] = [];
+  private globalComponentElements = createEntryList<FC, ReactElement<any>>((GComponent) => <GComponent />);
+  private routeElements = createEntryList<RouterEntry, ReactElement<any>>(({ component, props }, path) => {
+    const Route = this.Route;
+    return (
+      <Route path={path} {...props}>
+        <ErrorBoundary>{createElement(component)}</ErrorBoundary>
+      </Route>
+    );
+  });
   private Route: any;
   private DeckyGamepadRouterWrapper = this.gamepadRouterWrapper.bind(this);
   private DeckyDesktopRouterWrapper = this.desktopRouterWrapper.bind(this);
@@ -215,11 +224,7 @@ class RouterHook extends Logger {
 
   private globalComponentsWrapper() {
     const { components } = useDeckyGlobalComponentsState();
-    if (this.renderedComponents.length != components.size) {
-      this.debug('Rerendering global components');
-      this.renderedComponents = Array.from(components.values()).map((GComponent) => <GComponent />);
-    }
-    return <>{this.renderedComponents}</>;
+    return <>{this.globalComponentElements(components)}</>;
   }
 
   private gamepadRouterWrapper({ children }: { children: ReactElement<any> }) {
@@ -269,23 +274,12 @@ class RouterHook extends Logger {
     routePatches: Map<string, Set<RoutePatch>>,
     save: boolean,
   ) {
-    const Route = this.Route;
     this.debug('Route list: ', routeList);
     if (save) this.routes = routeList;
-    let routerIndex = routeList.length;
     if (routes) {
-      if (!routeList[routerIndex - 1]?.length || routeList[routerIndex - 1]?.length !== routes.size) {
-        if (routeList[routerIndex - 1]?.length && routeList[routerIndex - 1].length !== routes.size) routerIndex--;
-        const newRouterArray: (ReactElement<any> | JSX.Element)[] = [];
-        routes.forEach(({ component, props }, path) => {
-          newRouterArray.push(
-            <Route path={path} {...props}>
-              <ErrorBoundary>{createElement(component)}</ErrorBoundary>
-            </Route>,
-          );
-        });
-        routeList[routerIndex] = newRouterArray;
-      }
+      // Steam keeps this list between renders: Decky's routes are its last item once they were added.
+      const last = routeList.length - 1;
+      routeList[Array.isArray(routeList[last]) ? last : last + 1] = this.routeElements(routes);
     }
     routeList.forEach((route: Route, index: number) => {
       const replaced = this.toReplace.get(route?.props?.path as string);
