@@ -121,6 +121,7 @@ SDK_REMOVALS = (
     'frontend/DeckyErrorBoundary.tsx',
     'frontend/ErrorBoundary.ts',
     'frontend/genClassMap.js',
+    'frontend/i18next-parser.config.mjs',
     'frontend/src/steamfixes/README.md',
     'frontend/src/steamfixes/index.ts',
     'frontend/src/steamfixes/restart.ts',
