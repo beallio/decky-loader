@@ -36,7 +36,9 @@ Before installing or updating any root-flagged plugin, Decky requires explicit c
 2. Toggle **"I understand"**.
 3. Enter your account's login password (`sudo` password).
 
-If you mistype your password, the installation stops and enforces a **5-second wait** before letting you retry.
+If you mistype your password, the window stays open so that you can correct it. Wait **5 seconds** before you try again.
+
+In `v4.0.0-rust.7` and earlier, a wrong password stops the installation. If this still happens after you update Decky, the root plugin service has not updated yet. Run the command in [Turning Root Plugins On](#turning-root-plugins-on) once to update it.
 
 ---
 
